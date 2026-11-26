@@ -1,0 +1,10 @@
+[package]
+name = "jlufw"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Core library for reading/writing JieLi .ufw firmware containers (clean-room)"
+
+[lib]
+path = "src/lib.rs"

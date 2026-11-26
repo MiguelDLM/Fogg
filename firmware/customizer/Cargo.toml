@@ -1,0 +1,10 @@
+[workspace]
+resolver = "2"
+members = ["crates/jlufw", "crates/jlufw-ble", "crates/jlufw-mods", "crates/jlufw-emu", "crates/jlufw-decomp", "crates/jlufw-cli", "crates/jlufw-gui"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+repository = "https://github.com/Miguel-S308c/Fogg-1"
+description = "Clean-room tooling to inspect and edit JieLi (JL701N / br28) smartwatch firmware"

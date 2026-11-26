@@ -1,0 +1,58 @@
+60478d4	ble_dispatch	docs	04
+6001044	ble_send	docs	04
+6055242	ble_file_receive	docs	04 §6
+604a696	rcsp_dispatch	docs	04
+600ae68	gpu_enqueue	docs	05
+60045d8	ext_flash_read	docs	01
+600465c	ext_flash_write	docs	01
+60048fc	ext_flash_erase	docs	01
+6004acc	battery_percent	docs	07
+6004aa6	battery_centivolts	docs	05
+601b624	gps_uart_send	docs	07
+601b63e	gps_uart_baud	docs	07
+601b792	gps_command	docs	07
+602ccf8	agps_send_ephemeris	docs	07
+602d2a6	agps_next_step	docs	07
+602d576	gps_xmodem_send	docs	07
+602e10e	gps_task_receive	docs	07
+60668e0	workout_menu_open	docs	07
+606012a	gps_wait_screen	docs	07
+6037f98	ui_pack_validate	docs	01
+6006514	cfg_factory_defaults	docs	01
+6023292	f_HeartFunction	docs	02
+602384e	heart_rate_smooth	docs	02
+6032d2a	stress_compute	docs	02
+6033150	spo2_compute	docs	02
+6035e0e	accel_is_moving	docs	02
+605b3f4	step_count_accel	docs	02
+602ad0a	workout_calories_hr	docs	02
+6029bf6	sleep_process	docs	02
+60297de	sleep_stage	docs	02
+605c0fe	second_tick	docs	05
+601d47a	reminders_tick	docs	05
+6038842	app_core_task	docs	05
+6058eb0	stopwatch_soft	docs	05
+6063fc2	factory_dial_draw	docs	03
+6062bea	dial_select_period	docs	03
+6062f34	dial_bin_draw	docs	03
+6064d4c	dial_bin_thumbnail	docs	03
+60551ec	dial_bin_load_header	docs	03
+603e636	ui_boot	docs	05
+600513e	text_table_for_language	docs	04
+605382e	sport_is_supported	docs	02
+6042ca8	system_event_handler	docs	07
+6040198	JL_rcsp_event_to_user	docs	07
+603993c	rcsp_update_loader_download_init	docs	07
+6080ab0	rcsp_data_receive	docs	07 §4.1
+6080998	rcsp_auth_receive	docs	07 §4.1
+6080980	rcsp_auth_e1	docs	07 §4.1
+604e21a	rcsp_parse_packets	docs	07 §4.1
+604e5d0	smartbox_task	docs	07 §4.1
+60428b6	rcsp_init	docs	07 §4.1
+6080b86	rcsp_set_link	docs	07 §4.1
+604e986	rcsp_update_read	docs	07 §4.1
+604ec16	rcsp_update_stop	docs	07 §4.1
+610f824	update_single_bank	docs	07 §4.1
+603a2c8	update_loader_area	docs	07 §4.1
+604eec8	update_loader_adv	docs	07 §4.1
+605478c	device_info_identity	docs	07 §4.2

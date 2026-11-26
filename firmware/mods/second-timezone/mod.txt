@@ -1,0 +1,10 @@
+name    Segunda zona horaria
+target  thunder_v006
+source  main.c
+# Minutos que se suman a la hora del reloj (p. ej. 420 = +7 h, -360 = -6 h).
+define  TZ_OFFSET_MIN 420
+# Rótulo y posición (centro) sobre la esfera.
+define  TZ_LABEL u"UTC"
+define  TZ_X 233
+define  TZ_Y 410
+hook    dial_draw on_dial_draw

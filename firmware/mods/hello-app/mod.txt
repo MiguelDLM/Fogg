@@ -1,0 +1,11 @@
+name        App de ejemplo (contador)
+target      thunder_v006
+source      main.c
+menu_icon   bp_icon icon.png rgba5658
+menu_title  bp_title EN Counter
+menu_title  bp_title ES Contador
+hook        bp_open on_open
+hook        bp_close on_close
+hook        bp_draw on_draw
+hook        bp_btn_draw on_draw
+hook        bp_btn_touch on_touch

@@ -1,0 +1,11 @@
+[package]
+name = "jlufw-decomp"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "pi32v2 to C decompiler, checked against the interpreter"
+
+[dependencies]
+jlufw = { path = "../jlufw" }
+jlufw-emu = { path = "../jlufw-emu" }

@@ -1,0 +1,7 @@
+# Proyecto de firmware personalizado — legible por humanos, por jlufw-gui y por agentes de IA.
+name        Ejemplo Contador
+target      thunder_v006
+oem         ../../1719889918330_Kronos_Thunder_V006_CC1165W_ota_release_2406261037.ufw
+backup      ../../dumps
+keep        EN,ES
+mod         mods/hello-app

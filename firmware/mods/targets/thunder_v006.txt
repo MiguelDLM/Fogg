@@ -1,0 +1,66 @@
+# Kronos Thunder V006 (2024-06-26), app.bin del .ufw OEM.
+# Direcciones obtenidas del desensamblado; no valen para ninguna otra versión.
+app_len 1612596
+app_crc 0x7182
+
+# --- API del firmware (firmas en fogg.h) ---
+sym fw_draw_image     0x0600b28e
+sym fw_draw_image_at  0x0600b150
+sym fw_draw_number    0x0600b42c
+sym fw_draw_time      0x06063f70
+sym fw_draw_text      0x0600d77a
+sym fw_fill_rect      0x0600db08
+sym fw_localized      0x0600513e
+sym fw_now            0x00157e48
+
+# --- Dígitos del pack UI: 10 cifras seguidas + ':' ---
+sym fw_digits_12x24   0x060b0440
+sym fw_digits_15x32   0x060b05c0
+sym fw_digits_18x28   0x060aeb30
+sym fw_digits_44x66   0x060af640
+
+# --- Puntos de enganche: nombre, offset en app.bin, valor OEM ---
+# Dibujo de la ventana de la esfera (ventana 0x1520ec, widget 0).
+slot dial_draw        0x001768fc 0x06063fc2
+# Ajustes -> «App QR code» (ventana 0x151fb4, widget 0 = pantalla completa).
+slot app_qr_draw      0x00179e2c 0x06061eb4
+
+# --- Bluetooth (protocolo SMA, docs/04) ---
+# Respuesta en construcción (escritor de bits): u8, u32 (dos u16 BE), bytes.
+sym fw_resp_u8        0x0604768e
+sym fw_resp_u32       0x06047744
+sym fw_resp_bytes     0x060476ec
+# Trama recibida (empieza en 0xAB; datos en +9), puntero guardado por 0x604a178.
+sym fw_rx_frame       0x0015be4c
+# Lecturas y escrituras: flash externa e interna.
+sym fw_ext_flash_read  0x060045d8
+sym fw_ext_flash_open  0x0600453a
+sym fw_ext_flash_close 0x060046ae
+sym fw_ext_flash_erase 0x060046c2
+sym fw_ext_flash_write 0x0600465c
+sym fw_nor_read        0x060392f4
+# Lecturas 0x10/0x11 de cualquier clave 07xx: (clave, op, respuesta). OEM: la de 0706.
+slot io_read          0x0017afa8 0x0605510e
+# Escrituras de ficheros 07xx por bloques: (clave, req_struct, ack_out). OEM: ble_file_receive.
+slot io_write         0x0017afac 0x06055242
+
+# --- Interfaz de ventanas, temporizadores y hardware (docs/05, docs/09) ---
+sym fw_repaint         0x06011a1c
+sym fw_window_switch   0x06015d26
+sym fw_window_back     0x06016236
+sym fw_timer_start     0x06037f78
+sym fw_timer_stop      0x06000dc2
+sym fw_vibrate         0x060164c2
+sym fw_battery_percent 0x06004acc
+sym fw_bp_ram          0x0015c640
+
+# --- Sustituir la app de Tensión (ventana 0x152598, app_id = 7 en los 5 estilos de menú) ---
+slot  menu_open        0x00178440 0x0606012a
+slot  bp_open          0x00178a8c 0x0606cd86
+slot  bp_close         0x00178a90 0x0606cdc8
+slot  bp_event         0x00178a94 0x00000000
+slot  bp_draw          0x00179f2c 0x0606ceda
+slot  bp_btn_draw      0x00179f4c 0x0606ceda
+slot  bp_btn_touch     0x00179f50 0x0606d17a
+icon  bp_icon          0x000ae170
+title bp_title         0x000c0a0c
