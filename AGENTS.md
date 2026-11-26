@@ -1,0 +1,77 @@
+# Engineering & Agent Guide (`AGENTS.md`)
+
+Reference for human contributors and AI coding agents working in this repository.
+
+---
+
+## 1. Repository Layout
+
+| Path | Role |
+|---|---|
+| `dial-sender/` | Android companion app (Java, Gradle, JUnit/Robolectric tests) |
+| `dial-designer/` | Desktop watchface designer (Tauri + React + TypeScript) |
+| `firmware/customizer/` | Rust workspace: `jlufw`, `jlufw-cli`, `jlufw-gui`, `jlufw-emu`, `jlufw-ble`, `jlufw-mods`, `jlufw-decomp` |
+| `firmware/mods/` | Injectable C mods (`mem-read`, `static-image`, `hello-app`, `second-timezone`, `my-qr`) and target headers (`targets/fogg.h`, `targets/thunder_v006.txt`) |
+| `firmware/projects/` | Project templates (`ejemplo-contador/`). User-created projects and dumps are gitignored. |
+| `firmware/sdk-build/` | Scripts to fetch and set up the `pi32v2` toolchain |
+| `firmware/docs/` | Verified firmware internals (reference target: Kronos Thunder V006, `JL701N`) |
+| `docs/protocols/` | Reverse-engineered BLE protocol specs |
+| `docs/ui_packages/` | `UI\0` pack container and pixel codec specification |
+
+---
+
+## 2. Verification Commands
+
+Run both test suites after modifying Android or Rust/firmware code:
+
+```bash
+# Rust workspace (unit tests + pi32v2 emulator tests)
+cd firmware/customizer && cargo test --release
+
+# Android companion app (unit tests + debug APK)
+cd dial-sender && ./gradlew testDebugUnitTest assembleDebug
+```
+
+Note on Rust tests: tests requiring an OEM `.ufw`, the `pi32v2` toolchain, or a dumped UI pack print `SKIPPED` when those local files are absent. When working in an environment that has them, verify none are unexpectedly skipped.
+
+---
+
+## 3. Engineering Standards
+
+### Evidence Discipline
+Do not guess hardware or firmware behavior. Every technical claim in docs or code comments should be backed by one of:
+- **`[L]`** — read directly in disassembled/decompiled binary
+- **`[E]`** — executed in the `jlufw-emu` pi32v2 emulator
+- **`[T]`** — verified by an automated unit or emulator test
+- **`[H]`** — verified on real watch hardware
+
+### Hardware Safety
+Never flash firmware (`jlufw ble update`, `repair`) or send irreversible BLE commands to a connected watch without explicit user confirmation:
+- `024C` — overwrites BLE MAC address, unpairs, and reboots
+- `0609 85` — factory reset and power off
+- `0222 00` — powers off the watch
+- `0706` read — reads and **erases** the watch crash dump
+
+Read-only queries (`jlufw ble scan`, `jlufw ble info`) are non-destructive.
+
+### BYOF & Public Repository Hygiene
+This is a public repository. **Never commit:**
+- Vendor `.ufw` or `.bin` firmware/dial/pack binaries (`*.ufw`, `*.bin`)
+- Device flash dumps (`firmware/dumps/`)
+- Decompiled vendor C output (`firmware/decomp/`) or extracted OTA loaders (`firmware/ota-loaders/`)
+- Rendered vendor UI captures (`firmware/ui-map/`) or downloaded third-party packs (`docs/ui_packages/downloads/`)
+- Personal data (real BLE MAC addresses, GPS coordinates, personal photos/QR images, or `dial_sender_prefs.xml`)
+
+---
+
+## 4. Known Technical Pitfalls
+
+Keep these verified firmware quirks in mind to avoid regressions:
+- **RCSP E1 auth parameters:** the firmware calls `function_E1(address, random, key, out)` with fixed key `06775f87918dd423005df1d8cf0c142b` and address `112233332211`.
+- **RCSP sequence number (`sn`) persistence `[H]`:** the watch remembers the last RCSP `sn` across BLE disconnects; opening two consecutive sessions starting at `sn = 1` causes the second command to be ignored (`jlufw-ble` randomizes the initial `sn`).
+- **Linux dual-mode BLE `[H]`:** BlueZ `Device1.Connect()` connects BR/EDR on dual-mode watches sharing one MAC. `jlufw-ble/src/l2cap.rs` uses a direct `AF_BLUETOOTH` L2CAP ATT socket (CID 4) on Linux.
+- **Scaled menu icon bug (`sub_605f48e`) `[L/H]`:** `sub_605f48e` unconditionally adds `0x594000` to the icon descriptor offset even when `loc == 0xFFFFFFFE` (embedded in `app.bin`), producing corrupted pixels in scaled menu styles (List 1.1×, Honeycomb, Bubbles, Roller). Workaround: store custom icons in free external flash (`0xF80000`, `loc = 0xFFFFFFFF`, `off = 0x9EC000`) and copy once in `menu_open`.
+- **Custom capabilities (`07FE op 10`) `[E/T/H]`:** stock firmware replies empty (`0` bytes). Custom Fogg firmware replies 17 bytes: `"FOGG"` | `ver (u8)` | `caps_mask (u32 BE)` | `max_w (u16 BE)` | `max_h (u16 BE)` | `max_bytes (u32 BE)`. Android UI hides custom features unless the connected watch advertises the corresponding capability bit (e.g. `CAP_EXT_IMAGE = 0x00000002`).
+- **Model check before OTA `[L]`:** sibling models (e.g. Kronos 2 `AM18_KRONOS_2`) share the same `JL701N` chip and XOR key (`0xB165`). Always validate the model mark (e.g. `G6_NEW_Kronos_Thunder`) inside `app.bin`.
+- **No `07xx` preamble `[T]`:** `07xx` file transfers start directly with offset `0`. Never replay captured settings frames before sending a dial.
+- **GUI glyphs (`jlufw-gui`):** `egui`'s default font lacks Unicode symbols `>= U+2600`; use plain ASCII in GUI labels.

@@ -1,0 +1,43 @@
+# 06 — Modding, Code Caves & Hook Slots
+
+Reference target: **Kronos Thunder V006** (`JL701N`).
+
+---
+
+## 1. How C Mod Injection Works (`jlufw-mods`)
+1. `app.bin` has no unused flash slack between code and `.data`, so `jlufw-mods` reclaims space inside the **localized string pool** by keeping only the requested languages (e.g. `EN` and `ES`, freeing ~19 KB of contiguous code-cave space inside `app.bin`) `[T]`.
+2. Each C mod (`firmware/mods/<name>/`) is compiled with the `pi32v2` LLVM toolchain (`clang` + `ld.lld`), linked against the verified symbol addresses in `firmware/mods/targets/thunder_v006.txt` and placed directly into the reclaimed cave.
+3. Function pointer hooks patch existing `.data` slots (`app.bin` offset = RAM address + `0x264DC`), preserving the original pointer as `orig_<fn>` so mods can chain cleanly to OEM behavior.
+4. `jlufw-mods` rejects unsafe mods at build time (writable globals in flash, unknown hook slots, unresolved symbols, or patching an already-modified `.ufw`) `[T]`.
+
+---
+
+## 2. Replaceable Stock Features
+
+| Stock Feature | Why Replaceable | Entry Point |
+|---|---|---|
+| **Blood Pressure** | Synthetic formula (does not read optical sensor) `[T]` | Window `0x152598` (`app_id = 7`), slots `bp_open/close/draw/btn_draw/btn_touch`, `bp_icon`, `bp_title` |
+| **Stress** | Linear function of mean HR `[T]` | Window `0x1525CC`, `0x6032D2A` |
+| **Wash Hands / SOS / Temp / Schedule** | Stored in `CFG` with null callbacks `[L]` | Free BLE keys |
+
+Avoid replacing Heart Rate or SpO₂ — both use real optical sensor hardware.
+
+---
+
+## 3. Custom Menu Icons & the `sub_605f48e` Scaled-Icon Bug `[L/H]`
+
+All 5 main menu layouts share the icon descriptor table at `0x60AE220` (`app.bin+0x0AE100`) and title table at `0x60FBD40` (`app.bin+0x0FBC20`).
+
+- **OEM bug:** `sub_605f48e` (used when scaling menu icons in List 1.1×, Honeycomb, Bubbles, and Roller views) unconditionally adds `0x594000` to `desc->off` even when `desc->loc == 0xFFFFFFFE` (embedded in `app.bin`), rendering corrupted pixels on hardware.
+- **Verified fix `[E/H]`:** Pass an external-flash address to `menu_icon` in `mod.txt`:
+  ```text
+  menu_icon bp_icon icon.png rgba5658 0xF80000
+  ```
+  This sets `loc = 0xFFFFFFFF`, `off = 0xF80000 - 0x594000 = 0x9EC000`, and emits `__fogg_icon_bp_icon_data/len/ext` symbols so the mod copies the 80×80 icon once to external flash `0xF80000` in `on_menu_open()`. All 5 menu styles then render the icon cleanly via GPU DMA.
+
+---
+
+## 4. Large Assets in Free External Flash
+For payloads larger than the ~19 KB `app.bin` cave (such as full-screen `466×466` images), store data in the unused external flash tail (`0xEFABDF..0x1000000`, 1.04 MiB `0xFF`-filled `[H]`):
+- `0xF00000..0xF80000` (512 KB): used by `static-image` (`07F1`).
+- `0xF80000..0xF81000` (4 KB): used for external-flash custom menu icons.

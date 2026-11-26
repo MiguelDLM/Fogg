@@ -182,6 +182,8 @@ Assisted GPS data is downloaded by the phone and pushed to the watch via `BleKey
 | SMA (Ali) | `https://sma-product.oss-accelerate.aliyuncs.com/a-gps/...`                   | Custom     |
 | SMA API   | `https://api.smawatch.cn/epo/ble_epo_offline.bin`                              | EPO binary |
 
+> **Kronos Thunder (type 9):** `https://api-oss.iot-solution.net/a-gps/f1e1G7C7J7.pgl`. `ble_epo_offline.bin` is type 6 and the watch finds nothing in it; see `firmware/docs/07-actualizaciones.md`.
+
 > **Note:** The MediaTek EPO URL uses plain HTTP (not HTTPS), making that download susceptible to interception or tampering.
 
 ---

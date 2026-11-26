@@ -62,7 +62,7 @@ The `agpsType` field (1 byte, `int8`) in `BleDeviceInfo` indicates which Assiste
 | 6     | AGNSS    | Generic AGNSS                      |
 | 7     | EPO2     | MediaTek EPO version 2             |
 | 8     | LTO      | Long-Term Orbit data               |
-| 9     | 6228     | MediaTek MT6228-specific AGPS      |
+| 9     | 6228     | Unicore UC6228 / CC1165W (Rx Networks `.pgl`) |
 
 ---
 

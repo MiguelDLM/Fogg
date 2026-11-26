@@ -7,6 +7,10 @@
   from its `DeviceFragment` getters
 - `protocols/reference/blekey_map_authoritative.txt` for key names
 
+> **Update 2026-11-25:** the firmware itself now answers most of the open questions below — language names,
+> notification bit → app, `HOUR_SYSTEM` polarity, the V1 capability block on `0x0301`, and that
+> `0x0506` must not be polled. See `firmware/docs/04-protocolo-ble.md`.
+
 ---
 
 ## 0. Why a sweep

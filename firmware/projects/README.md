@@ -1,18 +1,11 @@
-# Proyectos de firmware (`firmware/projects/`)
+# Firmware Projects (`firmware/projects/`)
 
-Cada subcarpeta con un `project.txt` es un proyecto independiente que puede crear o editar un agente de IA y abrirse directamente en `jlufw-gui` (pestaña **Proyectos**) para:
-1. Previsualizar y ajustar textos, iconos y opciones.
-2. **Guardar proyecto** (actualiza `project.txt` y cada `mod.txt` en disco para que otro agente pueda revisarlo).
-3. Compilar y probar en el **Simulador** interactivo (`jlufw-emu`, usando el `ui_pack.bin` y `fonts.bin` reales de tu carpeta `backup`).
-4. Ejecutar la **validación automática** (arranque, los 5 estilos de menú, app sustituida y BLE/RCSP vivo).
-5. **Enviar al reloj (OTA)** solo cuando todos los tests de validación pasan.
+A project is a self-contained folder opened by `jlufw-gui` (**File → Open project…** or **Projects** tab) that groups:
+- `project.txt` — paths to the OEM `.ufw`, dumped `ui_pack.bin` / `fonts.bin`, active languages, and mods
+- `mods/` — local C mods belonging to the project
+- `build/` — compiled `.ufw` outputs (gitignored for user projects)
 
-## Formato de `project.txt`
-```text
-name        Nombre del proyecto
-target      thunder_v006
-oem         ruta/al/OEM.ufw
-backup      ruta/a/tu/carpeta_backup    # opcional: carga ui_pack.bin, fonts.bin y dial.bin en el emulador
-keep        EN,ES                       # idiomas conservados (EN obligatorio)
-mod         mods/mi-app                 # repetible; relativo al proyecto (o ruta a firmware/mods/…)
-```
+## Included Template
+- [`ejemplo-contador/`](ejemplo-contador/) — starter project template demonstrating `project.txt` and a custom app mod (`hello-app`).
+
+User-created projects (e.g. base projects created from watch dumps) are automatically excluded by `.gitignore` so proprietary firmwares and dumps are never committed.
