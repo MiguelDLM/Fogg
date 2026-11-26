@@ -1,45 +1,51 @@
-# Mods para el firmware OEM
+# Injectable C Mods (`firmware/mods/`)
 
-Un mod es una carpeta con `mod.txt` y C. `jlufw` lo compila con pi32v2, lo coloca en el espacio de
-los idiomas que descartas y cambia un puntero del firmware para que lo llame.
+Each subdirectory is a self-contained C mod compiled with the `pi32v2` toolchain and injected into an OEM `.ufw` by `jlufw-mods`.
 
-```bash
-../sdk-build/setup-toolchain.sh                 # una vez
-jlufw mod list
-jlufw mod build OEM.ufw nuevo.ufw second-timezone my-qr \
-      --set TZ_OFFSET_MIN=-360 --set 'TZ_LABEL=u"CDMX"' --set QR_DATA="WIFI:T:WPA;S:red;P:clave;;"
-```
+---
 
-| Mod | Qué hace | Dónde |
-|---|---|---|
-| `second-timezone` | Segunda hora sobre cualquier esfera | Esfera (no la siempre activa) |
-| `my-qr` | QR propio sin teléfono | Ajustes → App QR code (sustituye al original) |
-| `mem-read` | Lee flash externa, flash interna o RAM por Bluetooth (clave `07F0`): copia del pack UI | Lecturas `07xx` (`io_read`; las demás claves siguen igual) |
-| `hello-app` | Plantilla de app interactiva propia (contador + batería + vibración) con icono 80×80 y título EN/ES en los 5 estilos de menú | Sustituye a Tensión (`0x152598`, `app_id = 7`) |
+## Bundled Mods
 
-## `mod.txt`
+| Mod | Description |
+|---|---|
+| [`mem-read/`](mem-read/) | Adds read-only BLE key `07F0` to dump external flash (16 MB), internal flash (2 MB), and RAM for backups and research |
+| [`static-image/`](static-image/) | Replaces Blood Pressure (`0x152598`) with an external-flash (`0xF00000`, up to `466×466` / 512 KB) image viewer updated via `07F1`, with `07FE` capability discovery and external-flash menu icon (`0xF80000`) |
+| [`hello-app/`](hello-app/) | Minimal interactive counter app template replacing Blood Pressure with custom title, icon, touch handling, and back navigation |
+| [`second-timezone/`](second-timezone/) | Displays a second timezone on the watchface |
+| [`my-qr/`](my-qr/) | Renders an embedded static QR code |
+
+Target definitions live in [`targets/`](targets/):
+- `targets/fogg.h` — C API (drawing, text, windows, timers, vibration, battery, external flash, BLE responses)
+- `targets/thunder_v006.txt` — Verified symbol and hook-slot addresses for Kronos Thunder V006
+
+---
+
+## `mod.txt` Manifest Format
+
 ```text
-name        Título
-target      thunder_v006             # targets/<nombre>.txt
-source      main.c                   # repetible
-define      NOMBRE valor             # opción (editable en la GUI y con --set)
-qr          QR_DATA texto            # genera QR_DATA_SIZE y QR_DATA_bits[] en gen.h
-image       FOTO foto.png rgb565     # genera `const fw_image_t FOTO` en gen.h (o rgba5658)
-menu_icon   bp_icon icon.png rgba5658 # sustituye el icono 80×80 en los 5 estilos de menú (embebido)
-menu_title  bp_title EN My App       # sustituye el título en la tabla de 18 idiomas (EN = respaldo)
+name        My Custom App
+target      thunder_v006
+source      main.c
+define      IMG_KEY 0x07F1
+define      CAPS_KEY 0x07FE
+menu_icon   bp_icon icon.png rgba5658 0xF80000
+menu_title  bp_title EN My App
 menu_title  bp_title ES Mi App
-hook        slot funcion             # `orig_funcion` es lo que había antes: encadénalo
+hook        io_read on_io_read
+hook        io_write on_io_write
+hook        menu_open on_menu_open
+hook        bp_open on_open
+hook        bp_close on_close
+hook        bp_draw on_draw
+hook        bp_btn_draw on_draw
+hook        bp_btn_touch on_touch
 ```
 
-## Reglas
-- API en `targets/fogg.h`. Pantalla redonda 466×466.
-- **Solo código y `const`**: el mod vive en flash; las variables globales se rechazan al enlazar.
-- La función de dibujo se llama en cada repintado: sin bucles largos ni esperas.
-- Se parte siempre del `.ufw` OEM (se comprueba longitud y CRC). Para añadir un mod, recompila con todos.
-- Los idiomas descartados siguen en la lista del reloj, pero muestran inglés.
+### Key Directives
+- `hook <slot> <c_func>`: patches a `.data` callback slot; the original function is exposed as `orig_<c_func>`.
+- `menu_icon <slot> <png> <format> [ext_flash_addr]`: encodes an 80×80 PNG icon. Passing an external flash address (e.g. `0xF80000`) avoids the OEM `sub_605f48e` scaled-icon bug across all 5 menu styles.
+- `menu_title <slot> <LANG> <text>`: replaces the localized app label in the main menu.
 
-## Añadir un slot
-Un slot es un puntero a función en `.data`: offset en `app.bin` = dirección RAM + `0x264dc`. Los
-callbacks de dibujo están en `widget + 0x14` (widgets de cada ventana en la pestaña *Ventanas*).
-
-> Nada de esto se ha probado en un reloj. No flashees sin una vía de recuperación por cable probada.
+### Constraints
+- Mods execute from flash: **do not declare mutable globals** (use `fw_bp_ram()` scratch RAM or external flash instead). `jlufw-mods` rejects `.data`/`.bss` sections at build time.
+- Building a mod trims unused language pools to create ~19 KB of code cave space (keeping `EN` and `ES` by default).

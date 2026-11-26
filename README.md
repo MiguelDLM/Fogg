@@ -1,77 +1,60 @@
 # Fogg — Smartwatch Toolkit
 
-![Version](https://img.shields.io/badge/version-v0.4-22D3EE?style=flat-square)
 ![Android](https://img.shields.io/badge/Android-API%2024%2B-3DDC84?style=flat-square&logo=android&logoColor=white)
-![Platform](https://img.shields.io/badge/platform-Jieli%20%2F%20HK89-0D1117?style=flat-square)
+![Platform](https://img.shields.io/badge/platform-JieLi%20JL701N%20%2F%20HK89-0D1117?style=flat-square)
 ![License](https://img.shields.io/badge/license-MIT-blue?style=flat-square)
 ![Devices](https://img.shields.io/badge/devices-1013%2B%20supported-FF9800?style=flat-square)
-![Languages](https://img.shields.io/badge/languages-ES%20%7C%20EN-7E57C2?style=flat-square)
+![Languages](https://img.shields.io/badge/languages-EN%20%7C%20ES-7E57C2?style=flat-square)
 [![Downloads](https://img.shields.io/github/downloads/MiguelDLM/Fogg/total?label=Downloads)](https://github.com/MiguelDLM/Fogg/releases)
 
-A reverse-engineered companion toolkit for smartwatches running the **Jieli / HK89** chipset, sold under dozens of OEM brands (SMA, CoFit, X-View, i-Health, and more). Consists of an Android companion app and a cross-platform desktop dial designer.
+An open-source companion app, watchface designer, and firmware research/modding toolkit for smartwatches based on the **JieLi (`JL701N` / `br28`) / SMA / HK89** platform (sold under OEM brands such as Kronos, CoFit, SMA, X-View, and others).
 
 ---
 
-## Components
+## Repository Structure
 
 | Component | Description | Tech |
-|-----------|-------------|------|
-| [`dial-sender/`](dial-sender/) | Android companion app — BLE sync, health data, dial transfer | Android (Java), Chaquopy |
-| [`dial-designer/`](dial-designer/) | Desktop dial editor — visual canvas for `.bin` dial files | Tauri + React + TypeScript |
-| [`docs/protocols/`](docs/protocols/) | Reverse-engineered BLE protocol documentation | Markdown |
-| [`comp_decomp.py`](comp_decomp.py) | Dial `.bin` compiler / decompiler (shared by both components) | Python |
+|---|---|---|
+| [`dial-sender/`](dial-sender/) | Android companion app — BLE sync, health tracking, dial transfer, RCSP OTA, UI/font/GPS packs, and custom firmware image editor (`07FE`/`07F1`) | Android (Java), Chaquopy |
+| [`dial-designer/`](dial-designer/) | Cross-platform desktop watchface editor — visual canvas for `.bin` dials | Tauri + React + TypeScript |
+| [`firmware/`](firmware/) | Firmware toolkit — `.ufw` packer/unpacker, pi32v2 emulator, BLE CLI/GUI, C mod compiler, and technical documentation (reference target: **Kronos Thunder V006**) | Rust, C (`pi32v2`), Python |
+| [`docs/protocols/`](docs/protocols/) | Reverse-engineered BLE protocol documentation (SMA + RCSP) | Markdown |
+| [`docs/ui_packages/`](docs/ui_packages/) | `UI\0` graphical pack container and RLE pixel codec reference | Markdown |
+| [`comp_decomp.py`](comp_decomp.py) | Watchface `.bin` compiler / decompiler shared by the app and designer | Python |
+| [`AGENTS.md`](AGENTS.md) | Engineering conventions, build/test commands, and hardware safety rules for contributors and AI agents | Markdown |
 
 ---
 
-## Android App — `dial-sender`
+## Android Companion App — `dial-sender`
 
 ### Features
 
-- **BLE Connection** — auto-connects to bonded or active GATT devices; supports multi-device picker
-- **Dial Transfer** — sends custom `.bin` watchface files over BLE with progress dialog
-- **Health Sync** — reads all sensor data from the watch: steps, calories, distance, heart rate, blood pressure, SpO₂, sleep, stress, HRV, GPS routes, workouts
-- **Health Charts** — per-metric detail view with day/week/month tabs and sleep stage timeline
-- **Sport Tracker** — phone-side stopwatch with 12 activity types, swipe-to-delete history, session detail with GPS route map
-- **Weather** — syncs Open-Meteo forecast to the watch; 7-day forecast card with condition labels
-- **Export** — ZIP with 10 CSV files (one per data type) + README; compatible with any spreadsheet
-- **Import** — BLE log files (no root), SQLite DB (root), CSV or exported ZIP
-- **Watch Settings** — backlight duration, raise-to-wake, DND, sedentary reminder, anti-lost, AGPS sync
-- **Multilanguage** — English and Spanish; runtime switching in Settings tab
+- **BLE Connection** — auto-reconnect with back-off, multi-device picker, Nordic UART (`6E400001` and `...9f` variants), and RCSP (`AE00`)
+- **Dial Transfer** — sends custom `.bin` watchfaces over `0701` with progress tracking
+- **Firmware & Resource Packs** — validates and flashes `.ufw` firmware via 2-phase RCSP OTA (plus interrupted-update `JLOTA` repair), AGPS (`0702`), GPS firmware (`070E`), fonts (`0703`), and UI packs (`0705`)
+- **Custom Firmware Integration (`07FE` / `07F1`)** — queries `07FE` on connect; when a custom Fogg firmware announces `CAP_EXT_IMAGE`, unlocks an interactive **Watch Image** editor (pan, pinch-to-zoom, rotate, full-screen `466×466` circular or `300×300` square crop, black/white background) and sends `RGB565-RLE` (`IMG1`) directly over BLE
+- **Health Sync & Charts** — steps, calories, distance, heart rate, blood pressure, SpO₂, sleep stages + night movement (`02FE`), stress, HRV, GPS routes, workouts (`050E`)
+- **Notifications & Quick Replies** — app filter (`0214`), call control (`0603`), SMS quick replies (`0409`/`0607`), weather sync, world clock, stock quotes, watch debug log (`050B`)
+- **Data Export / Import** — ZIP with per-metric CSV files; BLE log, SQLite, CSV, or ZIP import
+- **Multilanguage** — English and Spanish, switchable at runtime
 
-### Requirements
+### Requirements & Build
 
-- Android 7.0+ (API 24)
-- Bluetooth LE
-- Location permission (BLE scan on Android < 12)
-
-### Build
+- Android 7.0+ (API 24+), Bluetooth LE
 
 ```bash
 cd dial-sender
-./gradlew assembleDebug -x generateDebugPythonRequirements
+./gradlew testDebugUnitTest assembleDebug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-> The `-x generateDebugPythonRequirements` flag skips a Chaquopy pip task that fails on Python 3.14 (pip 20.1 incompatibility on the host).
-
-### Supported Devices
-
-Over **1,013 device models** are known to use the Jieli/HK89 chipset — see [`devices_supported.csv`](devices_supported.csv) for the full list.
+Over **1,013 device models** use the JieLi/SMA chipset — see [`devices_supported.csv`](devices_supported.csv).
 
 ---
 
-## Desktop Designer — `dial-designer`
+## Desktop Watchface Designer — `dial-designer`
 
-A Tauri + React desktop app for visually composing watchface layers and compiling them to `.bin`.
-
-### Features
-
-- Layer canvas with background image, digital time digits, analog hands, health metrics, battery
-- Recolor tool for palette swaps on SVG assets
-- Font digit creator for custom digit sprite sheets
-- Compiles to the exact `.bin` format the watch expects
-
-### Build
+A Tauri + React desktop app for composing watchface layers and compiling them to `.bin`.
 
 ```bash
 cd dial-designer
@@ -82,66 +65,34 @@ npm run tauri build    # production bundle
 
 ---
 
+## Firmware Customizer & Emulator — `firmware`
+
+A **Bring-Your-Own-Firmware (BYOF)** Rust + C (`pi32v2`) toolkit for inspecting, emulating, backing up, and modding JieLi `JL701N` watch firmware without redistributing any vendor binaries.
+
+- **No proprietary assets included:** users supply their own OEM `.ufw` and dump their own watch flash using the bundled `mem-read` mod.
+- **Reference target:** **Kronos Thunder V006** (`G6_NEW_Kronos_Thunder`, `JL701N`, `466×466` AMOLED).
+- See [`firmware/README.md`](firmware/README.md) for architecture, quick start, and full technical documentation.
+
+```bash
+cd firmware/customizer
+cargo test --release
+cargo build --release --bin jlufw --bin jlufw-gui
+```
+
+---
+
 ## Protocol Documentation
 
-The [`docs/protocols/`](docs/protocols/) directory contains the full reverse-engineered BLE protocol:
+The [`docs/protocols/`](docs/protocols/) directory documents the BLE protocols:
 
-| Doc | Contents |
-|-----|----------|
-| [01 — BLE Communication](docs/protocols/01-BLE-COMMUNICATION.md) | GATT service/characteristic layout, connection flow |
+| Document | Contents |
+|---|---|
+| [01 — BLE Communication](docs/protocols/01-BLE-COMMUNICATION.md) | GATT services/characteristics, connection flow |
 | [02 — Command Protocol](docs/protocols/02-COMMAND-PROTOCOL.md) | Packet framing, BleKey codes, flags |
-| [03 — Health Data](docs/protocols/03-HEALTH-DATA.md) | Binary entity layouts for all sensor types |
-| [04 — Notifications](docs/protocols/04-NOTIFICATIONS.md) | Message forwarding protocol |
-| [05 — Watchface / Dial](docs/protocols/05-WATCHFACE-DIAL.md) | `.bin` file format, layer encoding |
-| [06 — OTA Firmware](docs/protocols/06-OTA-FIRMWARE.md) | Firmware update flow |
-| [07 — Privacy Analysis](docs/protocols/07-PRIVACY-ANALYSIS.md) | Data sent to vendor servers |
-| [08 — Data Sync](docs/protocols/08-DATA-SYNC.md) | Full sync flow, AGPS, weather |
-| [09 — Supported Platforms](docs/protocols/09-SUPPORTED-PLATFORMS.md) | OEM brand list |
-
----
-
-## Architecture Notes
-
-### Data Storage
-
-All health data is persisted in **SharedPreferences** (`dial_sender_prefs`) as comma-separated `timestamp:value` strings:
-
-| Key | Format | Notes |
-|-----|--------|-------|
-| `health_steps` | `ts:steps` | Daily step total |
-| `health_heart_rate` | `ts:bpm` | Per-measurement |
-| `health_sleep` | `ts:mode:soft_min:deep_min` | Mode codes: 1=deep, 2=light, 3=awake, 34=REM |
-| `health_blood_pressure` | `ts:systolic/diastolic` | mmHg |
-| `health_blood_oxygen` | `ts:spo2` | % |
-| `health_stress` | `ts:level` | 0–100 |
-| `health_workout` | `ts:end:dur:alt:...:avgBpm:maxBpm` | 14 fields |
-| `health_location` | `ts:mode:altitude:lon:lat` | GPS route points |
-
-### Timestamp Convention
-
-All timestamps stored as **Unix epoch seconds** (UTC). The watch uses a **2000-01-01 epoch** — `BleManager` adds `946684800` during parsing to convert.
-
-### BLE Key Codes (health data)
-
-| Data type | BleKey |
-|-----------|--------|
-| Activity (steps/cal/dist) | `0x0502` |
-| Heart rate | `0x0503` |
-| Blood pressure | `0x0504` |
-| Sleep | `0x0505` |
-| Location (GPS) | `0x0507` |
-| Blood oxygen | `0x0509` |
-| Stress (BleKey name: PRESSURE) | `0x050D` |
-| Workout | `0x050E` |
-
----
-
-## Contributing
-
-1. Protocol improvements: open a PR against `docs/protocols/`
-2. New device support: add to `devices_supported.csv` with model name
-3. Translations: add/edit `dial-sender/app/src/main/res/values-<lang>/strings.xml`
-
----
-
-*Reverse-engineered for interoperability. Not affiliated with Jieli Technology or any OEM brand.*
+| [03 — Health Data](docs/protocols/03-HEALTH-DATA.md) | Binary layouts for all sensor records |
+| [04 — Notifications](docs/protocols/04-NOTIFICATIONS.md) | Notification forwarding and app filter bits |
+| [05 — Watchface / Dial](docs/protocols/05-WATCHFACE-DIAL.md) | `.bin` watchface format and layer encoding |
+| [06 — OTA Firmware](docs/protocols/06-OTA-FIRMWARE.md) | RCSP authentication and 2-phase `JLOTA` flow |
+| [07 — Privacy Analysis](docs/protocols/07-PRIVACY-ANALYSIS.md) | Vendor cloud traffic analysis |
+| [08 — Data Sync](docs/protocols/08-DATA-SYNC.md) | Sync sequence, AGPS, weather |
+| [09 — Supported Platforms](docs/protocols/09-SUPPORTED-PLATFORMS.md) | OEM brand & platform matrix |
