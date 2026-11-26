@@ -38,3 +38,27 @@ dials/**
 
 # Device prefs dumps pulled off the phone for debugging (contain real health data)
 dial-sender/dial_sender_prefs.xml
+
+# Proprietary vendor firmwares, dumps, decompiled output, toolchain & build artifacts
+*.ufw
+firmware/dumps/
+firmware/decomp/
+firmware/ui-map/
+firmware/ota-loaders/
+firmware/siblings/
+firmware/customizer/target/
+firmware/projects/*
+!firmware/projects/README.md
+!firmware/projects/ejemplo-contador/
+docs/ui_packages/downloads/
+docs/ui_packages/analysis/
+
+# JieLi Resbuilder temporary outputs
+Resbuilder.dat
+Resbuilder.xml
+res_ver.h
+result.h
+result.str
+result.xml
+result_pic_index.h
+result_str_index.h
