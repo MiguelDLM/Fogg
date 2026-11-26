@@ -234,6 +234,11 @@ public class SportDetailActivity extends AppCompatActivity {
             }
         }
 
+        TextView watchDetail = findViewById(R.id.txtWatchDetail);
+        String detail = watchDetail(matchingWorkout);
+        watchDetail.setText(detail);
+        watchDetail.setVisibility(detail.isEmpty() ? View.GONE : View.VISIBLE);
+
         // Standard duration formatting
         int h = durSec / 3600;
         int m = (durSec % 3600) / 60;
@@ -371,6 +376,40 @@ public class SportDetailActivity extends AppCompatActivity {
             setupChart(chartElevation, elevEntries, "#F59E0B");
         if (hasSpeed)
             setupChart(chartSpeed, speedEntries, "#22D3EE");
+    }
+
+    /** One line per pair the watch recorded; nothing for what it left empty. */
+    private String watchDetail(String record) {
+        String[] f = record == null ? new String[0] : record.split(":");
+        if (f.length < 24)
+            return "";
+        int[] v = new int[f.length];
+        try {
+            for (int i = 0; i < f.length; i++)
+                v[i] = Integer.parseInt(f[i]);
+        } catch (NumberFormatException e) {
+            return "";
+        }
+        // ... avgBpm(12) maxBpm(13) minBpm(14) maxSpm(15) minSpm(16) maxPace(17) minPace(18)
+        // maxAlt(19) minAlt(20) minStress(21) maxStress(22) avgStress(23)
+        List<String> lines = new ArrayList<>();
+        if (v[13] > 0 && v[13] < 255 && v[14] > 0 && v[14] < 255)
+            lines.add(getString(R.string.sport_detail_hr_range, v[14], v[13]));
+        if (v[15] > 0)
+            lines.add(getString(R.string.sport_detail_cadence, v[5], v[15]));
+        if (v[17] > 0 && v[18] > 0 && v[17] < 3600 * 2 && v[18] < 3600 * 2) {
+            int fast = Math.min(v[17], v[18]), slow = Math.max(v[17], v[18]);
+            lines.add(getString(R.string.sport_detail_pace_range, pace(fast), pace(slow)));
+        }
+        if (v[19] > v[20])
+            lines.add(getString(R.string.sport_detail_altitude, v[20], v[19]));
+        if (v[7] > 0)
+            lines.add(getString(R.string.sport_detail_steps, v[7]));
+        return android.text.TextUtils.join("\n", lines);
+    }
+
+    private static String pace(int seconds) {
+        return String.format(Locale.US, "%d'%02d\"", seconds / 60, seconds % 60);
     }
 
     private static void showSection(View view, boolean visible) {

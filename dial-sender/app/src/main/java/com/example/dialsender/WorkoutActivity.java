@@ -65,7 +65,43 @@ public class WorkoutActivity extends AppCompatActivity {
     private final long sessionStart = System.currentTimeMillis();
 
     private WorkoutRingView ring;
-    private TextView timerText, kcalValue, distanceValue, stateLabel;
+    private TextView timerText, kcalValue, distanceValue, pulseValue, stateLabel, watchLabel;
+
+    // The watch as a second screen: it shows this session, sends its pulse and
+    // can pause it. Off unless the user wants it and the watch is there.
+    private static final String KEY_USE_WATCH = "workout_use_watch";
+    private static final int WATCH_PUSH_SECONDS = 3;
+    private com.example.dialsender.ble.BleManager ble;
+    private boolean onWatch = false;
+    private int lastPush = -WATCH_PUSH_SECONDS;
+    private int pulse = 0;
+    private final StringBuilder pulseLog = new StringBuilder();
+
+    private final com.example.dialsender.ble.BleManager.WorkoutListener watchListener =
+            new com.example.dialsender.ble.BleManager.WorkoutListener() {
+                @Override
+                public void onWorkoutHeartRate(int bpm) {
+                    pulse = bpm;
+                    if (running) {
+                        pulseLog.append(pulseLog.length() > 0 ? "," : "")
+                                .append(System.currentTimeMillis() / 1000).append(":").append(bpm);
+                    }
+                    render();
+                }
+
+                @Override
+                public void onWorkoutState(int state) {
+                    if (!onWatch)
+                        return;
+                    if (state == com.example.dialsender.ble.BleManager.WORKOUT_PAUSE && running
+                            || state == com.example.dialsender.ble.BleManager.WORKOUT_RESUME && !running) {
+                        setRunning(!running);
+                    } else if (state == com.example.dialsender.ble.BleManager.WORKOUT_STOP) {
+                        onWatch = false; // already stopped there
+                        finishSession();
+                    }
+                }
+            };
     private TextView btnPause;
 
     // Real GPS trace, so the detail screen has something true to show.
@@ -135,8 +171,55 @@ public class WorkoutActivity extends AppCompatActivity {
         setContentView(buildRoot());
 
         startedAt = System.currentTimeMillis();
+        ble = com.example.dialsender.ble.BleManager.getInstance(this);
+        ble.setWorkoutListener(watchListener);
+        if (getSharedPreferences(PREF, MODE_PRIVATE).getBoolean(KEY_USE_WATCH, false))
+            startOnWatch();
         handler.post(tick);
         requestLocationUpdates();
+    }
+
+    // ========== Watch ==========
+
+    private void startOnWatch() {
+        if (onWatch || !ble.isSessionReady())
+            return;
+        onWatch = true;
+        lastPush = -WATCH_PUSH_SECONDS;
+        ble.sendWorkoutState(sport.mode, com.example.dialsender.ble.BleManager.WORKOUT_START);
+        if (!running)
+            handler.postDelayed(() -> ble.sendWorkoutState(sport.mode,
+                    com.example.dialsender.ble.BleManager.WORKOUT_PAUSE), 800);
+    }
+
+    private void stopOnWatch() {
+        if (!onWatch)
+            return;
+        onWatch = false;
+        ble.stopWorkout(sport.mode, !running);
+    }
+
+    private void toggleWatch() {
+        boolean use = !onWatch;
+        if (use && !ble.isSessionReady()) {
+            Toast.makeText(this, R.string.device_not_connected, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        getSharedPreferences(PREF, MODE_PRIVATE).edit().putBoolean(KEY_USE_WATCH, use).apply();
+        if (use)
+            startOnWatch();
+        else
+            stopOnWatch();
+        render();
+    }
+
+    private void pushToWatch(int seconds, int metres, int kcal) {
+        if (!onWatch || !running || seconds - lastPush < WATCH_PUSH_SECONDS)
+            return;
+        lastPush = seconds;
+        WorkoutTrack.Point last = track.isEmpty() ? null : track.get(track.size() - 1);
+        int altitude = last == null || Double.isNaN(last.altitude) ? 0 : (int) Math.round(last.altitude);
+        ble.sendWorkoutData(0, metres, kcal, seconds, altitude);
     }
 
     // ========== Location ==========
@@ -326,7 +409,20 @@ public class WorkoutActivity extends AppCompatActivity {
         distanceValue = new TextView(this);
         row.addView(statCard(getString(R.string.workout_calories), kcalValue, 0));
         row.addView(statCard(getString(R.string.workout_distance), distanceValue, dp(12)));
-        return row;
+        pulseValue = new TextView(this);
+        row.addView(statCard(getString(R.string.workout_pulse), pulseValue, dp(12)));
+
+        LinearLayout column = new LinearLayout(this);
+        column.setOrientation(LinearLayout.VERTICAL);
+        column.addView(row);
+        watchLabel = new TextView(this);
+        watchLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        watchLabel.setTypeface(null, Typeface.BOLD);
+        watchLabel.setGravity(Gravity.CENTER);
+        watchLabel.setPadding(dp(12), dp(16), dp(12), dp(8));
+        watchLabel.setOnClickListener(v -> toggleWatch());
+        column.addView(watchLabel);
+        return column;
     }
 
     private View statCard(String label, TextView value, int startMargin) {
@@ -419,10 +515,15 @@ public class WorkoutActivity extends AppCompatActivity {
         ring.setProgress((s % 60) / 60f);
         ring.setDimmed(!running);
 
-        kcalValue.setText(String.valueOf((int) Math.round(sport.kcalPerMinute * s / 60.0)));
+        int kcal = (int) Math.round(sport.kcalPerMinute * s / 60.0);
+        double metres = track.size() >= 2 ? WorkoutTrack.distanceMetres(track) : 0;
+        pushToWatch(s, (int) Math.round(metres), kcal);
+        kcalValue.setText(String.valueOf(kcal));
+        pulseValue.setText(pulse > 0 ? String.valueOf(pulse) : "--");
+        watchLabel.setText(onWatch ? R.string.workout_watch_on : R.string.workout_watch_off);
+        watchLabel.setTextColor(onWatch ? sport.accent : theme.textMuted);
         if (track.size() >= 2) {
-            distanceValue.setText(String.format(Locale.US, "%.2f",
-                    WorkoutTrack.distanceMetres(track) / 1000.0));
+            distanceValue.setText(String.format(Locale.US, "%.2f", metres / 1000.0));
         } else {
             // No fix yet, or no GPS at all — say nothing rather than guess.
             distanceValue.setText(trackingLocation ? "--" : "--");
@@ -436,6 +537,16 @@ public class WorkoutActivity extends AppCompatActivity {
     }
 
     private void togglePause() {
+        setRunning(!running);
+        if (onWatch) {
+            ble.sendWorkoutState(sport.mode, running ? com.example.dialsender.ble.BleManager.WORKOUT_RESUME
+                    : com.example.dialsender.ble.BleManager.WORKOUT_PAUSE);
+        }
+    }
+
+    private void setRunning(boolean run) {
+        if (run == running)
+            return;
         if (running) {
             accumulatedMs += System.currentTimeMillis() - startedAt;
             running = false;
@@ -455,6 +566,7 @@ public class WorkoutActivity extends AppCompatActivity {
             confirmDiscard(R.string.workout_too_short);
             return;
         }
+        stopOnWatch();
         running = false;
         handler.removeCallbacks(tick);
         stopLocationUpdates();
@@ -465,6 +577,13 @@ public class WorkoutActivity extends AppCompatActivity {
         String all = prefs.getString(KEY_SESSIONS, "");
         prefs.edit().putString(KEY_SESSIONS, all.isEmpty() ? rec : rec + "," + all).apply();
         WorkoutTrack.save(this, sessionStart / 1000, track);
+        if (pulseLog.length() > 0) {
+            // Same series the watch's own readings go to; the detail screen draws
+            // whatever falls inside the session, and the next sync removes repeats.
+            String hr = prefs.getString("health_heart_rate", "");
+            prefs.edit().putString("health_heart_rate",
+                    hr.isEmpty() ? pulseLog.toString() : hr + "," + pulseLog).apply();
+        }
 
         Toast.makeText(this, getString(R.string.sport_session_saved), Toast.LENGTH_SHORT).show();
         finish();
@@ -475,6 +594,7 @@ public class WorkoutActivity extends AppCompatActivity {
                 .setTitle(getString(R.string.workout_discard_title))
                 .setMessage(getString(messageRes))
                 .setPositiveButton(getString(R.string.workout_discard), (d, w) -> {
+                    stopOnWatch();
                     handler.removeCallbacks(tick);
                     finish();
                 })
@@ -494,6 +614,8 @@ public class WorkoutActivity extends AppCompatActivity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        stopOnWatch();
+        ble.setWorkoutListener(null);
         handler.removeCallbacks(tick);
         stopLocationUpdates();
     }

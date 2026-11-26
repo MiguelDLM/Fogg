@@ -272,6 +272,8 @@ public class MetricDetailActivity extends AppCompatActivity {
         content.addView(descriptionCard());
         if ("blood_oxygen".equals(metric))
             content.addView(warningCard(R.string.spo2_warning_title, R.string.spo2_warning_body));
+        if ("stress".equals(metric))
+            content.addView(warningCard(R.string.stress_warning_title, R.string.stress_warning_body));
     }
 
     /** Renders sleep: per-day timeline + legend, or week/month bar charts. */
@@ -325,6 +327,63 @@ public class MetricDetailActivity extends AppCompatActivity {
             noData.setLayoutParams(lp);
             content.addView(noData);
         }
+        addNightMovement(sleepRaw);
+    }
+
+    /** The movement the watch staged the night from, if this night was synced. */
+    private void addNightMovement(String sleepRaw) {
+        java.util.Calendar day = java.util.Calendar.getInstance();
+        day.setTimeInMillis(selDayStart * 1000L);
+        String night = new java.text.SimpleDateFormat("yyyyMMdd", Locale.US).format(day.getTime());
+        String enc = prefs.getString(com.example.dialsender.ble.NightMovement.prefKey(night), "");
+        if (enc.isEmpty())
+            return;
+        byte[] minutes = android.util.Base64.decode(enc, android.util.Base64.NO_WRAP);
+
+        // The stretch the watch called sleep, with half an hour around it; all of it otherwise.
+        day.add(java.util.Calendar.DAY_OF_MONTH, -1);
+        day.set(java.util.Calendar.HOUR_OF_DAY, 20);
+        long start20 = day.getTimeInMillis() / 1000L;
+        int from = 0, to = minutes.length;
+        int bed = 0, up = minutes.length;
+        for (com.example.dialsender.ble.SleepAnalyzer.Session se
+                : com.example.dialsender.ble.SleepAnalyzer.parseSessions(sleepRaw)) {
+            if (se.end >= selDayStart && se.end < selDayStart + 86400L && se.start >= start20) {
+                bed = com.example.dialsender.ble.NightMovement.indexOf(se.start, start20);
+                up = com.example.dialsender.ble.NightMovement.indexOf(se.end, start20);
+                from = Math.max(0, bed - 30);
+                to = Math.min(minutes.length, up + 30);
+            }
+        }
+        if (from >= to)
+            return;
+
+        TextView head = new TextView(this);
+        head.setText(R.string.night_movement_title);
+        head.setTextColor(theme.textPrimary);
+        head.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        head.setTypeface(null, Typeface.BOLD);
+        head.setPadding(0, dp(20), 0, dp(8));
+        content.addView(head);
+
+        com.example.dialsender.views.NightMovementView chart =
+                new com.example.dialsender.views.NightMovementView(this);
+        chart.setData(minutes, from, to);
+        content.addView(chart, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(110)));
+
+        com.example.dialsender.ble.NightMovement d =
+                com.example.dialsender.ble.NightMovement.describe(minutes, bed, up);
+        TextView facts = new TextView(this);
+        String text = getString(R.string.night_movement_facts, d.stillMinutes, d.movingMinutes, d.stirs,
+                d.longestStill);
+        if (d.notWorn > 0)
+            text += "\n" + getString(R.string.night_movement_not_worn, d.notWorn);
+        facts.setText(text + "\n\n" + getString(R.string.night_movement_note));
+        facts.setTextColor(theme.textSecondary);
+        facts.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        facts.setLineSpacing(dp(3), 1f);
+        facts.setPadding(0, dp(8), 0, 0);
+        content.addView(facts);
     }
 
     /** Week/month sleep: bar chart of hours per day + max/avg/min stats. */
@@ -429,10 +488,11 @@ public class MetricDetailActivity extends AppCompatActivity {
 
     /** Informational card explaining what the metric is (like Co-Fit). */
     /**
-     * The honesty card. Two of these metrics are not measured by hardware this
-     * watch has: SpO2 is widely reported as synthesised, and blood pressure is
-     * derived from the pulse by a fixed equation. Each screen says so plainly
-     * rather than letting a confident-looking number stand on its own.
+     * The honesty card. Blood pressure and stress are equations on the pulse
+     * (read in the firmware of the Kronos Thunder); SpO2 is computed from the
+     * optical sensor there, but watches of this class often fake it. Each screen
+     * says so plainly rather than letting a confident-looking number stand on
+     * its own.
      */
     private View warningCard(int titleRes, int bodyRes) {
         LinearLayout card = new LinearLayout(this);
