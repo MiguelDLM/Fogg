@@ -219,6 +219,17 @@
                 </LinearLayout>
 
             </GridLayout>
+
+            <!-- What only the watch's long record carries; hidden otherwise -->
+            <TextView
+                android:id="@+id/txtWatchDetail"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:padding="8dp"
+                android:lineSpacingExtra="4dp"
+                android:visibility="gone"
+                android:textColor="?attr/foggTextSecondary"
+                android:textAppearance="?attr/foggTextCaption"/>
         </LinearLayout>
 
         <!-- Route: hidden when the session has no GPS trace -->

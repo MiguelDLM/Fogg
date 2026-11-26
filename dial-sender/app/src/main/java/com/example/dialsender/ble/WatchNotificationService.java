@@ -86,6 +86,10 @@ public class WatchNotificationService extends NotificationListenerService {
 
         int category = Notification.CATEGORY_CALL.equals(notif.category) ? CATEGORY_CALL : CATEGORY_MESSAGE;
 
-        ble.sendNotification(category, title, content, pkg);
+        // From the SMS app and with a number: the watch can answer it.
+        String phone = "";
+        if (pkg.equals(android.provider.Telephony.Sms.getDefaultSmsPackage(this)) && !SmsReplies.load(this).isEmpty())
+            phone = SmsReplies.number(notif);
+        ble.sendNotification(category, title, content, pkg, phone);
     }
 }
