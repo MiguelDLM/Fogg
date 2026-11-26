@@ -1,0 +1,7 @@
+name    Mi QR siempre a mano
+target  thunder_v006
+source  main.c
+# Contenido del QR: URL, tarjeta de contacto, Wi-Fi...
+qr      QR_DATA https://github.com/Miguel-S308c/Fogg-1
+define  QR_TITLE u"Mi QR"
+hook    app_qr_draw on_qr_draw

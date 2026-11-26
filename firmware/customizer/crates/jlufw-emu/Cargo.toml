@@ -1,0 +1,14 @@
+[package]
+name = "jlufw-emu"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "pi32v2 interpreter that runs the real UI code of a JieLi watch firmware"
+
+[dependencies]
+jlufw = { path = "../jlufw" }
+
+[dev-dependencies]
+jlufw-mods = { path = "../jlufw-mods" }
+image = { version = "0.25.2", default-features = false, features = ["png"] }

@@ -1,0 +1,22 @@
+[package]
+name = "jlufw-gui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "jlufw-gui"
+path = "src/main.rs"
+
+[dependencies]
+jlufw = { path = "../jlufw" }
+jlufw-mods = { path = "../jlufw-mods" }
+jlufw-emu = { path = "../jlufw-emu" }
+jlufw-ble = { path = "../jlufw-ble" }
+tokio = { version = "1", features = ["rt-multi-thread"] }
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+eframe = { version = "0.28.1", default-features = false, features = ["glow", "default_fonts"] }
+egui = "0.28.1"
+rfd = { version = "0.14.1", default-features = false, features = ["xdg-portal", "async-std"] }
+pollster = "0.3.0"
+image = { version = "0.25.2", default-features = false, features = ["png", "jpeg", "bmp"] }

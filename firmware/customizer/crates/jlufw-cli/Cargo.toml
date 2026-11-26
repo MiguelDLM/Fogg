@@ -1,0 +1,18 @@
+[package]
+name = "jlufw-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Command-line front-end for the jlufw firmware library"
+
+[[bin]]
+name = "jlufw"
+path = "src/main.rs"
+
+[dependencies]
+jlufw = { path = "../jlufw" }
+jlufw-mods = { path = "../jlufw-mods" }
+jlufw-ble = { path = "../jlufw-ble" }
+tokio = { version = "1", features = ["rt-multi-thread"] }
+image = { version = "0.25.2", default-features = false, features = ["png", "jpeg", "bmp"] }

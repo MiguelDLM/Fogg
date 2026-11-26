@@ -1,0 +1,16 @@
+name        Visor de imagen en flash externa (07F1 + 07FE)
+target      thunder_v006
+source      main.c
+define      IMG_KEY 0x07F1
+define      CAPS_KEY 0x07FE
+menu_icon   bp_icon icon.png rgba5658 0xF80000
+menu_title  bp_title EN My Image
+menu_title  bp_title ES Mi Imagen
+hook        io_read on_io_read
+hook        io_write on_io_write
+hook        menu_open on_menu_open
+hook        bp_open on_open
+hook        bp_close on_close
+hook        bp_draw on_draw
+hook        bp_btn_draw on_draw
+hook        bp_btn_touch on_touch

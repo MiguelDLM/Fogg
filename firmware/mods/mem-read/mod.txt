@@ -1,0 +1,6 @@
+name    Leer memoria por Bluetooth
+target  thunder_v006
+source  main.c
+# Clave de lectura (07xx libre): op 10 con región, dirección u32 y longitud u16 (BE).
+define  MEM_KEY 0x07F0
+hook    io_read on_io_read
