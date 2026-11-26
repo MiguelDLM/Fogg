@@ -71,10 +71,6 @@ public class BleManager {
         BIND_OK,
         LOGIN_SENT,
         SESSION_READY,
-        WATCHFACE_ID_SENT,
-        PRE_TRANSFER,
-        SETUP1_SENT,
-        SETUP2_SENT,
         TRANSFERRING
     }
 
@@ -99,6 +95,7 @@ public class BleManager {
     private int currentMtu = 23;
     private int ioBufferSize = 480;
     private volatile BleDeviceInfo deviceInfo = null;
+    private volatile WatchCustomCaps.Caps customCaps = null;
     private int packetsSent = 0;
     private byte[] lastChunkSent = null;
 
@@ -136,17 +133,11 @@ public class BleManager {
     private byte transferKey = 0x01; // default to watchface (0x01)
 
     // Pre-transfer / Setup
-    private int preTransferIndex = 0;
-    private int setupStep = 0;
     private Runnable transferTimeoutRunnable;
     private int transferRetryCount = 0;
     private static final int MAX_TRANSFER_RETRIES = 3;
     private static final long TRANSFER_TIMEOUT_MS = 3000;
     private long lastTransferOffset = -1;
-    private Runnable preTransferTimeoutRunnable;
-    private static final long PRE_TRANSFER_TIMEOUT_MS = 1500;
-    private Runnable setupTimeoutRunnable;
-    private static final long SETUP_TIMEOUT_MS = 2000;
 
     // Handshake Magic Bytes — exactly from omo version
     private static final byte[] HANDSHAKE_CMD = new byte[] {
@@ -218,6 +209,9 @@ public class BleManager {
     // Corrected against the decompiled BleKey enum (protocols/reference):
     public static final int HEALTH_KEY_PRESSURE = 0x0D; // stress (was wrongly 0x0E)
     public static final int HEALTH_KEY_ECG = 0x20; // ECG (was wrongly 0x0D)
+    /** The watch's own log: 64-byte lines, mostly how it decided sleep. */
+    public static final int HEALTH_KEY_LOG = 0x0B;
+    public static final String PREF_WATCH_LOG = "watch_debug_log";
     public static final int HEALTH_KEY_BLOOD_GLUCOSE = 0x10; // blood glucose
 
     // ========== Constructor ==========
@@ -521,6 +515,7 @@ public class BleManager {
         commandQueue.clear();
         isSending = false;
         isFileTransferActive = false;
+        customCaps = null;
         handler.removeCallbacks(writeWatchdogRunnable);
         handler.removeCallbacks(handshakeTimeoutRunnable);
 
@@ -1046,6 +1041,7 @@ public class BleManager {
         handler.postDelayed(this::readDeviceInfo, 200);
         handler.postDelayed(this::readFirmwareVersion, 350);
         handler.postDelayed(this::readBattery, 500);
+        handler.postDelayed(this::readCustomCaps, 650);
         // Push time + settings shortly after the session is up.
         handler.postDelayed(this::syncTimeAndSettings, 800);
         // Then push weather (network fetch, off the main thread) once things settle.
@@ -1277,6 +1273,102 @@ public class BleManager {
             return;
         }
 
+        // Language, temperature unit, date format, brightness: one byte each.
+        if (isReply && cmd == 0x02 && flag == (byte) BleKeyFlag.READ.getValue()
+                && watchBytePref(key & 0xFF) != null) {
+            if (data.length > 9) {
+                int v = data[9] & 0xFF;
+                log("Rx " + watchBytePref(key & 0xFF) + "=" + v);
+                prefs.edit().putInt(watchBytePref(key & 0xFF), v).apply();
+                notifyWatchSettings();
+            }
+            return;
+        }
+
+        // DEVICE_SMS_QUICK_REPLY (0x0607): the reply chosen on the watch.
+        if (cmd == 0x06 && key == 0x07 && !isReply) {
+            sendAck(cmd, key, flag);
+            byte[] body = data.length > 9 ? Arrays.copyOfRange(data, 9, data.length) : new byte[0];
+            handler.post(() -> onSmsReply(body));
+            return;
+        }
+
+        // GPS_FIRMWARE_VERSION (0x0264): what the GPS chip will be loaded with.
+        if (isReply && cmd == 0x02 && (key & 0xFF) == 0x64) {
+            prefs.edit().putString("gps_firmware_version", WatchPack.gpsVersion(
+                    data.length > 9 ? Arrays.copyOfRange(data, 9, data.length) : null)).apply();
+            notifyWatchSettings();
+            return;
+        }
+
+        // Languages the watch offers (DEVICE_LANGUAGES 0x024F).
+        if (isReply && cmd == 0x02 && (key & 0xFF) == 0x4F) {
+            int[] codes = WatchLanguage.parseOffered(
+                    data.length > 9 ? Arrays.copyOfRange(data, 9, data.length) : new byte[0]);
+            StringBuilder sb = new StringBuilder();
+            for (int c : codes)
+                sb.append(sb.length() > 0 ? "," : "").append(c);
+            if (codes.length > 0)
+                prefs.edit().putString("watch_languages", sb.toString()).apply();
+            return;
+        }
+
+        // The watch's own notification filter: open it, see WatchNotificationFilter.
+        if (isReply && cmd == 0x02 && (key & 0xFF) == 0x14) {
+            if (data.length >= 13) {
+                int mask = WatchNotificationFilter.decode(Arrays.copyOfRange(data, 9, 13));
+                log("Rx NOTIFICATION_REMINDER mask=0x" + Integer.toHexString(mask));
+                if (WatchNotificationFilter.blocksSomething(mask)) {
+                    sendSetting(0x14, WatchNotificationFilter.encode(mask | WatchNotificationFilter.ALL_ON));
+                }
+            }
+            return;
+        }
+
+        // Last night's movement, minute by minute (RAW_SLEEP 0x02FE).
+        if (isReply && cmd == 0x02 && (key & 0xFF) == 0xFE) {
+            onNightMovement(data.length > 9 ? Arrays.copyOfRange(data, 9, data.length) : new byte[0]);
+            return;
+        }
+
+        // Live heart rate during a workout (REAL_TIME_HEART_RATE 0x0224, watch ->
+        // phone): time(4) bpm(1) and three bytes that stay put. Sent on change.
+        if (!isReply && cmd == 0x02 && (key & 0xFF) == 0x24) {
+            sendAck(cmd, key, flag);
+            if (data.length >= 14) {
+                int bpm = data[13] & 0xFF;
+                WorkoutListener wl = workoutListener;
+                if (wl != null && bpm > 0)
+                    handler.post(() -> wl.onWorkoutHeartRate(bpm));
+            }
+            return;
+        }
+
+        // The watch follows the phone's language until one is chosen on it, and
+        // asks for it (LANGUAGE 0x020F, READ, watch -> phone).
+        if (!isReply && cmd == 0x02 && (key & 0xFF) == 0x0F && flag == (byte) BleKeyFlag.READ.getValue()) {
+            int code = WatchLanguage.codeFor(java.util.Locale.getDefault().getLanguage());
+            log("Rx LANGUAGE request -> " + code);
+            if (code >= 0)
+                sendWatchLanguage(code);
+            return;
+        }
+
+        // Workout paused, resumed or stopped on the watch (APP_SPORT_STATE 0x0604).
+        if (!isReply && cmd == 0x06 && (key & 0xFF) == 0x04) {
+            sendAck(cmd, key, flag);
+            if (data.length >= 11) {
+                int state = data[10] & 0xFF;
+                log("Rx APP_SPORT_STATE mode=" + (data[9] & 0xFF) + " state=" + state);
+                WorkoutListener wl = workoutListener;
+                if (wl != null)
+                    handler.post(() -> wl.onWorkoutState(state));
+            }
+            return;
+        }
+        if (isReply && ((cmd == 0x06 && (key & 0xFF) == 0x04) || (cmd == 0x02 && (key & 0xFF) == 0x23)))
+            return; // acks of ours
+
         // Vibration repeats (0x020B, 0-3) and unit system (0x0211, 0 metric).
         if (isReply && cmd == 0x02 && ((key & 0xFF) == 0x0B || (key & 0xFF) == 0x11)) {
             byte[] body = (data.length > 9) ? Arrays.copyOfRange(data, 9, data.length) : new byte[0];
@@ -1323,44 +1415,23 @@ public class BleManager {
             return;
         }
 
-        // Watchface ID ACK
-        if (isReply && cmd == 0x02 && key == 0x27 && connectionState == ConnectionState.WATCHFACE_ID_SENT) {
-            log("Watchface ID ACK");
-            handler.postDelayed(this::startPreTransferSequence, 50);
-            return;
-        }
-
-        // Pre-Transfer ACK
-        if (isReply && connectionState == ConnectionState.PRE_TRANSFER) {
-            if (preTransferTimeoutRunnable != null)
-                handler.removeCallbacks(preTransferTimeoutRunnable);
-            log("Pre-Transfer ACK");
-            preTransferIndex++;
-            handler.postDelayed(this::sendNextPreTransferCommand, 50);
-            return;
-        }
-
-        // Setup1 ACK
-        if (isReply && cmd == 0x02 && key == 0x20 && connectionState == ConnectionState.SETUP1_SENT) {
-            if (setupTimeoutRunnable != null)
-                handler.removeCallbacks(setupTimeoutRunnable);
-            log("Setup1 ACK");
-            setupStep = 2;
-            handler.postDelayed(this::sendSetupStep2, 50);
-            return;
-        }
-
-        // Setup2 ACK
-        if (isReply && cmd == 0x04 && key == 0x0C && connectionState == ConnectionState.SETUP2_SENT) {
-            if (setupTimeoutRunnable != null)
-                handler.removeCallbacks(setupTimeoutRunnable);
-            log("Setup2 ACK");
-            handler.postDelayed(this::startStreamTransfer, 50);
+        // Custom firmware capabilities (0x07FE): stock watches reply empty; Fogg mods reply "FOGG" + caps.
+        if (cmd == WatchCustomCaps.CMD_IO && isReply && key == WatchCustomCaps.KEY_CUSTOM_CAPS) {
+            byte[] payload = (data.length > 9) ? Arrays.copyOfRange(data, 9, data.length) : new byte[0];
+            WatchCustomCaps.Caps parsed = WatchCustomCaps.parse(payload);
+            customCaps = parsed;
+            if (parsed != null) {
+                log("Custom firmware caps (07FE): " + parsed.describe()
+                        + " (" + parsed.maxW + "x" + parsed.maxH + ", max " + parsed.maxBytes + "B)");
+            } else {
+                log("Custom firmware caps (07FE): none (stock firmware)");
+            }
+            notifyConnectionState(isConnected, isSessionReady());
             return;
         }
 
         // Progress / Completion
-        if (cmd == 0x07 && (key == 0x01 || key == 0x02) && data.length >= 18) {
+        if (cmd == 0x07 && isReply && isFileTransferActive && key == transferKey && data.length >= 18) {
             if (transferTimeoutRunnable != null)
                 handler.removeCallbacks(transferTimeoutRunnable);
             transferRetryCount = 0;
@@ -1401,6 +1472,18 @@ public class BleManager {
                     lastTransferOffset = -1;
                     forEachListener(BleStateListener::onTransferComplete);
                 }
+            } else {
+                // 0x11 key not taken, 0x12 too big, 0x13 out of order, 0x14 the
+                // window on the watch is busy, 0x15 flash error. It will not go on
+                // by itself, and the timeout that would have said so is cancelled.
+                isFileTransferActive = false;
+                connectionState = ConnectionState.SESSION_READY;
+                commandQueue.clear();
+                isSending = false;
+                lastTransferOffset = -1;
+                String reason = transferError(statusByte);
+                log("Transfer refused: " + reason);
+                forEachListener(l -> l.onTransferFailed(reason));
             }
             return;
         }
@@ -1430,6 +1513,13 @@ public class BleManager {
         // phone to ring. The phone keeps ringing until the user stops it (or the
         // watch sends a stop, payload[0]==0). Verified against the original app's
         // BleHandleCallback.onFindPhone(boolean).
+        // AGPS_PREREQUISITE: the watch asks where it is to speed up the first fix.
+        if (cmd == 0x02 && key == 0x20 && !isReply) {
+            sendAck(cmd, key, flag);
+            sendAgpsPosition();
+            return;
+        }
+
         if (cmd == 0x02 && key == 0x13 && !isReply) {
             boolean start = (data.length <= 9) || (data[9] != 0);
             log("Find phone: start=" + start);
@@ -1693,18 +1783,23 @@ public class BleManager {
         commandQueue.clear();
         isSending = false;
         packetsSent = 0;
-        preTransferIndex = 0;
-        setupStep = 0;
         isFileTransferActive = true;
         lastTransferOffset = -1;
 
         log("Starting file transfer (" + fileTotalSize + " bytes) for key 0x" + String.format("%02X", key));
-        if (key == 0x02) {
-            // AGPS: start streaming directly!
-            startStreamTransfer();
-        } else {
-            // Watchface: do the full setup sequence
-            startPreTransferSequence();
+        // No handshake: the first block opens the transfer. What used to be sent
+        // before a dial was a capture replayed as if it were one. It was really
+        // period tracking (0x021A), time zone (0x0202), anti-lost (0x0215), the
+        // GPS position (0x0220) and the weather (0x040C), and it overwrote all five.
+        startStreamTransfer();
+    }
+
+    private String transferError(int code) {
+        switch (code) {
+            case 0x12: return context.getString(R.string.transfer_too_big);
+            case 0x14: return context.getString(R.string.transfer_window_busy);
+            case 0x15: return context.getString(R.string.transfer_flash_error);
+            default:   return String.format("0x%02X", code);
         }
     }
 
@@ -1714,122 +1809,6 @@ public class BleManager {
         commandQueue.clear();
         isSending = false;
         connectionState = ConnectionState.SESSION_READY;
-    }
-
-    private static class PreTransferCommand {
-        byte cmd, key, flag, header;
-        byte[] payload;
-
-        PreTransferCommand(int cmd, int key, int flag, byte[] payload) {
-            this.cmd = (byte) cmd;
-            this.key = (byte) key;
-            this.flag = (byte) flag;
-            this.header = 0x01;
-            this.payload = payload;
-        }
-
-        PreTransferCommand(int cmd, int key, int flag, byte[] payload, int header) {
-            this.cmd = (byte) cmd;
-            this.key = (byte) key;
-            this.flag = (byte) flag;
-            this.header = (byte) header;
-            this.payload = payload;
-        }
-    }
-
-    private List<PreTransferCommand> getPreTransferCommands() {
-        List<PreTransferCommand> cmds = new ArrayList<>();
-        cmds.add(new PreTransferCommand(0x02, 0x1a, 0x00,
-                new byte[] { 0x00, 0x0a, 0x00, 0x02, 0x03, 0x30, 0x00, 0x00, 0x05, 0x1c }, 0x01));
-        cmds.add(new PreTransferCommand(0x02, 0x1a, 0x00,
-                new byte[] { 0x00, 0x0a, 0x00, 0x02, 0x03, 0x30, 0x00, 0x00, 0x05, 0x1c }, 0x00));
-        cmds.add(new PreTransferCommand(0x02, 0x1a, 0x00,
-                new byte[] { 0x00, 0x0a, 0x00, 0x02, 0x03, 0x30, 0x00, 0x00, 0x05, 0x1c }, 0x03));
-        cmds.add(new PreTransferCommand(0x02, 0x03, 0x10, null));
-        cmds.add(new PreTransferCommand(0x02, 0x02, 0x00, new byte[] { 0x04 }));
-        cmds.add(new PreTransferCommand(0x02, 0x15, 0x00, new byte[] { 0x00 }));
-        cmds.add(new PreTransferCommand(0x05, 0x02, 0x10, null));
-        cmds.add(new PreTransferCommand(0x02, 0x03, 0x10, null));
-        return cmds;
-    }
-
-    private void startPreTransferSequence() {
-        log("Starting Pre-Transfer...");
-        connectionState = ConnectionState.PRE_TRANSFER;
-        preTransferIndex = 0;
-        sendNextPreTransferCommand();
-    }
-
-    private void sendNextPreTransferCommand() {
-        List<PreTransferCommand> cmds = getPreTransferCommands();
-        if (preTransferIndex >= cmds.size()) {
-            log("Pre-Transfer Done");
-            startSetupSequence();
-            return;
-        }
-        PreTransferCommand c = cmds.get(preTransferIndex);
-        byte[] msg = createMessageWithHeader(c.header, c.cmd, c.key, c.flag, c.payload);
-        connectionState = ConnectionState.PRE_TRANSFER;
-        log("Pre-Transfer step " + (preTransferIndex + 1) + "/" + cmds.size() + ": " + bytesToHex(msg));
-        enqueueLogicalFrame(msg);
-        isSending = true;
-        sendNextChunk();
-        schedulePreTransferTimeout();
-    }
-
-    private void startSetupSequence() {
-        log("Starting Setup...");
-        sendSetupStep1();
-    }
-
-    private void sendSetupStep1() {
-        byte[] payload = new byte[] {
-                (byte) 0xC3, 0x25, (byte) 0xB3, (byte) 0xC2, (byte) 0x9F, (byte) 0xA2, (byte) 0xA7, 0x41,
-                0x02, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
-        };
-
-        log("Setup1: Sending Session/Auth Token");
-        byte[] msg = createMessage((byte) 0x02, (byte) 0x20, (byte) 0x00, payload);
-        connectionState = ConnectionState.SETUP1_SENT;
-        enqueueLogicalFrame(msg);
-        isSending = true;
-        sendNextChunk();
-        scheduleSetupTimeout("SETUP1");
-    }
-
-    private void sendSetupStep2() {
-        String name = "Custom Dial";
-        byte[] nameBytes = name.getBytes();
-
-        byte[] payload = new byte[101];
-        Arrays.fill(payload, (byte) 0);
-
-        payload[0] = 0x00;
-        payload[1] = 0x1A;
-        payload[2] = 0x02;
-        payload[3] = 0x05;
-        payload[4] = 0x08;
-        payload[5] = 0x31;
-        payload[6] = (byte) nameBytes.length;
-
-        System.arraycopy(nameBytes, 0, payload, 7, Math.min(nameBytes.length, 60));
-
-        byte[] tail = new byte[] {
-                0x10, 0x00, 0x00, 0x01, 0x00, 0x03, 0x51, 0x0A,
-                0x00, 0x00, 0x00, 0x0D, 0x21, 0x2D, 0x00, 0x33,
-                0x04, 0x02, 0x00, 0x00
-        };
-
-        int tailPos = payload.length - tail.length;
-        System.arraycopy(tail, 0, payload, tailPos, tail.length);
-
-        log("Setup2: Sending dial metadata");
-        byte[] msg = createMessage((byte) 0x04, (byte) 0x0C, (byte) 0x00, payload);
-        connectionState = ConnectionState.SETUP2_SENT;
-        enqueueLogicalFrame(msg);
-        isSending = true;
-        sendNextChunk();
-        scheduleSetupTimeout("SETUP2");
     }
 
     private void startStreamTransfer() {
@@ -1892,14 +1871,16 @@ public class BleManager {
             HEALTH_KEY_HEART_RATE, // 0x03 - Heart rate BPM
             HEALTH_KEY_BLOOD_PRESSURE, // 0x04 - Systolic/Diastolic
             HEALTH_KEY_SLEEP, // 0x05 - Sleep stages
-            HEALTH_KEY_WORKOUT, // 0x06 - Workout session data
             HEALTH_KEY_WORKOUT2, // 0x0E - Rich workout session data
+            // Must stay after WORKOUT2 — see shouldSkipHealthKey().
+            HEALTH_KEY_WORKOUT, // 0x06 - Workout session data
             HEALTH_KEY_WORKOUT3, // 0x23 - Workout with GPS polyline
             HEALTH_KEY_LOCATION, // 0x07 - GPS coordinate records
             HEALTH_KEY_TEMPERATURE, // 0x08 - Body temperature
             HEALTH_KEY_BLOOD_OXYGEN, // 0x09 - SpO2
             HEALTH_KEY_HRV, // 0x0A - Heart rate variability
             HEALTH_KEY_PRESSURE, // 0x0D - Stress level
+            HEALTH_KEY_LOG, // 0x0B - debug log
     };
     // The keys this sync run will actually walk. Normally HEALTH_SYNC_KEYS,
     // narrowed to what DEVICE_INFO said the watch supports when it told us.
@@ -1907,6 +1888,8 @@ public class BleManager {
     private int healthKeyIndex = -1;
     private int healthPageCount = 0;
     private int lastHealthPageFingerprint = 0;
+    /** In this sync the watch had nothing under WORKOUT2, did not answer it, or does not list it. */
+    private boolean workout2Empty = false;
     // A health request the watch never answers used to wedge the sync forever:
     // healthKeyIndex stayed >= 0 and syncHealth() refused every later attempt
     // until the app was restarted. This moves the walk on instead.
@@ -1939,7 +1922,34 @@ public class BleManager {
         log("=== Syncing Health Data (" + activeHealthKeys.length + " keys) ===");
         healthKeyIndex = 0;
         healthPageCount = 0;
+        lastHealthPageFingerprint = 0;
+        workout2Empty = !containsKey(activeHealthKeys, HEALTH_KEY_WORKOUT2);
         requestHealthKey(activeHealthKeys[0], BleKeyFlag.READ.getValue());
+    }
+
+    /** Bytes of a 128-byte WORKOUT2 record after the last field read. */
+    static final int WORKOUT2_TAIL = 128 - 38 - 21;
+
+    static boolean containsKey(int[] keys, int key) {
+        for (int k : keys) {
+            if (k == key)
+                return true;
+        }
+        return false;
+    }
+
+    /**
+     * Whether to leave a key out of this sync.
+     *
+     * On the Kronos Thunder WORKOUT (0x0506) and WORKOUT2 (0x050E) are two views
+     * of one store with one read cursor: the old key hands out the 128-byte
+     * records in 48-byte pieces, every other one the middle of a record, and
+     * confirming them empties WORKOUT2. So the old key is only asked once
+     * WORKOUT2 has turned out empty, which is also how a watch that only knows
+     * the old key looks (some answer empty, some not at all).
+     */
+    static boolean shouldSkipHealthKey(int key, boolean workout2Empty) {
+        return key == HEALTH_KEY_WORKOUT && !workout2Empty;
     }
 
     /**
@@ -2025,6 +2035,8 @@ public class BleManager {
 
         int payloadLen = (payload != null) ? payload.length : 0;
         if (payloadLen == 0) {
+            if (key == HEALTH_KEY_WORKOUT2 && healthPageCount == 0)
+                workout2Empty = true;
             nextHealthKey(); // key exhausted
             return;
         }
@@ -2051,12 +2063,19 @@ public class BleManager {
             return;
         int key = activeHealthKeys[Math.min(healthKeyIndex, activeHealthKeys.length - 1)];
         log("Health [" + getHealthKeyName(key) + "]: no reply in " + HEALTH_RESPONSE_TIMEOUT_MS + "ms — skipping key");
+        if (key == HEALTH_KEY_WORKOUT2 && healthPageCount == 0)
+            workout2Empty = true;
         nextHealthKey();
     }
 
     /** Move the sync on to the next key, or finish it. */
     private void nextHealthKey() {
         healthKeyIndex++;
+        while (healthKeyIndex < activeHealthKeys.length
+                && shouldSkipHealthKey(activeHealthKeys[healthKeyIndex], workout2Empty)) {
+            log("Health [" + getHealthKeyName(activeHealthKeys[healthKeyIndex]) + "]: same store as WORKOUT2, skipped");
+            healthKeyIndex++;
+        }
         healthPageCount = 0;
         lastHealthPageFingerprint = 0;
         if (healthKeyIndex < activeHealthKeys.length) {
@@ -2065,6 +2084,7 @@ public class BleManager {
             healthKeyIndex = -1;
             handler.removeCallbacks(healthTimeoutRunnable);
             log("=== Health Sync Complete ===");
+            readNightMovement();
             prefs.edit().putLong("last_sync_time", System.currentTimeMillis() / 1000L).apply();
             forEachListener(BleStateListener::onHealthSyncComplete);
         }
@@ -2203,6 +2223,8 @@ public class BleManager {
                 return "hrv";
             case HEALTH_KEY_ECG:
                 return "ecg";
+            case HEALTH_KEY_LOG:
+                return "log";
             case HEALTH_KEY_PRESSURE:
                 return "stress";
             case HEALTH_KEY_BLOOD_GLUCOSE:
@@ -2357,6 +2379,12 @@ public class BleManager {
                     editor.putString(prefix + "hrv", dedupeSeries(sb.toString()));
                     break;
                 }
+                case HEALTH_KEY_LOG: {
+                    java.util.List<String> lines = WatchLog.parse(payload);
+                    String old = prefs.getString(PREF_WATCH_LOG, "");
+                    editor.putString(PREF_WATCH_LOG, WatchLog.merge(old, lines, 400));
+                    break;
+                }
                 case HEALTH_KEY_PRESSURE: {
                     // ITEM_LENGTH=6: time(4) value(1) padding(1) — stress 0..100
                     int itemLen = 6;
@@ -2453,10 +2481,18 @@ public class BleManager {
                         int pace = bb.getInt();
                         int avgBpm = bb.get() & 0xFF;
                         int maxBpm = bb.get() & 0xFF;
-                        // Skip remaining 90 bytes of the 128-byte item
-                        for (int i = 0; i < 90; i++) {
-                            bb.get();
-                        }
+                        int minBpm = bb.get() & 0xFF;
+                        bb.get(); // unused
+                        int maxSpm = bb.getShort() & 0xFFFF;
+                        int minSpm = bb.getShort() & 0xFFFF;
+                        int maxPace = bb.getInt();
+                        int minPace = bb.getInt();
+                        int maxAlt = bb.getShort();
+                        int minAlt = bb.getShort();
+                        int minStress = bb.get() & 0xFF;
+                        int maxStress = bb.get() & 0xFF;
+                        int avgStress = bb.get() & 0xFF;
+                        bb.position(bb.position() + WORKOUT2_TAIL);
                         if (!isPlausibleWorkout(start, end, duration)) {
                             log("  Skipping corrupt workout record: start=" + start
                                     + " end=" + end + " duration=" + duration);
@@ -2480,7 +2516,17 @@ public class BleManager {
                           .append(speed).append(":")
                           .append(pace).append(":")
                           .append(avgBpm).append(":")
-                          .append(maxBpm);
+                          .append(maxBpm).append(":")
+                          .append(minBpm).append(":")
+                          .append(maxSpm).append(":")
+                          .append(minSpm).append(":")
+                          .append(maxPace).append(":")
+                          .append(minPace).append(":")
+                          .append(maxAlt).append(":")
+                          .append(minAlt).append(":")
+                          .append(minStress).append(":")
+                          .append(maxStress).append(":")
+                          .append(avgStress);
                         log("  Workout2: start=" + start + " end=" + end + " mode=" + mode + " steps=" + step + " dist=" + distance + " kcal=" + calorie);
 
                     }
@@ -2674,40 +2720,16 @@ public class BleManager {
         handler.postDelayed(transferTimeoutRunnable, TRANSFER_TIMEOUT_MS);
     }
 
-    private void schedulePreTransferTimeout() {
-        if (preTransferTimeoutRunnable != null)
-            handler.removeCallbacks(preTransferTimeoutRunnable);
-        preTransferTimeoutRunnable = () -> {
-            List<PreTransferCommand> commands = getPreTransferCommands();
-            log("Pre-Transfer timeout at step " + (preTransferIndex + 1));
-            if (preTransferIndex < commands.size() - 1) {
-                preTransferIndex++;
-                log("Skipping to next step " + (preTransferIndex + 1));
-                sendNextPreTransferCommand();
-            } else {
-                log("Pre-Transfer exhausted, continuing to setup");
-                startSetupSequence();
-            }
-        };
-        handler.postDelayed(preTransferTimeoutRunnable, PRE_TRANSFER_TIMEOUT_MS);
-    }
-
-    private void scheduleSetupTimeout(String stage) {
-        if (setupTimeoutRunnable != null)
-            handler.removeCallbacks(setupTimeoutRunnable);
-        setupTimeoutRunnable = () -> {
-            log("Setup timeout on " + stage);
-            handleSetupTimeout();
-        };
-        handler.postDelayed(setupTimeoutRunnable, SETUP_TIMEOUT_MS);
-    }
-
-    private void handleSetupTimeout() {
-        log("Setup failed, attempting direct stream transfer");
-        startStreamTransfer();
-    }
-
     // ========== Time / Date / Settings Sync ==========
+
+    /** The last place the weather was fetched for, when there is one. */
+    public void sendAgpsPosition() {
+        float lat = prefs.getFloat("weather_lat", Float.NaN);
+        float lon = prefs.getFloat("weather_lon", Float.NaN);
+        if (!isSessionReady() || Float.isNaN(lat) || Float.isNaN(lon)) return;
+        enqueueLogicalFrame(createMessage((byte) 0x02, (byte) 0x20, (byte) 0x00, AgpsFile.position(lon, lat, 0)));
+        flushQueue();
+    }
 
     public void syncTime() {
         if (!isSessionReady()) return;
@@ -2854,6 +2876,20 @@ public class BleManager {
         flushQueue();
     }
 
+    /** Queries custom Fogg firmware capabilities (0x07FE). Stock firmware replies empty. */
+    public void readCustomCaps() {
+        if (!isSessionReady()) return;
+        log("Reading custom firmware capabilities (0x07FE)...");
+        byte[] msg = createMessage(WatchCustomCaps.CMD_IO, WatchCustomCaps.KEY_CUSTOM_CAPS, (byte) 0x10, null);
+        enqueueLogicalFrame(msg);
+        flushQueue();
+    }
+
+    /** Capabilities announced by the currently connected watch, or {@code null} on stock firmware. */
+    public WatchCustomCaps.Caps getCustomCaps() {
+        return customCaps;
+    }
+
     /**
      * Push current time + basic clock settings to the watch.
      * Order mirrors the verified CO-FIT capture: TIME_ZONE, TIME, HOUR_SYSTEM.
@@ -2871,6 +2907,8 @@ public class BleManager {
         // The step goal rides along with the other three in syncReminders() ->
         // sendGoals(); sending it here as well just doubled the frame.
         syncReminders();
+        enqueueLogicalFrame(createMessage((byte) 0x02, (byte) 0x14,
+                (byte) BleKeyFlag.READ.getValue(), null)); // answered in WatchNotificationFilter's terms
         flushQueue();
         // Read the profile back so a firmware that accepts the frame but
         // decodes it differently shows up in the log instead of silently
@@ -3045,6 +3083,131 @@ public class BleManager {
         flushQueue();
     }
 
+    /** Pref that mirrors a one-byte setting of the watch, or null if it is not one of these. */
+    private static String watchBytePref(int key) {
+        switch (key) {
+            case 0x0F: return "watch_language";
+            case 0x1D: return "watch_temp_unit";
+            case 0x1E: return "watch_date_format";
+            case 0x60: return "watch_brightness";
+            default:   return null;
+        }
+    }
+
+    /** Language of the watch; codes in {@link WatchLanguage}. */
+    public void sendWatchLanguage(int code) {
+        sendSetting(0x0F, new byte[] { (byte) code });
+    }
+
+    /** 0 = °C, 1 = °F, in the watch's weather screen and dials. */
+    public void sendTemperatureUnit(int unit) {
+        sendSetting(0x1D, new byte[] { (byte) clamp(unit, 0, 1) });
+    }
+
+    /** 1 puts the day before the month where the watch would put it after. */
+    public void sendDateFormat(int format) {
+        sendSetting(0x1E, new byte[] { (byte) clamp(format, 0, 1) });
+    }
+
+    /** Screen brightness, 1 to 5 (steps of 20 %). */
+    public void sendBrightness(int level) {
+        sendSetting(0x60, new byte[] { (byte) clamp(level, 1, 5) });
+    }
+
+    // ===== Workouts driven from the phone (APP_SPORT_STATE 0x0604, APP_SPORT_DATA 0x0223) =====
+
+    public static final int WORKOUT_START = 1;
+    public static final int WORKOUT_RESUME = 2;
+    public static final int WORKOUT_PAUSE = 3;
+    public static final int WORKOUT_STOP = 4;
+
+    public interface WorkoutListener {
+        void onWorkoutHeartRate(int bpm);
+
+        /** One of the WORKOUT_* states, pressed on the watch. */
+        void onWorkoutState(int state);
+    }
+
+    private volatile WorkoutListener workoutListener;
+
+    public void setWorkoutListener(WorkoutListener l) {
+        this.workoutListener = l;
+    }
+
+    /**
+     * Start, pause, resume or stop the workout screen of the watch. It only
+     * stops from its pause screen, so a stop while running pauses first.
+     */
+    public void sendWorkoutState(int mode, int state) {
+        if (!isSessionReady()) return;
+        log("Tx APP_SPORT_STATE mode=" + mode + " state=" + state);
+        enqueueLogicalFrame(createMessage((byte) 0x06, (byte) 0x04, (byte) 0x00,
+                new byte[] { (byte) mode, (byte) state }));
+        flushQueue();
+    }
+
+    public void stopWorkout(int mode, boolean paused) {
+        if (paused) {
+            sendWorkoutState(mode, WORKOUT_STOP);
+        } else {
+            sendWorkoutState(mode, WORKOUT_PAUSE);
+            handler.postDelayed(() -> sendWorkoutState(mode, WORKOUT_STOP), 800);
+        }
+    }
+
+    /**
+     * What the watch shows during a workout the phone drives: 28 bytes, LITTLE
+     * endian. It derives the pace itself.
+     */
+    static byte[] workoutData(int steps, int metres, int kcal, int seconds, int altitude) {
+        return ByteBuffer.allocate(28).order(ByteOrder.LITTLE_ENDIAN)
+                .putInt(steps).putInt(metres).putInt(kcal)
+                .putShort((short) Math.min(seconds, 0xFFFF))
+                .putShort((short) 0)          // steps per minute
+                .putShort((short) altitude)
+                .putShort((short) 0)          // air pressure
+                .putInt(0).putInt(0)          // pace and speed, recomputed by the watch
+                .array();
+    }
+
+    public void sendWorkoutData(int steps, int metres, int kcal, int seconds, int altitude) {
+        if (!isSessionReady()) return;
+        enqueueLogicalFrame(createMessage((byte) 0x02, (byte) 0x23, (byte) 0x00,
+                workoutData(steps, metres, kcal, seconds, altitude)));
+        flushQueue();
+    }
+
+    /** Ask for the night's movement; the answer lands in {@link #onNightMovement}. */
+    private void readNightMovement() {
+        enqueueLogicalFrame(createMessage((byte) 0x02, (byte) 0xFE,
+                (byte) BleKeyFlag.READ.getValue(), null));
+        flushQueue();
+    }
+
+    private static final int NIGHTS_KEPT = 60;
+
+    private void onNightMovement(byte[] body) {
+        Calendar now = Calendar.getInstance();
+        int n = Math.min(body.length, NightMovement.recordedMinutes(now));
+        if (n < 60)
+            return; // the evening has barely begun, or the watch has no such data
+        byte[] minutes = Arrays.copyOf(body, n);
+        NightMovement d = NightMovement.describe(minutes, 0, n);
+        if (d.movingMinutes == 0 && d.notWorn == 0)
+            return; // never filled in
+        String night = NightMovement.nightOf(now);
+        String old = prefs.getString("health_nights", "");
+        java.util.TreeSet<String> nights = new java.util.TreeSet<>(Arrays.asList(old.split(",")));
+        nights.remove("");
+        nights.add(night);
+        SharedPreferences.Editor e = prefs.edit().putString(NightMovement.prefKey(night),
+                android.util.Base64.encodeToString(minutes, android.util.Base64.NO_WRAP));
+        while (nights.size() > NIGHTS_KEPT)
+            e.remove(NightMovement.prefKey(nights.pollFirst()));
+        e.putString("health_nights", String.join(",", nights)).apply();
+        log("Night movement " + night + ": " + n + " min, " + d.movingMinutes + " moving");
+    }
+
     /**
      * Watch password (SET_WATCH_PASSWORD 0x0235). `BleSettingWatchPassword` is
      * one enabled byte followed by a fixed four-character string, which is what
@@ -3078,13 +3241,14 @@ public class BleManager {
     }
 
     /**
-     * Power the watch off (SHUTDOWN 0x0222). One byte; there is no undo from
+     * Power the watch off (SHUTDOWN 0x0222). One byte, which has to be 0: the
+     * firmware acknowledges anything else and stays on. There is no undo from
      * the phone, so the caller is expected to have confirmed with the user.
      */
     public void sendShutdown() {
         if (!isSessionReady()) return;
         log("Tx SHUTDOWN");
-        enqueueLogicalFrame(createMessage((byte) 0x02, (byte) 0x22, (byte) 0x00, new byte[] { 1 }));
+        enqueueLogicalFrame(createMessage((byte) 0x02, (byte) 0x22, (byte) 0x00, new byte[] { 0 }));
         flushQueue();
     }
 
@@ -3117,7 +3281,7 @@ public class BleManager {
         if (!isSessionReady()) return;
         // 0x1B (temperature) and 0x26 (hand wash) are not read: their rows are
         // commented out in DeviceFragment — the watch has no such feature.
-        for (int key : new int[] { 0x0B, 0x11, 0x35, 0x3F, 0x51 })
+        for (int key : new int[] { 0x0B, 0x11, 0x35, 0x3F, 0x51, 0x0F, 0x4F, 0x1D, 0x1E, 0x60, 0x64 })
             enqueueLogicalFrame(createMessage((byte) 0x02, (byte) key,
                     (byte) BleKeyFlag.READ.getValue(), new byte[0]));
         flushQueue();
@@ -3200,15 +3364,22 @@ public class BleManager {
     }
 
     /**
-     * SET HOUR_SYSTEM (BleKey 0x020E, UPDATE) — 0x00 = 12h, 0x01 = 24h.
+     * SET HOUR_SYSTEM (BleKey 0x020E, UPDATE) — 0x00 = 24h, 0x01 = 12h.
      * Defaults to the phone's locale setting.
+     *
+     * The other way round from what it looks like: the firmware draws AM/PM and
+     * offers 12 hours in its alarm picker when this is non-zero.
      */
     public void sendHourSystem() {
         boolean is24 = android.text.format.DateFormat.is24HourFormat(context);
-        byte[] payload = new byte[] { (byte) (is24 ? 0x01 : 0x00) };
+        byte[] payload = { hourSystemByte(is24) };
         byte[] msg = createMessage((byte) 0x02, (byte) 0x0E, (byte) 0x00, payload);
         log("Tx HOUR_SYSTEM: " + bytesToHex(payload));
         enqueueLogicalFrame(msg);
+    }
+
+    static byte hourSystemByte(boolean is24) {
+        return (byte) (is24 ? 0x00 : 0x01);
     }
 
     // ========== Weather Push ==========
@@ -3333,8 +3504,8 @@ public class BleManager {
     }
 
     /**
-     * Push current weather (today) + 7-day forecast to the watch using both V2 (0x040C/0x040D)
-     * and V1 (0x0404/0x0405) protocols.
+     * Push current weather (today) + 7-day forecast to the watch using both V1 (0x0404/0x0405)
+     * and V2 (0x040C/0x040D) protocols.
      *
      * @param days today first, then the next days (forecast uses up to 7)
      * @param city City name (encoded in V2 packets)
@@ -3346,28 +3517,9 @@ public class BleManager {
         }
         Calendar now = Calendar.getInstance();
 
-        // --- 1. WEATHER_REALTIME2 (0x040C, UPDATE 0x00): BleTime(6) + City(66) + BleWeather2(20) = 92 B ---
-        ByteBuffer rt2 = ByteBuffer.allocate(92);
-        rt2.order(ByteOrder.BIG_ENDIAN);
-        putBleTime(rt2, now);
-        putCityName66(rt2, city);
-        putBleWeather2(rt2, days.get(0), true);
-        enqueueLogicalFrame(createMessage((byte) 0x04, (byte) 0x0C, (byte) 0x00, rt2.array()));
-        log("Tx WEATHER_REALTIME2 city='" + city + "' cur=" + days.get(0).tempCurrent + "°C hi=" + days.get(0).tempHigh + "°C lo=" + days.get(0).tempLow + "°C");
-
-        // --- 2. WEATHER_FORECAST2 (0x040D, UPDATE 0x00): BleTime(6) + City(66) + 7 x BleWeather2(20) = 212 B ---
-        ByteBuffer fc2 = ByteBuffer.allocate(212);
-        fc2.order(ByteOrder.BIG_ENDIAN);
-        putBleTime(fc2, now);
-        putCityName66(fc2, city);
-        for (int i = 0; i < 7; i++) {
-            WeatherDay d = days.get(Math.min(i, days.size() - 1));
-            putBleWeather2(fc2, d, i == 0);
-        }
-        enqueueLogicalFrame(createMessage((byte) 0x04, (byte) 0x0D, (byte) 0x00, fc2.array()));
-        log("Tx WEATHER_FORECAST2 (" + Math.min(days.size(), 7) + " days)");
-
-        // --- 3. V1 fallback: WEATHER_REALTIME (0x0404, 16 B) & WEATHER_FORECAST (0x0405, 36 B) ---
+        // --- 1. V1, for watches without V2: WEATHER_REALTIME (0x0404, 16 B) & WEATHER_FORECAST (0x0405, 36 B).
+        // First, not last: this firmware answers 0x0404 and 0x0405 with the V2 handlers, which read 92 and
+        // 212 bytes whatever came, so a V1 frame leaves rubbish over the city name until V2 replaces it.
         ByteBuffer rt = ByteBuffer.allocate(16);
         rt.order(ByteOrder.BIG_ENDIAN);
         putBleTime(rt, now);
@@ -3382,6 +3534,27 @@ public class BleManager {
             putBleWeather(fc, d, i == 0);
         }
         enqueueLogicalFrame(createMessage((byte) 0x04, (byte) 0x05, (byte) 0x00, fc.array()));
+
+        // --- 2. WEATHER_REALTIME2 (0x040C, UPDATE 0x00): BleTime(6) + City(66) + BleWeather2(20) = 92 B ---
+        ByteBuffer rt2 = ByteBuffer.allocate(92);
+        rt2.order(ByteOrder.BIG_ENDIAN);
+        putBleTime(rt2, now);
+        putCityName66(rt2, city);
+        putBleWeather2(rt2, days.get(0), true);
+        enqueueLogicalFrame(createMessage((byte) 0x04, (byte) 0x0C, (byte) 0x00, rt2.array()));
+        log("Tx WEATHER_REALTIME2 city='" + city + "' cur=" + days.get(0).tempCurrent + "°C hi=" + days.get(0).tempHigh + "°C lo=" + days.get(0).tempLow + "°C");
+
+        // --- 3. WEATHER_FORECAST2 (0x040D, UPDATE 0x00): BleTime(6) + City(66) + 7 x BleWeather2(20) = 212 B ---
+        ByteBuffer fc2 = ByteBuffer.allocate(212);
+        fc2.order(ByteOrder.BIG_ENDIAN);
+        putBleTime(fc2, now);
+        putCityName66(fc2, city);
+        for (int i = 0; i < 7; i++) {
+            WeatherDay d = days.get(Math.min(i, days.size() - 1));
+            putBleWeather2(fc2, d, i == 0);
+        }
+        enqueueLogicalFrame(createMessage((byte) 0x04, (byte) 0x0D, (byte) 0x00, fc2.array()));
+        log("Tx WEATHER_FORECAST2 (" + Math.min(days.size(), 7) + " days)");
 
         flushQueue();
     }
@@ -3899,6 +4072,52 @@ public class BleManager {
         sendGoals();
         readGoals();
         readWatchSettings();
+        sendSmsReplies();
+    }
+
+    /** The quick replies, when there are any. */
+    public void sendSmsReplies() {
+        if (!isSessionReady()) return;
+        java.util.List<String> l = SmsReplies.load(context);
+        log("Tx SMS_QUICK_REPLY_CONTENT n=" + l.size());
+        enqueueLogicalFrame(l.isEmpty()
+                ? createMessage((byte) 0x04, (byte) 0x09, (byte) 0x40, new byte[0])
+                : createMessage((byte) 0x04, (byte) 0x09, (byte) 0x20, SmsReplies.encode(l)));
+        flushQueue();
+    }
+
+    private void onSmsReply(byte[] body) {
+        SmsReplies.Chosen c = SmsReplies.parse(body);
+        java.util.List<String> l = SmsReplies.load(context);
+        if (c == null || c.id < 1 || c.id > l.size()) {
+            log("Rx SMS reply not understood: " + bytesToHex(body));
+            return;
+        }
+        String text = l.get(c.id - 1);
+        boolean ok = false;
+        if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.SEND_SMS)
+                == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            try {
+                android.telephony.SmsManager sm = android.os.Build.VERSION.SDK_INT >= 31
+                        ? context.getSystemService(android.telephony.SmsManager.class)
+                        : android.telephony.SmsManager.getDefault();
+                for (String part : sm.divideMessage(text)) sm.sendTextMessage(c.number, null, part, null, null);
+                ok = true;
+            } catch (Exception e) {
+                log("SMS failed: " + e.getMessage());
+            }
+        }
+        log("Rx SMS reply id=" + c.id + " to=" + c.number + " sent=" + ok);
+        postInfo(context.getString(ok ? R.string.sms_reply_sent : R.string.sms_reply_not_sent, text, c.number));
+    }
+
+    private void postInfo(String text) {
+        NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
+        if (android.os.Build.VERSION.SDK_INT >= 26)
+            nm.createNotificationChannel(new NotificationChannel("sms_reply", context.getString(R.string.sms_replies_title), NotificationManager.IMPORTANCE_LOW));
+        nm.notify(4711, new androidx.core.app.NotificationCompat.Builder(context, "sms_reply")
+                .setSmallIcon(android.R.drawable.stat_notify_chat).setContentText(text)
+                .setStyle(new androidx.core.app.NotificationCompat.BigTextStyle().bigText(text)).setAutoCancel(true).build());
     }
 
     // ===== Standby / Always-On Display =====
@@ -4485,6 +4704,14 @@ public class BleManager {
     // ========== Notification Forwarding ==========
 
     public void sendNotification(int category, String title, String content, String packageName) {
+        sendNotification(category, title, content, packageName, "");
+    }
+
+    /**
+     * With a number, NOTIFICATION2 (0x040A): the same frame with the number
+     * after the title, which is what makes the watch offer the quick replies.
+     */
+    public void sendNotification(int category, String title, String content, String packageName, String phone) {
         handler.post(() -> {
             if (!isSessionReady())
                 return;
@@ -4498,15 +4725,17 @@ public class BleManager {
             //   [71..]    mContent (actual UTF-8 bytes, truncated to 250, NOT padded)
             // Total = 71 + contentBytes (variable length).
             byte[] contentBytes = truncatedUtf8(content != null ? content : "", 250);
-            ByteBuffer buf = ByteBuffer.allocate(71 + contentBytes.length);
+            boolean two = phone != null && !phone.isEmpty();
+            ByteBuffer buf = ByteBuffer.allocate(71 + (two ? 32 : 0) + contentBytes.length);
             buf.order(ByteOrder.BIG_ENDIAN);
             buf.put((byte) category);
             putBleTime(buf, Calendar.getInstance());
             buf.put(fixedBytes(packageName != null ? packageName : "", 32));
             buf.put(fixedBytes(title != null ? title : "", 32));
+            if (two) buf.put(fixedBytes(phone, 32));
             buf.put(contentBytes);
 
-            byte[] frame = createMessage((byte) 0x04, (byte) 0x01, (byte) 0x00, buf.array());
+            byte[] frame = createMessage((byte) 0x04, (byte) (two ? 0x0A : 0x01), (byte) 0x00, buf.array());
             log("Tx NOTIFICATION cat=" + category + " pkg=" + packageName + " title=" + title);
             enqueueLogicalFrame(frame);
             if (!isSending) {
