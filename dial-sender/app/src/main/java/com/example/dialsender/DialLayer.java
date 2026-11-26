@@ -35,6 +35,10 @@ public class DialLayer {
     // Animation interval (ms per frame, for TYPE_ANIM blocks only)
     public int animIntervalMs = 100;
 
+    // Forecast rows: how many days, and the free space at each side
+    public int forecastDays = 3;
+    public int forecastMargin = 60;
+
     // How the animation frames are squeezed to fit a dial (see DialCompiler).
     // Kept on the layer rather than baked into `frames` because scaling the
     // layer resamples the pixels and undoes the palette, so the treatment has

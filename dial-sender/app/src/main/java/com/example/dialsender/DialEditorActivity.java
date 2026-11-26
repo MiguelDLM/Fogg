@@ -173,14 +173,18 @@ public class DialEditorActivity extends AppCompatActivity {
     // Element categories - no more "preview" option since it's auto-generated
     private static final int[][] ELEMENT_CATEGORIES = {
             { DialCompiler.TYPE_DIGITAL_HOUR, DialCompiler.TYPE_DIGITAL_MIN, DialCompiler.TYPE_SECONDS,
-                    DialCompiler.TYPE_AMPM, DialCompiler.TYPE_WEEKDAY },
+                    DialCompiler.TYPE_AMPM, DialCompiler.TYPE_WEEKDAY, DialCompiler.TYPE_HOUR_HI,
+                    DialCompiler.TYPE_HOUR_LO, DialCompiler.TYPE_MIN_HI, DialCompiler.TYPE_MIN_LO },
             { DialCompiler.TYPE_DAY, DialCompiler.TYPE_MONTH, DialCompiler.TYPE_YEAR },
             { DialCompiler.TYPE_ARM_HOUR, DialCompiler.TYPE_ARM_MIN, DialCompiler.TYPE_ARM_SEC },
-            { DialCompiler.TYPE_STEPS, DialCompiler.TYPE_HEART, DialCompiler.TYPE_CALORIE, DialCompiler.TYPE_DISTANCE },
+            { DialCompiler.TYPE_STEPS, DialCompiler.TYPE_HEART, DialCompiler.TYPE_CALORIE, DialCompiler.TYPE_DISTANCE,
+                    DialCompiler.TYPE_STEPS_GOAL, DialCompiler.TYPE_CALORIE_GOAL, DialCompiler.TYPE_DISTANCE_GOAL,
+                    DialCompiler.TYPE_HEART_GAUGE, DialCompiler.TYPE_LABEL },
             { DialCompiler.TYPE_BATTERY, DialCompiler.TYPE_BATT_STRIP, DialCompiler.TYPE_CONNECT,
-                    DialCompiler.TYPE_WEATHER, DialCompiler.TYPE_TEMP },
-            { DialCompiler.TYPE_ANIM, DialCompiler.TYPE_BERRY, DialCompiler.TYPE_LABEL,
-                    DialCompiler.TYPE_PROGRESS1, DialCompiler.TYPE_PROGRESS2 }
+                    DialCompiler.TYPE_BATTERY_PCT, DialCompiler.TYPE_WEATHER, DialCompiler.TYPE_TEMP,
+                    DialCompiler.TYPE_FC_ICONS, DialCompiler.TYPE_FC_TEMPS, DialCompiler.TYPE_FC_DAYS },
+            { DialCompiler.TYPE_ANIM, DialCompiler.TYPE_BERRY,
+                    DialCompiler.TYPE_PROGRESS2, DialCompiler.TYPE_PROGRESS3, DialCompiler.TYPE_PROGRESS1 }
     };
 
     private String[] getCategoryNames() {
@@ -411,6 +415,14 @@ public class DialEditorActivity extends AppCompatActivity {
                         layer.posX = b.optInt("posx", 0);
                         layer.posY = b.optInt("posy", 0);
                         layer.scale = 1.0f;
+                        if (elementType == DialCompiler.TYPE_ANIM) {
+                            layer.animIntervalMs = DialCompiler.animIntervalMs(b.optInt("ctx", 5));
+                        }
+                        if (DialCompiler.isForecast(elementType)) {
+                            layer.forecastDays = Math.max(1, Math.min(7, b.optInt("alnx", 3)));
+                            layer.forecastMargin = b.optInt("ctx", 50);
+                            layer.posX = layer.forecastMargin;
+                        }
                         if (isHandType(elementType)) {
                             // Preserve the original rotation pivot (ctx byte =
                             // vertical pivot from the image bottom) on re-edit
@@ -1078,7 +1090,8 @@ public class DialEditorActivity extends AppCompatActivity {
             return getString(R.string.edit_hand_set);
         if (layer.batteryConfig != null || layer.nativeElementType == DialCompiler.TYPE_BATT_STRIP)
             return getString(R.string.edit_battery);
-        if (layer.weatherConfig != null || layer.nativeElementType == DialCompiler.TYPE_WEATHER)
+        if (layer.weatherConfig != null || layer.nativeElementType == DialCompiler.TYPE_WEATHER
+                || layer.nativeElementType == DialCompiler.TYPE_FC_ICONS)
             return getString(R.string.edit_weather);
         if (layer.progressConfig != null || isProgressType(layer.nativeElementType))
             return getString(R.string.edit_progress);
@@ -1088,7 +1101,7 @@ public class DialEditorActivity extends AppCompatActivity {
     }
 
     private boolean isProgressType(int type) {
-        return type == DialCompiler.TYPE_PROGRESS1 || type == DialCompiler.TYPE_PROGRESS2;
+        return DialCompiler.isGauge(type);
     }
 
     /** @return true when a builder was opened for this layer. */
@@ -1329,12 +1342,12 @@ public class DialEditorActivity extends AppCompatActivity {
         }
 
         // Weather Builder option for weather
-        if (elementType == DialCompiler.TYPE_WEATHER) {
+        if (elementType == DialCompiler.TYPE_WEATHER || elementType == DialCompiler.TYPE_FC_ICONS) {
             items.add(new Object[] { getString(R.string.from_weather_builder), "__WEATHER_BUILDER__", null });
         }
 
         // Progress Builder option for the two arc/bar gauges
-        if (elementType == DialCompiler.TYPE_PROGRESS1 || elementType == DialCompiler.TYPE_PROGRESS2) {
+        if (isProgressType(elementType)) {
             items.add(new Object[] { getString(R.string.from_progress_builder), "__PROGRESS_BUILDER__", null });
         }
 
@@ -1463,7 +1476,11 @@ public class DialEditorActivity extends AppCompatActivity {
                 type == DialCompiler.TYPE_STEPS || type == DialCompiler.TYPE_HEART ||
                 type == DialCompiler.TYPE_CALORIE || type == DialCompiler.TYPE_DISTANCE ||
                 type == DialCompiler.TYPE_BATTERY || type == DialCompiler.TYPE_TEMP ||
-                type == DialCompiler.TYPE_BERRY || type == DialCompiler.TYPE_LABEL;
+                type == DialCompiler.TYPE_BERRY || type == DialCompiler.TYPE_LABEL ||
+                type == DialCompiler.TYPE_STEPS_GOAL || type == DialCompiler.TYPE_DISTANCE_GOAL ||
+                type == DialCompiler.TYPE_CALORIE_GOAL || type == DialCompiler.TYPE_BATTERY_PCT ||
+                type == DialCompiler.TYPE_FC_TEMPS || type == DialCompiler.TYPE_FC_DAYS ||
+                type == DialCompiler.TYPE_WEEKDAY;
     }
 
     /**
@@ -1573,13 +1590,14 @@ public class DialEditorActivity extends AppCompatActivity {
                 new String[] { getString(R.string.lang_en), getString(R.string.lang_es) });
         spinnerLang.setAdapter(langAdapter);
 
-        if (elementType == DialCompiler.TYPE_WEEKDAY || elementType == DialCompiler.TYPE_MONTH) {
+        if (elementType == DialCompiler.TYPE_WEEKDAY || elementType == DialCompiler.TYPE_FC_DAYS
+                || elementType == DialCompiler.TYPE_MONTH) {
             containerLang.setVisibility(View.VISIBLE);
         } else {
             containerLang.setVisibility(View.GONE);
         }
 
-        if (elementType == DialCompiler.TYPE_BERRY || elementType == DialCompiler.TYPE_LABEL) {
+        if (elementType == DialCompiler.TYPE_BERRY) {
             containerCustomText.setVisibility(View.VISIBLE);
             lblCustom.setVisibility(View.VISIBLE);
         } else {
@@ -2000,11 +2018,12 @@ public class DialEditorActivity extends AppCompatActivity {
 
         if (elementType == DialCompiler.TYPE_AMPM) {
             glyphs = new String[] { "AM", "PM" };
-        } else if (elementType == DialCompiler.TYPE_WEEKDAY) {
+        } else if (elementType == DialCompiler.TYPE_WEEKDAY || elementType == DialCompiler.TYPE_FC_DAYS) {
+            // Sunday first, as the firmware counts and the bundled presets come.
             if ("es".equals(language)) {
-                glyphs = new String[] { "LUN", "MAR", "MIE", "JUE", "VIE", "SAB", "DOM" };
+                glyphs = new String[] { "DOM", "LUN", "MAR", "MIE", "JUE", "VIE", "SAB" };
             } else {
-                glyphs = new String[] { "MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN" };
+                glyphs = new String[] { "SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT" };
             }
         } else if (elementType == DialCompiler.TYPE_MONTH) {
             // 1-12 (Jan-Dec)
@@ -2015,8 +2034,10 @@ public class DialEditorActivity extends AppCompatActivity {
                 glyphs = new String[] { "JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV",
                         "DEC" };
             }
-        } else if (elementType == DialCompiler.TYPE_BERRY || elementType == DialCompiler.TYPE_LABEL) {
-            // Decoration / Label: Use custom text if provided, else default
+        } else if (elementType == DialCompiler.TYPE_LABEL) {
+            glyphs = new String[] { "km", "mi" };
+        } else if (elementType == DialCompiler.TYPE_BERRY) {
+            // Decoration: Use custom text if provided, else default
             if (customText != null && !customText.isEmpty()) {
                 glyphs = new String[] { customText };
             } else {
@@ -2030,11 +2051,13 @@ public class DialEditorActivity extends AppCompatActivity {
             }
             glyphs[10] = ".";
         } else {
-            // Numeric digits 0-9
-            glyphs = new String[expectedFrames];
-            for (int i = 0; i < expectedFrames; i++) {
+            // Numeric digits 0-9, then whatever this element draws besides
+            String[] extra = extraGlyphs(elementType);
+            glyphs = new String[10 + extra.length];
+            for (int i = 0; i < 10; i++) {
                 glyphs[i] = String.valueOf(i);
             }
+            System.arraycopy(extra, 0, glyphs, 10, extra.length);
         }
 
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -2057,7 +2080,10 @@ public class DialEditorActivity extends AppCompatActivity {
 
         Bitmap[] frames = new Bitmap[glyphs.length];
         for (int i = 0; i < glyphs.length; i++) {
-            boolean isDot = ".".equals(glyphs[i]);
+            // "value/goal" strips share one cell width and the firmware advances half of it
+            // after the dot, so there the dot goes in the left half of a full cell.
+            boolean halfDot = ".".equals(glyphs[i]) && elementType == DialCompiler.TYPE_DISTANCE_GOAL;
+            boolean isDot = ".".equals(glyphs[i]) && !halfDot;
             // Dot gets its own narrow frame: measured width + padding (no extra spacing)
             int thisFrameW = isDot
                     ? (int) (paint.measureText(".") + 0.5f) + padding * 2
@@ -2065,7 +2091,7 @@ public class DialEditorActivity extends AppCompatActivity {
             Bitmap bmp = Bitmap.createBitmap(Math.max(1, thisFrameW), Math.max(1, frameH), Bitmap.Config.ARGB_8888);
             Canvas c = new Canvas(bmp);
             float textW = paint.measureText(glyphs[i]);
-            float x = (thisFrameW - textW) / 2f;
+            float x = ((halfDot ? thisFrameW / 2f : thisFrameW) - textW) / 2f;
             float y = padding - fm.ascent;
 
             if (glowRadius > 0) {
@@ -2085,6 +2111,24 @@ public class DialEditorActivity extends AppCompatActivity {
             frames[i] = bmp;
         }
         return frames;
+    }
+
+    /** Glyphs after the ten digits, in the order the firmware expects them. */
+    private static String[] extraGlyphs(int elementType) {
+        switch (elementType) {
+            case DialCompiler.TYPE_TEMP:
+            case DialCompiler.TYPE_FC_TEMPS:
+                return new String[] { "-", "\u00B0" };
+            case DialCompiler.TYPE_STEPS_GOAL:
+            case DialCompiler.TYPE_CALORIE_GOAL:
+                return new String[] { "/" };
+            case DialCompiler.TYPE_DISTANCE_GOAL:
+                return new String[] { ".", "/" };
+            case DialCompiler.TYPE_BATTERY_PCT:
+                return new String[] { "%" };
+            default:
+                return new String[0];
+        }
     }
 
     // ===================== ASSET PRESET LOADING =====================
@@ -3255,8 +3299,8 @@ public class DialEditorActivity extends AppCompatActivity {
                 value = now.get(java.util.Calendar.MINUTE) % 10;
                 break;
             case DialCompiler.TYPE_WEEKDAY:
-                // Frame 0 is Monday; Calendar counts Sunday as 1.
-                value = (now.get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7;
+                // Frame 0 is Sunday, and Calendar counts Sunday as 1.
+                value = now.get(java.util.Calendar.DAY_OF_WEEK) - 1;
                 break;
             case DialCompiler.TYPE_MONTH:
                 value = now.get(java.util.Calendar.MONTH);
@@ -3273,12 +3317,14 @@ public class DialEditorActivity extends AppCompatActivity {
         int idx;
         switch (elementType) {
             case DialCompiler.TYPE_DIGITAL_HOUR:
-            case DialCompiler.TYPE_HOUR_HI:
                 idx = 2;
                 break; // "2" → 2:56
-            case DialCompiler.TYPE_HOUR_LO:
+            case DialCompiler.TYPE_HOUR_HI:
                 idx = 1;
                 break; // "1" → 12:56
+            case DialCompiler.TYPE_HOUR_LO:
+                idx = 2;
+                break; // "2" → 12:56
             case DialCompiler.TYPE_DIGITAL_MIN:
             case DialCompiler.TYPE_MIN_HI:
                 idx = 5;
@@ -3288,7 +3334,7 @@ public class DialEditorActivity extends AppCompatActivity {
                 idx = 6;
                 break; // "6"
             case DialCompiler.TYPE_WEEKDAY:
-                idx = 2;
+                idx = 3;
                 break; // Wednesday
             case DialCompiler.TYPE_DAY:
                 idx = 5;
@@ -3326,6 +3372,8 @@ public class DialEditorActivity extends AppCompatActivity {
                 break; // connected — the state a dial is usually designed around
             case DialCompiler.TYPE_PROGRESS1:
             case DialCompiler.TYPE_PROGRESS2:
+            case DialCompiler.TYPE_PROGRESS3:
+            case DialCompiler.TYPE_HEART_GAUGE:
                 idx = 7;
                 break; // 70 %, so the gauge shows both track and fill
             default:
@@ -3379,6 +3427,8 @@ public class DialEditorActivity extends AppCompatActivity {
             int interval = Math.max(20, layer.animIntervalMs);
             return layer.frames[(int) ((elapsed / interval) % layer.frames.length)];
         }
+        if (DialCompiler.isForecast(layer.nativeElementType) && layer.frames != null && layer.frames.length > 0)
+            return forecastPreview(layer);
         if (layer.frames == null || layer.frames.length < 10) {
             // Not a digit sprite-sheet, return single frame
             int fi = 0;
@@ -3415,10 +3465,24 @@ public class DialEditorActivity extends AppCompatActivity {
             case DialCompiler.TYPE_DISTANCE:
                 // Show "12.3" — Frame 10 is usually the dot
                 if (layer.frames.length > 10) {
-                    indices = new int[] { 1, 2, 10, 3 };
-                } else {
-                    indices = new int[] { 4 };
+                    return dottedPreview(layer, new int[] { 1, 2, 10, 3 });
                 }
+                indices = new int[] { 4 };
+                break;
+            case DialCompiler.TYPE_STEPS_GOAL:
+                indices = layer.frames.length > 10 ? new int[] { 6, 4, 2, 0, 10, 8, 0, 0, 0 } : new int[] { 6 };
+                break;
+            case DialCompiler.TYPE_CALORIE_GOAL:
+                indices = layer.frames.length > 10 ? new int[] { 2, 2, 7, 10, 3, 0, 0 } : new int[] { 2 };
+                break;
+            case DialCompiler.TYPE_DISTANCE_GOAL:
+                return layer.frames.length < 12 ? layer.frames[0]
+                        : dottedPreview(layer, new int[] { 5, 10, 2, 11, 8, 10, 0 });
+            case DialCompiler.TYPE_BATTERY_PCT:
+                indices = layer.frames.length > 10 ? new int[] { 7, 4, 10 } : new int[] { 7 };
+                break;
+            case DialCompiler.TYPE_TEMP:
+                indices = layer.frames.length > 11 ? new int[] { 1, 8, 11 } : new int[] { 2 };
                 break;
             default:
                 int fi = live
@@ -3443,6 +3507,55 @@ public class DialEditorActivity extends AppCompatActivity {
             cc.drawBitmap(b, i * slotW, (maxH - b.getHeight()) / 2f, null);
         }
         return combined;
+    }
+
+    /** "12.3" or "5.2/8.0" as the firmware lays it out: every cell one frame wide, the dot half. */
+    private Bitmap dottedPreview(DialLayer layer, int[] indices) {
+        int w = layer.frames[0].getWidth(), width = 0, h = 0;
+        for (int i : indices) {
+            width += i == 10 ? w / 2 : w;
+            h = Math.max(h, layer.frames[i].getHeight());
+        }
+        Bitmap out = Bitmap.createBitmap(Math.max(1, width), Math.max(1, h), Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(out);
+        int x = 0;
+        for (int i : indices) {
+            c.drawBitmap(layer.frames[i], x, 0, null);
+            x += i == 10 ? w / 2 : w;
+        }
+        return out;
+    }
+
+    /**
+     * A forecast row. The firmware shares the space between the margins among
+     * the days and centres each in its share, so the layer is always as wide as
+     * that space; compile() writes the same margins.
+     */
+    private Bitmap forecastPreview(DialLayer layer) {
+        int cols = layer.forecastDays;
+        int width = Math.max(cols, Math.round((canvasWidth - 2 * layer.forecastMargin) / Math.max(0.05f, layer.scale)));
+        int h = layer.frames[0].getHeight();
+        Bitmap out = Bitmap.createBitmap(width, Math.max(1, h), Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(out);
+        float step = width / (float) cols;
+        int today = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_WEEK) - 1;
+        for (int d = 0; d < cols; d++) {
+            float centre = step * d + step / 2;
+            int[] idx;
+            if (layer.nativeElementType == DialCompiler.TYPE_FC_TEMPS)
+                idx = layer.frames.length > 11 ? new int[] { 1, 8 - d % 8, 11 } : new int[] { 0 };
+            else if (layer.nativeElementType == DialCompiler.TYPE_FC_DAYS)
+                idx = new int[] { layer.frames.length == 8 ? (d == 0 ? 0 : 1 + (today + d) % 7) : (today + d) % 7 };
+            else
+                idx = new int[] { 1 + d % Math.max(1, layer.frames.length - 1) };
+            float w = layer.frames[0].getWidth();
+            float x = centre - w * idx.length / 2f;
+            for (int i : idx) {
+                c.drawBitmap(layer.frames[Math.min(i, layer.frames.length - 1)], x, 0, null);
+                x += w;
+            }
+        }
+        return out;
     }
 
     /** Hand angle for the current time; non-hand types keep their own rotation. */
@@ -3602,7 +3715,7 @@ public class DialEditorActivity extends AppCompatActivity {
             float scaledH = drawBmp.getHeight() * layer.scale;
             m.postScale(layer.scale, layer.scale);
 
-            float drawX = layer.posX;
+            float drawX = DialCompiler.isForecast(layer.nativeElementType) ? layer.forecastMargin : layer.posX;
             float drawY = layer.posY;
 
             if (isHand) {
@@ -4938,6 +5051,12 @@ public class DialEditorActivity extends AppCompatActivity {
                             block.type != DialCompiler.TYPE_ANIM &&
                             block.type != DialCompiler.TYPE_PREVIEW);
 
+                    if (DialCompiler.isForecast(block.type)) {
+                        block.columns = layer.forecastDays;
+                        block.margin = layer.forecastMargin;
+                        block.x = layer.forecastMargin;
+                    }
+
                     // Analog hands: RAW compression, pivot placed at the canvas
                     // centre. pivotTail is in final (scaled) image pixels because
                     // the frames were rescaled above.
@@ -5159,8 +5278,7 @@ public class DialEditorActivity extends AppCompatActivity {
 
         boolean isBattery = (elementType == DialCompiler.TYPE_BATTERY ||
                 elementType == DialCompiler.TYPE_BATT_STRIP ||
-                elementType == DialCompiler.TYPE_PROGRESS1 ||
-                elementType == DialCompiler.TYPE_PROGRESS2);
+                isProgressType(elementType));
 
         if (isBattery) {
             containerBattery.setVisibility(View.VISIBLE);

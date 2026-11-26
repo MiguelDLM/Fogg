@@ -465,7 +465,10 @@ export const FontGenerator: React.FC<FontGeneratorProps> = ({
 
     // Draw characters sequentially
     items.forEach((item, index) => {
-      const startX = (cellWidth / 2) + textOffsetX;
+      // The watch advances half a cell after a decimal point, so it has to sit in
+      // the left half or the next digit lands on top of it.
+      const halfCell = item === '.' && (selectedBlockType === 'BLK_DIST' || selectedBlockType === 'BLK_DISTG');
+      const startX = (halfCell ? cellWidth / 4 : cellWidth / 2) + textOffsetX;
       const startY = (index * frameHeight) + (frameHeight / 2) + textOffsetY;
 
       ctx.save();

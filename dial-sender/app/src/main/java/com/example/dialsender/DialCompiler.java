@@ -53,14 +53,27 @@ public class DialCompiler {
     public static final int TYPE_BATT_STRIP = 0x18;
     public static final int TYPE_WEATHER = 0x19;
     public static final int TYPE_TEMP = 0x1A;
+    // Forecast: byte 16 of the descriptor is how many days, bytes 18 and 19 the
+    // left and right margins. The firmware spreads them; posx is ignored.
+    public static final int TYPE_FC_ICONS = 0x1B;
+    public static final int TYPE_FC_TEMPS = 0x1C;
+    public static final int TYPE_FC_DAYS = 0x1D;
     // Progress bars
-    public static final int TYPE_PROGRESS2 = 0x1E;
-    public static final int TYPE_PROGRESS1 = 0x20;
-    // Labels
+    public static final int TYPE_PROGRESS2 = 0x1E; // steps against their goal
+    public static final int TYPE_PROGRESS3 = 0x1F; // distance against its goal
+    public static final int TYPE_PROGRESS1 = 0x20; // calories against their goal
+    public static final int TYPE_HEART_GAUGE = 0x21; // 60 to 110 bpm
+    // "value/goal" texts
+    public static final int TYPE_STEPS_GOAL = 0x22;
+    public static final int TYPE_DISTANCE_GOAL = 0x23;
+    public static final int TYPE_CALORIE_GOAL = 0x24;
+    // Distance unit: frame 0 metric, frame 1 imperial
     public static final int TYPE_LABEL = 0x25;
-    // Digit splits
-    public static final int TYPE_HOUR_LO = 0x27;
-    public static final int TYPE_HOUR_HI = 0x28;
+    public static final int TYPE_BATTERY_PCT = 0x26; // "NN%"
+    // Digit splits. The firmware draws the tens of the hour for 0x27; the
+    // converters call that one HOURL, which is why the names cross below.
+    public static final int TYPE_HOUR_HI = 0x27;
+    public static final int TYPE_HOUR_LO = 0x28;
     public static final int TYPE_MIN_HI = 0x29;
     public static final int TYPE_MIN_LO = 0x2A;
 
@@ -124,10 +137,28 @@ public class DialCompiler {
                 return "BLK_PROG1";
             case TYPE_LABEL:
                 return "BLK_LABEL";
-            case TYPE_HOUR_LO:
-                return "BLK_HOURL";
             case TYPE_HOUR_HI:
+                return "BLK_HOURL"; // sic, see TYPE_HOUR_HI
+            case TYPE_HOUR_LO:
                 return "BLK_HOURH";
+            case TYPE_FC_ICONS:
+                return "BLK_FCICON";
+            case TYPE_FC_TEMPS:
+                return "BLK_FCTEMP";
+            case TYPE_FC_DAYS:
+                return "BLK_FCDAY";
+            case TYPE_PROGRESS3:
+                return "BLK_PROG3";
+            case TYPE_HEART_GAUGE:
+                return "BLK_PULSG";
+            case TYPE_STEPS_GOAL:
+                return "BLK_STEPSG";
+            case TYPE_DISTANCE_GOAL:
+                return "BLK_DISTG";
+            case TYPE_CALORIE_GOAL:
+                return "BLK_CALORG";
+            case TYPE_BATTERY_PCT:
+                return "BLK_BATTP";
             case TYPE_MIN_HI:
                 return "BLK_MINH";
             case TYPE_MIN_LO:
@@ -213,10 +244,28 @@ public class DialCompiler {
                 return TYPE_LABEL;
             case "BLK_HOURL":
             case "BLK_HOUR_LO":
-                return TYPE_HOUR_LO;
+                return TYPE_HOUR_HI; // sic, see TYPE_HOUR_HI
             case "BLK_HOURH":
             case "BLK_HOUR_HI":
-                return TYPE_HOUR_HI;
+                return TYPE_HOUR_LO;
+            case "BLK_FCICON":
+                return TYPE_FC_ICONS;
+            case "BLK_FCTEMP":
+                return TYPE_FC_TEMPS;
+            case "BLK_FCDAY":
+                return TYPE_FC_DAYS;
+            case "BLK_PROG3":
+                return TYPE_PROGRESS3;
+            case "BLK_PULSG":
+                return TYPE_HEART_GAUGE;
+            case "BLK_STEPSG":
+                return TYPE_STEPS_GOAL;
+            case "BLK_DISTG":
+                return TYPE_DISTANCE_GOAL;
+            case "BLK_CALORG":
+                return TYPE_CALORIE_GOAL;
+            case "BLK_BATTP":
+                return TYPE_BATTERY_PCT;
             case "BLK_MINH":
             case "BLK_MINUTE_HI":
                 return TYPE_MIN_HI;
@@ -248,10 +297,22 @@ public class DialCompiler {
             case TYPE_HOUR_HI:
             case TYPE_MIN_HI:
             case TYPE_MIN_LO:
-            case TYPE_TEMP:
                 return 10; // digits 0-9
+            case TYPE_TEMP:
+            case TYPE_FC_TEMPS:
+                return 12; // digits 0-9, minus, degree sign: the firmware always draws the last
+            case TYPE_STEPS_GOAL:
+            case TYPE_CALORIE_GOAL:
+                return 11; // digits 0-9, '/'
+            case TYPE_DISTANCE_GOAL:
+                return 12; // digits 0-9, '.', '/'
+            case TYPE_BATTERY_PCT:
+                return 11; // digits 0-9, '%'
+            case TYPE_LABEL:
+                return 2; // km, mi
             case TYPE_WEEKDAY:
-                return 7; // Mon-Sun
+            case TYPE_FC_DAYS:
+                return 7; // Sun-Sat: the firmware counts from Sunday
             case TYPE_MONTH:
                 return 12; // Jan-Dec
             case TYPE_AMPM:
@@ -261,11 +322,14 @@ public class DialCompiler {
             case TYPE_BATT_STRIP:
                 return 6; // battery strip levels (0-5%, 6-20, 21-40, 41-60, 61-80, 81-100)
             case TYPE_WEATHER:
+            case TYPE_FC_ICONS:
                 return WeatherGenerator.FRAME_COUNT; // 12 weather condition icons
             case TYPE_CONNECT:
                 return ConnectionGenerator.FRAME_COUNT; // 0 = disconnected, 1 = connected
             case TYPE_PROGRESS1:
             case TYPE_PROGRESS2:
+            case TYPE_PROGRESS3:
+            case TYPE_HEART_GAUGE:
                 return ProgressGenerator.FRAME_COUNT; // 0 %, 10 % ... 100 %
             default:
                 return 1; // single image
@@ -330,7 +394,7 @@ public class DialCompiler {
             case TYPE_PROGRESS1:
                 return "Barra progreso 1";
             case TYPE_LABEL:
-                return "Etiqueta";
+                return "Unidad (km/mi)";
             case TYPE_HOUR_LO:
                 return "Hora dígito bajo";
             case TYPE_HOUR_HI:
@@ -339,6 +403,24 @@ public class DialCompiler {
                 return "Minuto dígito alto";
             case TYPE_MIN_LO:
                 return "Minuto dígito bajo";
+            case TYPE_FC_ICONS:
+                return "Previsión: iconos";
+            case TYPE_FC_TEMPS:
+                return "Previsión: máximas";
+            case TYPE_FC_DAYS:
+                return "Previsión: días";
+            case TYPE_PROGRESS3:
+                return "Progreso de distancia";
+            case TYPE_HEART_GAUGE:
+                return "Pulso (arco)";
+            case TYPE_STEPS_GOAL:
+                return "Pasos / meta";
+            case TYPE_DISTANCE_GOAL:
+                return "Distancia / meta";
+            case TYPE_CALORIE_GOAL:
+                return "Calorías / meta";
+            case TYPE_BATTERY_PCT:
+                return "Batería (NN%)";
             default:
                 return "Desconocido";
         }
@@ -412,6 +494,24 @@ public class DialCompiler {
                 return R.string.blk_min_hi;
             case TYPE_MIN_LO:
                 return R.string.blk_min_lo;
+            case TYPE_FC_ICONS:
+                return R.string.blk_fc_icons;
+            case TYPE_FC_TEMPS:
+                return R.string.blk_fc_temps;
+            case TYPE_FC_DAYS:
+                return R.string.blk_fc_days;
+            case TYPE_PROGRESS3:
+                return R.string.blk_prog3;
+            case TYPE_HEART_GAUGE:
+                return R.string.blk_heart_gauge;
+            case TYPE_STEPS_GOAL:
+                return R.string.blk_steps_goal;
+            case TYPE_DISTANCE_GOAL:
+                return R.string.blk_distance_goal;
+            case TYPE_CALORIE_GOAL:
+                return R.string.blk_calorie_goal;
+            case TYPE_BATTERY_PCT:
+                return R.string.blk_battery_pct;
             default:
                 return R.string.blk_unknown;
         }
@@ -429,6 +529,8 @@ public class DialCompiler {
         public boolean hasAlpha = false;
         public int compress = 4; // Default to RLE (4=RLE in comp_decomp)
         public int animIntervalMs = 0; // For TYPE_ANIM: frame duration in ms (stored as centX)
+        public int columns = 3; // Forecast blocks: how many days
+        public int margin = 50; // Forecast blocks: free space at each side
         public int pivotTail = 0; // For hands: vertical rotation pivot in px from the image BOTTOM (already scaled)
 
         /**
@@ -1001,6 +1103,41 @@ public class DialCompiler {
         }
     }
 
+    /** The frame interval as the firmware reads it: units of 20 ms, never zero. */
+    static int animIntervalByte(int ms) {
+        return Math.max(1, Math.min(255, Math.round(ms / 20f)));
+    }
+
+    static int animIntervalMs(int unitsOf20Ms) {
+        return Math.max(1, unitsOf20Ms) * 20;
+    }
+
+    static boolean isForecast(int type) {
+        return type == TYPE_FC_ICONS || type == TYPE_FC_TEMPS || type == TYPE_FC_DAYS;
+    }
+
+    /** Bars and arcs whose frames are fill levels. */
+    static boolean isGauge(int type) {
+        return type == TYPE_PROGRESS1 || type == TYPE_PROGRESS2 || type == TYPE_PROGRESS3
+                || type == TYPE_HEART_GAUGE;
+    }
+
+    /**
+     * Frames past the twelve every weather strip has. The watch uses the
+     * condition code as the frame number without checking it, and the app sends
+     * codes up to 20; index i here is the frame to repeat for code 12 + i.
+     */
+    private static final int[] WEATHER_FALLBACK = { 7, 4, 4, 5, 8, 8, 8, 7, 8 };
+
+    static int[] weatherFrameOrder(int frames) {
+        if (frames != 12)
+            return null;
+        int[] order = new int[12 + WEATHER_FALLBACK.length];
+        for (int i = 0; i < order.length; i++)
+            order[i] = i < 12 ? i : WEATHER_FALLBACK[i - 12];
+        return order;
+    }
+
     /** Marker + block type, which the editor turns into a localised message. */
     public static final String OFF_CANVAS_PREFIX = "FOGG_OFF_CANVAS:";
 
@@ -1027,6 +1164,15 @@ public class DialCompiler {
         for (DialBlock block : blocks) {
             if (block.images == null || block.images.length == 0)
                 continue;
+            int[] order = (block.type == TYPE_WEATHER || block.type == TYPE_FC_ICONS)
+                    ? weatherFrameOrder(block.images.length) : null;
+            if (order != null) {
+                Bitmap[] all = new Bitmap[order.length];
+                for (int i = 0; i < order.length; i++)
+                    all[i] = block.images[order[i]];
+                block.images = all;
+                block.frames = all.length;
+            }
             JSONObject jsonBlock = new JSONObject();
             String imgFilename = "block_" + blockIndex + ".png";
             jsonBlock.put("fname", imgFilename);
@@ -1045,9 +1191,12 @@ public class DialCompiler {
                     || block.type == TYPE_ARM_SEC;
             jsonBlock.put("alnx", (isHand || block.type == TYPE_ANIM) ? 9 : 0);
             if (block.type == TYPE_ANIM) {
-                // centX = frame interval in 10ms units; the watch needs it nonzero
-                jsonBlock.put("ctx", Math.max(1, block.animIntervalMs / 10));
+                jsonBlock.put("ctx", animIntervalByte(block.animIntervalMs));
                 jsonBlock.put("cty", 0);
+            } else if (isForecast(block.type)) {
+                jsonBlock.put("alnx", Math.max(1, Math.min(7, block.columns)));
+                jsonBlock.put("ctx", Math.max(0, Math.min(200, block.margin)));
+                jsonBlock.put("cty", Math.max(0, Math.min(200, block.margin)));
             } else if (isHand) {
                 // Hands anchor by their rotation pivot: posx/posy place that pivot at
                 // the watch centre. Byte order verified against original dials:
