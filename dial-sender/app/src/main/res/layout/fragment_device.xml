@@ -158,6 +158,18 @@
                 <TextView style="@style/Fogg.Row.Label" android:text="@string/dev_watchfaces"/>
                 <ImageView style="@style/Fogg.Row.Chevron" android:contentDescription="@null"/>
             </LinearLayout>
+            <View android:id="@+id/dividerCustomImage" style="?attr/foggDividerStyle" android:visibility="gone"/>
+
+            <LinearLayout android:id="@+id/rowCustomImage" style="?attr/foggRowStyle" android:visibility="gone">
+                <ImageView style="?attr/foggRowIconStyle" android:src="@drawable/ic_image"
+                    android:contentDescription="@null"/>
+                <LinearLayout style="@style/Fogg.Row.Column">
+                    <TextView style="@style/Fogg.Row.Title" android:text="@string/dev_custom_image"/>
+                    <TextView android:id="@+id/txtCustomImageSub" style="@style/Fogg.Row.Subtitle"
+                        android:text=""/>
+                </LinearLayout>
+                <ImageView style="@style/Fogg.Row.Chevron" android:contentDescription="@null"/>
+            </LinearLayout>
             <View style="?attr/foggDividerStyle"/>
 
             <LinearLayout android:id="@+id/rowBacklight" style="?attr/foggRowStyle">
@@ -408,6 +420,38 @@
             </LinearLayout>
             <View style="?attr/foggDividerStyle"/>
 
+            <LinearLayout android:id="@+id/rowTempUnit" style="?attr/foggRowStyle">
+                <ImageView style="?attr/foggRowIconStyle" android:src="@drawable/ic_settings"
+                    android:contentDescription="@null"/>
+                <TextView style="@style/Fogg.Row.Label" android:text="@string/dev_temp_unit"/>
+                <TextView android:id="@+id/txtTempUnit" style="@style/Fogg.Row.Value"/>
+            </LinearLayout>
+            <View style="?attr/foggDividerStyle"/>
+
+            <LinearLayout android:id="@+id/rowDateFormat" style="?attr/foggRowStyle">
+                <ImageView style="?attr/foggRowIconStyle" android:src="@drawable/ic_calendar"
+                    android:contentDescription="@null"/>
+                <TextView style="@style/Fogg.Row.Label" android:text="@string/dev_date_format"/>
+                <TextView android:id="@+id/txtDateFormat" style="@style/Fogg.Row.Value"/>
+            </LinearLayout>
+            <View style="?attr/foggDividerStyle"/>
+
+            <LinearLayout android:id="@+id/rowWatchLanguage" style="?attr/foggRowStyle">
+                <ImageView style="?attr/foggRowIconStyle" android:src="@drawable/ic_settings"
+                    android:contentDescription="@null"/>
+                <TextView style="@style/Fogg.Row.Label" android:text="@string/dev_watch_language"/>
+                <TextView android:id="@+id/txtWatchLanguage" style="@style/Fogg.Row.Value"/>
+            </LinearLayout>
+            <View style="?attr/foggDividerStyle"/>
+
+            <LinearLayout android:id="@+id/rowBrightness" style="?attr/foggRowStyle">
+                <ImageView style="?attr/foggRowIconStyle" android:src="@drawable/ic_settings"
+                    android:contentDescription="@null"/>
+                <TextView style="@style/Fogg.Row.Label" android:text="@string/dev_brightness"/>
+                <TextView android:id="@+id/txtBrightness" style="@style/Fogg.Row.Value"/>
+            </LinearLayout>
+            <View style="?attr/foggDividerStyle"/>
+
             <LinearLayout android:id="@+id/rowAntiLost" style="?attr/foggRowStyle">
                 <ImageView style="?attr/foggRowIconStyle" android:src="@drawable/ic_bluetooth"
                     android:contentDescription="@null"/>
@@ -435,6 +479,46 @@
                 <ImageView style="?attr/foggRowIconStyle" android:src="@drawable/ic_sync"
                     android:contentDescription="@null"/>
                 <TextView style="@style/Fogg.Row.Label" android:text="@string/dev_agps"/>
+                <ImageView style="@style/Fogg.Row.Chevron" android:contentDescription="@null"/>
+            </LinearLayout>
+            <View style="?attr/foggDividerStyle"/>
+
+            <LinearLayout android:id="@+id/rowSmsReplies" style="?attr/foggRowStyle">
+                <ImageView style="?attr/foggRowIconStyle" android:src="@drawable/ic_notifications"
+                    android:contentDescription="@null"/>
+                <TextView style="@style/Fogg.Row.Label" android:text="@string/sms_replies_title"/>
+                <ImageView style="@style/Fogg.Row.Chevron" android:contentDescription="@null"/>
+            </LinearLayout>
+            <View style="?attr/foggDividerStyle"/>
+
+            <LinearLayout android:id="@+id/rowWatchLog" style="?attr/foggRowStyle">
+                <ImageView style="?attr/foggRowIconStyle" android:src="@drawable/ic_metric_sleep"
+                    android:contentDescription="@null"/>
+                <TextView style="@style/Fogg.Row.Label" android:text="@string/watch_log_title"/>
+                <ImageView style="@style/Fogg.Row.Chevron" android:contentDescription="@null"/>
+            </LinearLayout>
+            <View style="?attr/foggDividerStyle"/>
+
+            <LinearLayout android:id="@+id/btnPacks" style="?attr/foggRowStyle">
+                <ImageView style="?attr/foggRowIconStyle" android:src="@drawable/ic_system_update"
+                    android:contentDescription="@null"/>
+                <TextView style="@style/Fogg.Row.Label" android:text="@string/dev_packs"/>
+                <ImageView style="@style/Fogg.Row.Chevron" android:contentDescription="@null"/>
+            </LinearLayout>
+            <View style="?attr/foggDividerStyle"/>
+
+            <LinearLayout android:id="@+id/rowFirmware" style="?attr/foggRowStyle">
+                <ImageView style="?attr/foggRowIconStyle" android:src="@drawable/ic_system_update"
+                    android:contentDescription="@null"/>
+                <TextView style="@style/Fogg.Row.Label" android:text="@string/fw_title"/>
+                <ImageView style="@style/Fogg.Row.Chevron" android:contentDescription="@null"/>
+            </LinearLayout>
+            <View style="?attr/foggDividerStyle"/>
+
+            <LinearLayout android:id="@+id/rowFirmwareRepair" style="?attr/foggRowStyle">
+                <ImageView style="?attr/foggRowIconStyle" android:src="@drawable/ic_system_update"
+                    android:contentDescription="@null"/>
+                <TextView style="@style/Fogg.Row.Label" android:text="@string/fw_repair_title"/>
                 <ImageView style="@style/Fogg.Row.Chevron" android:contentDescription="@null"/>
             </LinearLayout>
             <View style="?attr/foggDividerStyle"/>

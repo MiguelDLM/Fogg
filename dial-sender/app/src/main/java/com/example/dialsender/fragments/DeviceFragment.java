@@ -42,8 +42,11 @@ import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 
 import com.example.dialsender.R;
+import com.example.dialsender.ble.AgpsFile;
 import com.example.dialsender.ble.BleManager;
+import com.example.dialsender.ble.WatchCustomCaps;
 import com.example.dialsender.ble.WatchFilter;
+import com.example.dialsender.ble.WatchPack;
 
 import java.io.File;
 import java.io.FileWriter;
@@ -70,6 +73,9 @@ public class DeviceFragment extends Fragment implements BleManager.BleStateListe
     private TextView txtRaiseToWake;
     private TextView txtFirmware;
     private TextView txtFirmwareRowValue;
+    private View rowCustomImage;
+    private View dividerCustomImage;
+    private TextView txtCustomImageSub;
 
     private BleManager bleManager;
     private BluetoothManager bluetoothManager;
@@ -77,6 +83,7 @@ public class DeviceFragment extends Fragment implements BleManager.BleStateListe
     private final Handler handler = new Handler(Looper.getMainLooper());
 
     private boolean isAgpsTransferActive = false;
+    private String activeTransferTitle = "";
     private AlertDialog activeProgressDialog;
     private android.widget.ProgressBar activeProgressBar;
 
@@ -102,6 +109,9 @@ public class DeviceFragment extends Fragment implements BleManager.BleStateListe
         txtRaiseToWake = view.findViewById(R.id.txtRaiseToWake);
         txtFirmware = view.findViewById(R.id.txtFirmware);
         txtFirmwareRowValue = view.findViewById(R.id.txtFirmwareRowValue);
+        rowCustomImage = view.findViewById(R.id.rowCustomImage);
+        dividerCustomImage = view.findViewById(R.id.dividerCustomImage);
+        txtCustomImageSub = view.findViewById(R.id.txtCustomImageSub);
 
         bluetoothManager = (BluetoothManager) requireContext()
                 .getSystemService(Context.BLUETOOTH_SERVICE);
@@ -128,6 +138,16 @@ public class DeviceFragment extends Fragment implements BleManager.BleStateListe
                     ((com.example.dialsender.MainActivity) getActivity())
                             .showFragment(new DialsFragment());
                 }
+            });
+        }
+        if (rowCustomImage != null) {
+            rowCustomImage.setOnClickListener(v -> {
+                WatchCustomCaps.Caps caps = bleManager.getCustomCaps();
+                if (!bleManager.isSessionReady() || caps == null || !caps.hasExtImage()) {
+                    Toast.makeText(requireContext(), getString(R.string.device_not_connected), Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                startActivity(new Intent(requireContext(), com.example.dialsender.WatchImageEditorActivity.class));
             });
         }
         View rowNotifications = view.findViewById(R.id.rowNotifications);
@@ -167,6 +187,18 @@ public class DeviceFragment extends Fragment implements BleManager.BleStateListe
         if (btnAgps != null) {
             btnAgps.setOnClickListener(v -> startAgpsSync());
         }
+        View rowSms = view.findViewById(R.id.rowSmsReplies);
+        if (rowSms != null) rowSms.setOnClickListener(v -> editSmsReplies());
+        View rowLog = view.findViewById(R.id.rowWatchLog);
+        if (rowLog != null) rowLog.setOnClickListener(v -> showWatchLog());
+        View btnPacks = view.findViewById(R.id.btnPacks);
+        if (btnPacks != null) {
+            btnPacks.setOnClickListener(v -> showPacks());
+        }
+        View rowFirmware = view.findViewById(R.id.rowFirmware);
+        if (rowFirmware != null) rowFirmware.setOnClickListener(v -> askFirmware(false));
+        View rowRepair = view.findViewById(R.id.rowFirmwareRepair);
+        if (rowRepair != null) rowRepair.setOnClickListener(v -> askFirmware(true));
 
         // Anti-pérdida toggle (verified: SET ANTI_LOST 0x0215, int8 0/1)
         TextView txtAntiLost = view.findViewById(R.id.txtAntiLost);
@@ -398,6 +430,16 @@ public class DeviceFragment extends Fragment implements BleManager.BleStateListe
             boolean rt = sp.getBoolean("set_raise_to_wake", false);
             txtRaiseToWake.setText(rt ? R.string.state_on : R.string.state_off);
         }
+
+        // Custom firmware capabilities (07FE): show custom image row only if watch announces CAP_EXT_IMAGE.
+        WatchCustomCaps.Caps caps = sessionReady ? bleManager.getCustomCaps() : null;
+        boolean showExtImage = caps != null && caps.hasExtImage();
+        int vis = showExtImage ? View.VISIBLE : View.GONE;
+        if (rowCustomImage != null) rowCustomImage.setVisibility(vis);
+        if (dividerCustomImage != null) dividerCustomImage.setVisibility(vis);
+        if (showExtImage && txtCustomImageSub != null) {
+            txtCustomImageSub.setText(getString(R.string.dev_custom_image_sub, 466, 466));
+        }
     }
 
     private void checkNotificationListenerAccess() {
@@ -491,7 +533,7 @@ public class DeviceFragment extends Fragment implements BleManager.BleStateListe
     public void onTransferProgress(int percent, long bytesTransferred, long totalBytes) {
         if (isAgpsTransferActive && activeProgressDialog != null && activeProgressBar != null) {
             activeProgressBar.setProgress(percent);
-            activeProgressDialog.setMessage(getString(R.string.device_agps_progress, percent, bytesTransferred / 1024, totalBytes / 1024));
+            activeProgressDialog.setMessage(getString(R.string.device_file_progress, percent, bytesTransferred / 1024, totalBytes / 1024));
         }
     }
 
@@ -502,7 +544,8 @@ public class DeviceFragment extends Fragment implements BleManager.BleStateListe
             if (activeProgressDialog != null) {
                 activeProgressDialog.dismiss();
             }
-            Toast.makeText(requireContext(), getString(R.string.device_agps_ok), Toast.LENGTH_SHORT).show();
+            Toast.makeText(requireContext(), getString(R.string.device_file_ok, activeTransferTitle), Toast.LENGTH_SHORT).show();
+            bleManager.readWatchSettings();
         }
     }
 
@@ -513,7 +556,7 @@ public class DeviceFragment extends Fragment implements BleManager.BleStateListe
             if (activeProgressDialog != null) {
                 activeProgressDialog.dismiss();
             }
-            Toast.makeText(requireContext(), getString(R.string.device_agps_transfer_error, reason), Toast.LENGTH_LONG).show();
+            Toast.makeText(requireContext(), getString(R.string.device_file_error, activeTransferTitle, reason), Toast.LENGTH_LONG).show();
         }
     }
 
@@ -778,79 +821,394 @@ public class DeviceFragment extends Fragment implements BleManager.BleStateListe
     }
 
     private void startAgpsSync() {
+        int agpsType = requireContext().getSharedPreferences("dial_sender_prefs", Context.MODE_PRIVATE).getInt("device_info_agps_type", AgpsFile.TYPE_6228);
+        String agpsUrl = AgpsFile.url(agpsType);
+        if (agpsUrl == null) {
+            Toast.makeText(requireContext(), getString(R.string.device_agps_unsupported, agpsType), Toast.LENGTH_LONG).show();
+            return;
+        }
+        sendFile(getString(R.string.dev_agps), () -> download(agpsUrl), f -> {
+            if (f.length > AgpsFile.MAX_SIZE || (agpsType == AgpsFile.TYPE_6228
+                    && AgpsFile.validUntil(f, System.currentTimeMillis() / 1000) == 0)) {
+                throw new Exception(getString(R.string.device_agps_bad_file));
+            }
+        }, 0x02);
+    }
+
+    private interface Source {
+        byte[] get() throws Exception;
+    }
+
+    private interface Check {
+        void run(byte[] file) throws Exception;
+    }
+
+    /** Fetch a file, refuse it if it would not work, and send it under the 0x07xx key. */
+    private void sendFile(String title, Source source, Check check, int key) {
         if (!bleManager.isSessionReady()) {
             Toast.makeText(requireContext(), getString(R.string.device_not_connected), Toast.LENGTH_SHORT).show();
             return;
         }
-
-        AlertDialog.Builder builder = new AlertDialog.Builder(requireContext());
-        builder.setTitle(getString(R.string.dev_agps));
-        builder.setMessage(getString(R.string.device_agps_downloading));
-        builder.setCancelable(false);
-        
         android.widget.ProgressBar progressBar = new android.widget.ProgressBar(requireContext(), null, android.R.attr.progressBarStyleHorizontal);
         progressBar.setIndeterminate(true);
+        progressBar.setKeepScreenOn(true);
         int padding = (int) (16 * getResources().getDisplayMetrics().density);
         progressBar.setPadding(padding, padding, padding, padding);
-        builder.setView(progressBar);
-        
-        AlertDialog progressDialog = builder.create();
+        AlertDialog progressDialog = new AlertDialog.Builder(requireContext())
+                .setTitle(title)
+                .setMessage(getString(R.string.device_file_preparing))
+                .setCancelable(false)
+                .setView(progressBar)
+                .create();
         progressDialog.show();
 
         new Thread(() -> {
             try {
-                java.net.URL url = new java.net.URL("https://api.smawatch.cn/epo/ble_epo_offline.bin");
-                java.net.HttpURLConnection conn = (java.net.HttpURLConnection) url.openConnection();
-                conn.setConnectTimeout(10000);
-                conn.setReadTimeout(10000);
-                conn.connect();
-                if (conn.getResponseCode() != java.net.HttpURLConnection.HTTP_OK) {
-                    throw new Exception("HTTP status error: " + conn.getResponseCode());
-                }
-                int length = conn.getContentLength();
-                java.io.InputStream is = conn.getInputStream();
-                java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
-                byte[] buffer = new byte[4096];
-                int read;
-                int totalRead = 0;
-                while ((read = is.read(buffer)) != -1) {
-                    bos.write(buffer, 0, read);
-                    totalRead += read;
-                    if (length > 0) {
-                        final int percent = (int) ((totalRead * 100L) / length);
-                        handler.post(() -> {
-                            progressDialog.setMessage(getString(R.string.device_agps_downloading_pct, percent));
-                            progressBar.setIndeterminate(false);
-                            progressBar.setMax(100);
-                            progressBar.setProgress(percent);
-                        });
-                    }
-                }
-                is.close();
-                byte[] epoBytes = bos.toByteArray();
-
+                byte[] file = source.get();
+                check.run(file);
                 handler.post(() -> {
-                    progressDialog.setMessage(getString(R.string.device_agps_flashing));
+                    if (!isAdded()) return;
+                    progressDialog.setMessage(getString(R.string.device_file_sending));
                     progressBar.setIndeterminate(false);
                     progressBar.setMax(100);
-                    progressBar.setProgress(0);
-                    
                     isAgpsTransferActive = true;
+                    activeTransferTitle = title;
                     activeProgressDialog = progressDialog;
                     activeProgressBar = progressBar;
-                    
-                    bleManager.startFileTransfer(epoBytes, (byte) 0x02);
+                    if (key == 0x02) bleManager.sendAgpsPosition();
+                    bleManager.startFileTransfer(file, (byte) key);
                 });
             } catch (Exception e) {
-                e.printStackTrace();
                 handler.post(() -> {
-                    if (progressDialog.isShowing()) {
-                        progressDialog.dismiss();
-                    }
-                    Toast.makeText(requireContext(), getString(R.string.device_agps_error, e.getMessage()), Toast.LENGTH_LONG).show();
+                    progressDialog.dismiss();
+                    if (isAdded())
+                        Toast.makeText(requireContext(), getString(R.string.device_file_error, title, e.getMessage()), Toast.LENGTH_LONG).show();
                 });
             }
         }).start();
+    }
+
+    private static byte[] download(String url) throws Exception {
+        java.net.HttpURLConnection conn = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+        conn.setConnectTimeout(10000);
+        conn.setReadTimeout(20000);
+        if (conn.getResponseCode() != java.net.HttpURLConnection.HTTP_OK)
+            throw new Exception("HTTP " + conn.getResponseCode());
+        try (java.io.InputStream in = conn.getInputStream()) {
+            return readAll(in);
+        }
+    }
+
+    private static byte[] readAll(java.io.InputStream in) throws Exception {
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        byte[] buf = new byte[8192];
+        for (int n; (n = in.read(buf)) > 0; ) {
+            out.write(buf, 0, n);
+            if (out.size() > 16 << 20) throw new Exception("> 16 MB");
+        }
+        return out.toByteArray();
+    }
+
+    // ---------------------------------------------------------------- packs
+
+    private String packName(int key) {
+        return getString(key == WatchPack.GPS ? R.string.pack_gps : key == WatchPack.UI ? R.string.pack_ui : R.string.pack_font);
+    }
+
+    private final androidx.activity.result.ActivityResultLauncher<String> askSms = registerForActivityResult(
+            new androidx.activity.result.contract.ActivityResultContracts.RequestPermission(), granted -> {
+                if (!granted && isAdded())
+                    Toast.makeText(requireContext(), R.string.sms_replies_need_permission, Toast.LENGTH_LONG).show();
+            });
+
+    /** What the watch wrote about itself, newest last. */
+    private void showWatchLog() {
+        String log = requireContext().getSharedPreferences("dial_sender_prefs", Context.MODE_PRIVATE)
+                .getString(BleManager.PREF_WATCH_LOG, "");
+        android.widget.TextView t = new android.widget.TextView(requireContext());
+        t.setText(log.isEmpty() ? getString(R.string.watch_log_empty) : log);
+        t.setTypeface(android.graphics.Typeface.MONOSPACE);
+        t.setTextIsSelectable(true);
+        t.setTextSize(11);
+        int pad = (int) (16 * getResources().getDisplayMetrics().density);
+        t.setPadding(pad, pad / 2, pad, 0);
+        android.widget.ScrollView sv = new android.widget.ScrollView(requireContext());
+        sv.addView(t);
+        sv.post(() -> sv.fullScroll(View.FOCUS_DOWN));
+        new AlertDialog.Builder(requireContext())
+                .setTitle(R.string.watch_log_title)
+                .setMessage(R.string.watch_log_explain)
+                .setView(sv)
+                .setPositiveButton(android.R.string.ok, null)
+                .show();
+    }
+
+    /** Up to five replies, one per line. */
+    private void editSmsReplies() {
+        android.widget.EditText e = new android.widget.EditText(requireContext());
+        e.setText(String.join("\n", com.example.dialsender.ble.SmsReplies.load(requireContext())));
+        e.setMinLines(5);
+        e.setHint(R.string.sms_replies_hint);
+        int pad = (int) (20 * getResources().getDisplayMetrics().density);
+        android.widget.FrameLayout box = new android.widget.FrameLayout(requireContext());
+        box.setPadding(pad, pad / 2, pad, 0);
+        box.addView(e);
+        new AlertDialog.Builder(requireContext())
+                .setTitle(R.string.sms_replies_title)
+                .setMessage(R.string.sms_replies_explain)
+                .setView(box)
+                .setPositiveButton(R.string.save, (d, w) -> {
+                    java.util.List<String> l = new java.util.ArrayList<>();
+                    for (String x : e.getText().toString().split("\n"))
+                        if (!x.trim().isEmpty() && l.size() < com.example.dialsender.ble.SmsReplies.MAX) l.add(x.trim());
+                    com.example.dialsender.ble.SmsReplies.save(requireContext(), l);
+                    bleManager.sendSmsReplies();
+                    if (!l.isEmpty() && androidx.core.content.ContextCompat.checkSelfPermission(requireContext(),
+                            android.Manifest.permission.SEND_SMS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+                        askSms.launch(android.Manifest.permission.SEND_SMS);
+                })
+                .setNegativeButton(R.string.cancel, null)
+                .show();
+    }
+
+    /** What the maker publishes for this watch, plus sending one from a file. */
+    private void showPacks() {
+        if (!bleManager.isSessionReady()) {
+            Toast.makeText(requireContext(), getString(R.string.device_not_connected), Toast.LENGTH_SHORT).show();
+            return;
+        }
+        android.content.SharedPreferences p = requireContext().getSharedPreferences("dial_sender_prefs", Context.MODE_PRIVATE);
+        String fw = p.getString("firmware_version", "0.0.0").replaceFirst("^[vV]", "");
+        AlertDialog wait = new AlertDialog.Builder(requireContext()).setMessage(R.string.pack_checking).create();
+        wait.show();
+        new Thread(() -> {
+            java.util.List<WatchPack.Published> found = null;
+            try {
+                found = WatchPack.published(p.getString("device_info_name", ""), p.getString("device_info_firmware_flag", ""), fw);
+            } catch (Exception ignored) {
+            }
+            java.util.List<WatchPack.Published> packs = found;
+            handler.post(() -> {
+                wait.dismiss();
+                if (isAdded()) choosePack(packs, p.getString("gps_firmware_version", ""));
+            });
+        }).start();
+    }
+
+    private void choosePack(java.util.List<WatchPack.Published> packs, String gpsInstalled) {
+        java.util.List<String> items = new java.util.ArrayList<>();
+        if (packs != null) {
+            for (WatchPack.Published q : packs) {
+                String line = getString(R.string.pack_item, packName(q.key), q.version, q.size / 1024);
+                if (q.key == WatchPack.GPS && !gpsInstalled.isEmpty())
+                    line += "\n" + getString(R.string.pack_installed, gpsInstalled);
+                items.add(line);
+            }
+        }
+        int online = items.size();
+        for (int key : new int[] { WatchPack.GPS, WatchPack.FONT, WatchPack.UI })
+            items.add(getString(R.string.pack_from_file, packName(key)));
+        new AlertDialog.Builder(requireContext())
+                .setTitle(packs == null ? R.string.pack_offline : online == 0 ? R.string.pack_none : R.string.dev_packs)
+                .setItems(items.toArray(new String[0]), (d, which) -> {
+                    if (which < online) {
+                        WatchPack.Published q = packs.get(which);
+                        confirmPack(q.key, () -> download(q.url));
+                    } else {
+                        pickedPackKey = new int[] { WatchPack.GPS, WatchPack.FONT, WatchPack.UI }[which - online];
+                        pickPack.launch(new String[] { "*/*" });
+                    }
+                })
+                .setNegativeButton(R.string.cancel, null)
+                .show();
+    }
+
+    private int pickedPackKey = 0;
+    private final androidx.activity.result.ActivityResultLauncher<String[]> pickPack = registerForActivityResult(
+            new androidx.activity.result.contract.ActivityResultContracts.OpenDocument(), uri -> {
+                if (uri == null || pickedPackKey == 0) return;
+                android.content.ContentResolver cr = requireContext().getContentResolver();
+                confirmPack(pickedPackKey, () -> {
+                    try (java.io.InputStream in = cr.openInputStream(uri)) {
+                        return readAll(in);
+                    }
+                });
+            });
+
+    private void confirmPack(int key, Source source) {
+        new AlertDialog.Builder(requireContext())
+                .setTitle(packName(key))
+                .setMessage(key == WatchPack.GPS ? R.string.pack_warn_gps : key == WatchPack.UI ? R.string.pack_warn_ui : R.string.pack_warn_font)
+                .setPositiveButton(R.string.pack_send, (d, w) -> sendFile(packName(key), source, f -> {
+                    WatchPack.Problem bad = WatchPack.problem(key, f);
+                    if (bad != null)
+                        throw new Exception(getString(bad == WatchPack.Problem.TOO_BIG ? R.string.transfer_too_big
+                                : bad == WatchPack.Problem.OTHER_BUILD ? R.string.pack_other_build : R.string.pack_not_a_pack));
+                }, key))
+                .setNegativeButton(R.string.cancel, null)
+                .show();
+    }
+
+    // ---------------------------------------------------------------- firmware (RCSP)
+
+    private boolean firmwareRepair;
+    private static com.example.dialsender.ble.FirmwareUpdater runningUpdate;
+
+    /** The model this watch says it is (device information), or the Thunder's when unknown. */
+    private String watchProduct() {
+        String f = requireContext().getSharedPreferences("dial_sender_prefs", Context.MODE_PRIVATE)
+                .getString("device_info_firmware_flag", "");
+        int sep = f.indexOf("<>");
+        if (sep >= 0) f = f.substring(0, sep);
+        return f.isEmpty() ? com.example.dialsender.ble.UfwFile.THUNDER : f;
+    }
+
+    private void askFirmware(boolean repair) {
+        if (runningUpdate != null) return;
+        if (!repair && bleManager.getLastDeviceAddress() == null) {
+            Toast.makeText(requireContext(), R.string.fw_not_connected, Toast.LENGTH_LONG).show();
+            return;
+        }
+        int batt = requireContext().getSharedPreferences("dial_sender_prefs", Context.MODE_PRIVATE).getInt("battery_level", -1);
+        String message = repair ? getString(R.string.fw_repair_explain)
+                : getString(R.string.fw_explain, batt < 0 ? "?" : batt + " %");
+        new AlertDialog.Builder(requireContext())
+                .setTitle(repair ? R.string.fw_repair_title : R.string.fw_title)
+                .setMessage(message)
+                .setPositiveButton(R.string.fw_pick, (d, w) -> {
+                    firmwareRepair = repair;
+                    pickFirmware.launch(new String[] { "*/*" });
+                })
+                .setNegativeButton(R.string.cancel, null)
+                .show();
+    }
+
+    private final androidx.activity.result.ActivityResultLauncher<String[]> pickFirmware = registerForActivityResult(
+            new androidx.activity.result.contract.ActivityResultContracts.OpenDocument(), uri -> {
+                if (uri == null || !isAdded()) return;
+                android.content.ContentResolver cr = requireContext().getContentResolver();
+                String name = uri.getLastPathSegment() == null ? "" : uri.getLastPathSegment();
+                String product = watchProduct();
+                AlertDialog wait = new AlertDialog.Builder(requireContext()).setMessage(R.string.fw_checking).setCancelable(false).create();
+                wait.show();
+                new Thread(() -> {
+                    byte[] raw = null;
+                    try (java.io.InputStream in = cr.openInputStream(uri)) {
+                        raw = readAll(in);
+                    } catch (Exception ignored) {
+                    }
+                    com.example.dialsender.ble.UfwFile u = com.example.dialsender.ble.UfwFile.check(raw, product);
+                    byte[] file = raw;
+                    handler.post(() -> {
+                        wait.dismiss();
+                        if (isAdded()) confirmFirmware(file, u, name, product);
+                    });
+                }).start();
+            });
+
+    private String firmwareProblem(com.example.dialsender.ble.UfwFile u) {
+        switch (u.problem) {
+            case com.example.dialsender.ble.UfwFile.BAD_HEADER: return getString(R.string.fw_bad_header);
+            case com.example.dialsender.ble.UfwFile.BAD_LIST: return getString(R.string.fw_bad_list);
+            case com.example.dialsender.ble.UfwFile.NOT_THIS_CHIP: return getString(R.string.fw_bad_chip, u.detail);
+            case com.example.dialsender.ble.UfwFile.BAD_SIZE: return getString(R.string.fw_bad_size);
+            case com.example.dialsender.ble.UfwFile.BAD_MEMBER: return getString(R.string.fw_bad_member, u.detail);
+            case com.example.dialsender.ble.UfwFile.MISSING: return getString(R.string.fw_bad_missing, u.detail);
+            case com.example.dialsender.ble.UfwFile.NOT_THIS_KEY: return getString(R.string.fw_bad_key);
+            case com.example.dialsender.ble.UfwFile.BAD_APP: return getString(R.string.fw_bad_app);
+            case com.example.dialsender.ble.UfwFile.NOT_THIS_WATCH: return getString(R.string.fw_bad_watch, u.detail);
+            default: return getString(R.string.fw_bad_short);
+        }
+    }
+
+    private void confirmFirmware(byte[] file, com.example.dialsender.ble.UfwFile u, String name, String product) {
+        if (!u.ok()) {
+            new AlertDialog.Builder(requireContext())
+                    .setTitle(R.string.fw_title)
+                    .setMessage(getString(R.string.fw_bad, firmwareProblem(u)))
+                    .setPositiveButton(android.R.string.ok, null)
+                    .show();
+            return;
+        }
+        new AlertDialog.Builder(requireContext())
+                .setTitle(firmwareRepair ? R.string.fw_repair_title : R.string.fw_title)
+                .setMessage(getString(R.string.fw_valid, product, name, file.length / 1024, u.appLength / 1024))
+                .setPositiveButton(R.string.fw_install, (d, w) -> runFirmware(file))
+                .setNegativeButton(R.string.cancel, null)
+                .show();
+    }
+
+    private void runFirmware(byte[] file) {
+        String address = bleManager.getLastDeviceAddress();
+        boolean repair = firmwareRepair;
+        android.widget.ProgressBar bar = new android.widget.ProgressBar(requireContext(), null, android.R.attr.progressBarStyleHorizontal);
+        bar.setIndeterminate(true);
+        bar.setMax(100);
+        bar.setKeepScreenOn(true);
+        int pad = (int) (16 * getResources().getDisplayMetrics().density);
+        bar.setPadding(pad, pad, pad, pad);
+        AlertDialog dialog = new AlertDialog.Builder(requireContext())
+                .setTitle(repair ? R.string.fw_repair_title : R.string.fw_title)
+                .setMessage(getString(R.string.fw_connecting))
+                .setView(bar)
+                .setCancelable(false)
+                .create();
+        dialog.show();
+        Context app = requireContext().getApplicationContext();
+        // The watch's own connection lets go: once the watch restarts into its loader, the usual
+        // reconnection would find a device without the watch protocol and forget the watch.
+        bleManager.disconnect();
+        runningUpdate = new com.example.dialsender.ble.FirmwareUpdater(app, file, new com.example.dialsender.ble.FirmwareUpdater.Listener() {
+            @Override
+            public void stage(int stage, long done, long total) {
+                if (stage == com.example.dialsender.ble.JlOta.STAGE_AUTH) {
+                    bar.setIndeterminate(true);
+                    dialog.setMessage(app.getString(R.string.fw_connecting));
+                    return;
+                }
+                int pct = total > 0 ? (int) Math.min(100, done * 100 / total) : 0;
+                bar.setIndeterminate(total <= 0);
+                bar.setProgress(pct);
+                dialog.setMessage(app.getString(stage == com.example.dialsender.ble.JlOta.STAGE_LOADER ? R.string.fw_loader : R.string.fw_firmware, pct));
+            }
+
+            @Override
+            public void searching() {
+                bar.setIndeterminate(true);
+                dialog.setMessage(app.getString(R.string.fw_searching));
+            }
+
+            @Override
+            public void done() {
+                runningUpdate = null;
+                dialog.dismiss();
+                Toast.makeText(app, R.string.fw_done, Toast.LENGTH_LONG).show();
+                if (address != null) {
+                    // The new firmware needs a few seconds to start.
+                    new Handler(Looper.getMainLooper()).postDelayed(() -> {
+                        BluetoothManager m = (BluetoothManager) app.getSystemService(Context.BLUETOOTH_SERVICE);
+                        if (m != null && m.getAdapter() != null)
+                            BleManager.getInstance(app).connect(m.getAdapter().getRemoteDevice(address));
+                    }, 12000);
+                }
+            }
+
+            @Override
+            public void failed(String why) {
+                runningUpdate = null;
+                dialog.dismiss();
+                if (isAdded())
+                    new AlertDialog.Builder(requireContext())
+                            .setTitle(repair ? R.string.fw_repair_title : R.string.fw_title)
+                            .setMessage(getString(R.string.fw_failed, why))
+                            .setPositiveButton(android.R.string.ok, null)
+                            .show();
+                else
+                    Toast.makeText(app, app.getString(R.string.fw_failed, why), Toast.LENGTH_LONG).show();
+            }
+        });
+        if (repair) runningUpdate.repair();
+        else runningUpdate.start(address);
     }
 
     private void loadWatchImage(String deviceName) {
@@ -1047,6 +1405,14 @@ public class DeviceFragment extends Fragment implements BleManager.BleStateListe
         setupGameTimeRow(view, R.id.rowGameTime, R.id.txtGameTime);
         setupShutdownRow(view, R.id.rowShutdown);
         setupUnitsRow(view, R.id.rowUnits, R.id.txtUnits);
+        setupChoiceRow(view, R.id.rowTempUnit, R.id.txtTempUnit, R.string.dev_temp_unit, "watch_temp_unit", 0,
+                new int[] { 0, 1 }, v -> v == 1 ? "\u00B0F" : "\u00B0C", bleManager::sendTemperatureUnit);
+        setupChoiceRow(view, R.id.rowDateFormat, R.id.txtDateFormat, R.string.dev_date_format, "watch_date_format", 0,
+                new int[] { 0, 1 }, v -> getString(v == 1 ? R.string.date_format_1 : R.string.date_format_0),
+                bleManager::sendDateFormat);
+        setupChoiceRow(view, R.id.rowBrightness, R.id.txtBrightness, R.string.dev_brightness, "watch_brightness", 3,
+                new int[] { 1, 2, 3, 4, 5 }, v -> (v * 20) + " %", bleManager::sendBrightness);
+        setupLanguageRow(view);
 
         // The watch holds the real setting; ask for it and repaint when it
         // answers, so the rows never show a phone-side guess.
@@ -1791,6 +2157,93 @@ public class DeviceFragment extends Fragment implements BleManager.BleStateListe
                     })
                     .setNegativeButton(android.R.string.cancel, null)
                     .show();
+        });
+    }
+
+    private interface Label {
+        String of(int value);
+    }
+
+    private interface Sender {
+        void send(int value);
+    }
+
+    /** A one-byte setting of the watch: the row shows the mirrored pref, a tap offers the values. */
+    private void setupChoiceRow(View view, int rowId, int valueId, int titleRes, String pref, int def,
+            int[] values, Label label, Sender sender) {
+        final View row = view.findViewById(rowId);
+        final TextView value = view.findViewById(valueId);
+        if (row == null || value == null) return;
+
+        final android.content.SharedPreferences sp = requireContext()
+                .getSharedPreferences("dial_sender_prefs", Context.MODE_PRIVATE);
+        final Runnable render = () -> value.setText(label.of(sp.getInt(pref, def)));
+        render.run();
+        monitoringRepaint.add(render);
+
+        row.setOnClickListener(v -> showChoice(titleRes, values, sp.getInt(pref, def), label, picked -> {
+            sp.edit().putInt(pref, picked).apply();
+            render.run();
+            sender.send(picked);
+        }));
+    }
+
+    private void showChoice(int titleRes, int[] values, int current, Label label, Sender onPick) {
+        CharSequence[] items = new CharSequence[values.length];
+        int checked = -1;
+        for (int i = 0; i < values.length; i++) {
+            items[i] = label.of(values[i]);
+            if (values[i] == current)
+                checked = i;
+        }
+        new AlertDialog.Builder(requireContext())
+                .setTitle(titleRes)
+                .setSingleChoiceItems(items, checked, (d, which) -> {
+                    if (bleManager.isSessionReady())
+                        onPick.send(values[which]);
+                    else
+                        Toast.makeText(requireContext(), R.string.device_not_connected,
+                                Toast.LENGTH_SHORT).show();
+                    d.dismiss();
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    /** The watch lists the languages it ships; nothing to choose from until it has. */
+    private void setupLanguageRow(View view) {
+        final View row = view.findViewById(R.id.rowWatchLanguage);
+        final TextView value = view.findViewById(R.id.txtWatchLanguage);
+        if (row == null || value == null) return;
+
+        final android.content.SharedPreferences sp = requireContext()
+                .getSharedPreferences("dial_sender_prefs", Context.MODE_PRIVATE);
+        final Runnable render = () -> {
+            int code = sp.getInt("watch_language", -1);
+            value.setText(code < 0 ? "--" : com.example.dialsender.ble.WatchLanguage.name(code));
+        };
+        render.run();
+        monitoringRepaint.add(render);
+
+        row.setOnClickListener(v -> {
+            java.util.List<Integer> codes = new java.util.ArrayList<>();
+            for (String c : sp.getString("watch_languages", "").split(",")) {
+                if (!c.isEmpty())
+                    codes.add(Integer.parseInt(c));
+            }
+            if (codes.isEmpty()) {
+                Toast.makeText(requireContext(), R.string.device_not_connected, Toast.LENGTH_SHORT).show();
+                return;
+            }
+            int[] values = new int[codes.size()];
+            for (int i = 0; i < values.length; i++)
+                values[i] = codes.get(i);
+            showChoice(R.string.dev_watch_language, values, sp.getInt("watch_language", -1),
+                    com.example.dialsender.ble.WatchLanguage::name, picked -> {
+                        sp.edit().putInt("watch_language", picked).apply();
+                        render.run();
+                        bleManager.sendWatchLanguage(picked);
+                    });
         });
     }
 
