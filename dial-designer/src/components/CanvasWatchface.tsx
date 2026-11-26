@@ -51,7 +51,24 @@ const BlockLayer: React.FC<BlockLayerProps> = ({
   const image = useImage(imgUrl);
   const [animFrameIdx, setAnimFrameIdx] = useState(0);
 
-  const { type, width, height, posx, posy, frms, ctx, cty, locked } = block;
+  const { type, width, height, posx, posy, frms, alnx, ctx, cty, locked } = block;
+
+  // Firmware horizontal alignment (`alnx` at block byte +16, verified against OEM prev.png):
+  //   10 (`alnx & 2`): horizontal center (`posx - totalWidth / 2`)
+  //   12 (`alnx & 4`): right-aligned (`posx - totalWidth`)
+  //   9 or 0: left-aligned (`posx`)
+  const alignedX = (rawX: number, totalWidth: number): number => {
+    const a = Number(alnx || 0);
+    if ((a & 0x02) !== 0) return Math.round(rawX - totalWidth / 2);
+    if ((a & 0x04) !== 0) return Math.round(rawX - totalWidth);
+    return rawX;
+  };
+  const unalignedX = (drawX: number, totalWidth: number): number => {
+    const a = Number(alnx || 0);
+    if ((a & 0x02) !== 0) return Math.round(drawX + totalWidth / 2);
+    if ((a & 0x04) !== 0) return Math.round(drawX + totalWidth);
+    return Math.round(drawX);
+  };
 
   const isHand = type === 'BLK_ARMH' || type === 'BLK_ARMM' || type === 'BLK_ARMS';
   const isNumeric = 
@@ -209,19 +226,21 @@ const BlockLayer: React.FC<BlockLayerProps> = ({
     const totalDigitFrames = frms || 10; // support 10 or 11 (dist decimal)
 
     const digits = valString.split('');
+    const totalW = digits.length * width;
+    const drawX = alignedX(posx, totalW);
 
-    // The watch anchors a digit group by its TOP-LEFT corner at (posx, posy).
+    // The watch anchors a digit group according to `alnx` (left=9, center=10, right=12).
     return (
       <Group
         id={id}
-        x={posx}
+        x={drawX}
         y={posy}
         draggable={!locked}
         listening={!locked}
         onDragStart={onSelect}
         onDragEnd={(e) => {
           onUpdate({
-            posx: Math.round(e.target.x()),
+            posx: unalignedX(e.target.x(), totalW),
             posy: Math.round(e.target.y()),
           });
         }}
@@ -278,17 +297,18 @@ const BlockLayer: React.FC<BlockLayerProps> = ({
     const totalFrames = Math.max(1, frms || 1);
     const frameIdx = animFrameIdx % totalFrames;
 
+    const stripDrawX = alignedX(posx, width);
     return (
       <Group
         id={id}
-        x={posx}
+        x={stripDrawX}
         y={posy}
         draggable={!locked}
         listening={!locked}
         onDragStart={onSelect}
         onDragEnd={(e) => {
           onUpdate({
-            posx: Math.round(e.target.x()),
+            posx: unalignedX(e.target.x(), width),
             posy: Math.round(e.target.y()),
           });
         }}
@@ -357,17 +377,18 @@ const BlockLayer: React.FC<BlockLayerProps> = ({
       frameIdx = 0; // Center cap is always frame 0
     }
 
+    const stripDrawX = alignedX(posx, width);
     return (
       <Group
         id={id}
-        x={posx}
+        x={stripDrawX}
         y={posy}
         draggable={!locked}
         listening={!locked}
         onDragStart={onSelect}
         onDragEnd={(e) => {
           onUpdate({
-            posx: Math.round(e.target.x()),
+            posx: unalignedX(e.target.x(), width),
             posy: Math.round(e.target.y()),
           });
         }}

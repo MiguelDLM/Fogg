@@ -41,6 +41,12 @@ const BLOCK_TYPES = [
   { value: 'BLK_MIN',      label: 'Minutes digits',        group: 'time' },
   { value: 'BLK_SEC',      label: 'Seconds digits',        group: 'time' },
   { value: 'BLK_AMPM',     label: 'AM/PM indicator',       group: 'time' },
+  // One picture per digit. The converter's names for the two hour digits are
+  // crossed: the firmware draws the tens for 0x27, which it calls HOURL.
+  { value: 'BLK_HOURL',    label: 'Hour, tens digit',      group: 'time' },
+  { value: 'BLK_HOURH',    label: 'Hour, units digit',     group: 'time' },
+  { value: 'BLK_MINH',     label: 'Minute, tens digit',    group: 'time' },
+  { value: 'BLK_MINL',     label: 'Minute, units digit',   group: 'time' },
   // Date
   { value: 'BLK_YEAR',     label: 'Year digits',           group: 'date' },
   { value: 'BLK_MONTH',    label: 'Month digits',          group: 'date' },
@@ -51,17 +57,27 @@ const BLOCK_TYPES = [
   { value: 'BLK_PULS',     label: 'Heart Rate',            group: 'fitness' },
   { value: 'BLK_CALOR',    label: 'Calories',              group: 'fitness' },
   { value: 'BLK_DIST',     label: 'Distance',              group: 'fitness' },
+  { value: 'BLK_STEPSG',   label: 'Steps / goal (0-9 and /)',      group: 'fitness' },
+  { value: 'BLK_CALORG',   label: 'Calories / goal (0-9 and /)',   group: 'fitness' },
+  { value: 'BLK_DISTG',    label: 'Distance / goal (0-9 . and /)', group: 'fitness' },
+  { value: 'BLK_LABEL',    label: 'Distance unit (km, mi)',        group: 'fitness' },
   // Battery & status
   { value: 'BLK_BATTN',    label: 'Battery digits',        group: 'status' },
+  { value: 'BLK_BATTP',    label: 'Battery percentage (0-9 and %)', group: 'status' },
   { value: 'BLK_BATTS',    label: 'Battery strip / gauge', group: 'status' },
   { value: 'BLK_CONN',     label: 'Bluetooth status',      group: 'status' },
   // Weather
   { value: 'BLK_WEAT',     label: 'Weather icons',         group: 'weather' },
-  { value: 'BLK_TEMP',     label: 'Temperature digits',    group: 'weather' },
+  { value: 'BLK_TEMP',     label: 'Temperature (0-9 - and °)', group: 'weather' },
+  // Forecast rows: alnx = days, ctx / cty = left / right margins; posx is ignored
+  { value: 'BLK_FCICON',   label: 'Forecast: icons',       group: 'weather' },
+  { value: 'BLK_FCTEMP',   label: 'Forecast: highs (0-9 - and °)', group: 'weather' },
+  { value: 'BLK_FCDAY',    label: 'Forecast: weekdays',    group: 'weather' },
   // Gauges / progress
-  { value: 'BLK_PROG1',    label: 'Arc Progress 1 (steps arc)',   group: 'gauges' },
-  { value: 'BLK_PROG2',    label: 'Arc Progress 2 (activity arc)',group: 'gauges' },
-  { value: 'BLK_UNK_A1',   label: 'Gauge overlay (type A1)',      group: 'gauges' },
+  { value: 'BLK_PROG1',    label: 'Progress: calories goal',  group: 'gauges' },
+  { value: 'BLK_PROG2',    label: 'Progress: steps goal',     group: 'gauges' },
+  { value: 'BLK_PROG3',    label: 'Progress: distance goal',  group: 'gauges' },
+  { value: 'BLK_UNK_A1',   label: 'Gauge: heart rate 60-110', group: 'gauges' },
   // Animation
   { value: 'BLK_ANIM',     label: 'Animation (looping strip)',    group: 'animation' },
 ];
@@ -91,7 +107,12 @@ const getExpectedFramesForType = (type: string, currentFrms?: number): number[] 
   if (type === 'BLK_MONTH') return [10, 12];
   if (type === 'BLK_AMPM' || type === 'BLK_CONN') return [2];
   if (type === 'BLK_BATTS' || type === 'BLK_UNK_A1') return [6];
-  if (type === 'BLK_WEAT') return [12];
+  if (type === 'BLK_WEAT' || type === 'BLK_FCICON') return [12];
+  if (type === 'BLK_STEPSG' || type === 'BLK_CALORG' || type === 'BLK_BATTP' || type === 'BLK_PROG3') return [11];
+  if (type === 'BLK_DISTG' || type === 'BLK_TEMP' || type === 'BLK_FCTEMP') return [12];
+  if (type === 'BLK_FCDAY') return [7];
+  if (type === 'BLK_LABEL') return [2];
+  if (['BLK_HOURL', 'BLK_HOURH', 'BLK_MINH', 'BLK_MINL'].includes(type)) return [10];
   if (type === 'BLK_PROG1' || type === 'BLK_PROG2') return [11];
   if (type === 'BLK_DIST') return [11];
   if (TYPOGRAPHIC_BLOCKS.includes(type)) return [10];
@@ -106,7 +127,12 @@ const getDefaultFramesForType = (type: string, currentFrms?: number): number => 
   if (type === 'BLK_MONTH') return currentFrms === 12 ? 12 : 10;
   if (type === 'BLK_AMPM' || type === 'BLK_CONN') return 2;
   if (type === 'BLK_BATTS' || type === 'BLK_UNK_A1') return 6;
-  if (type === 'BLK_WEAT') return 12;
+  if (type === 'BLK_WEAT' || type === 'BLK_FCICON') return 12;
+  if (type === 'BLK_STEPSG' || type === 'BLK_CALORG' || type === 'BLK_BATTP' || type === 'BLK_PROG3') return 11;
+  if (type === 'BLK_DISTG' || type === 'BLK_TEMP' || type === 'BLK_FCTEMP') return 12;
+  if (type === 'BLK_FCDAY') return 7;
+  if (type === 'BLK_LABEL') return 2;
+  if (['BLK_HOURL', 'BLK_HOURH', 'BLK_MINH', 'BLK_MINL'].includes(type)) return 10;
   if (type === 'BLK_PROG1' || type === 'BLK_PROG2') return 11;
   if (type === 'BLK_DIST') return 11;
   if (TYPOGRAPHIC_BLOCKS.includes(type)) return 10;

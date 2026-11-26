@@ -65,6 +65,9 @@ TYPE_MAP = {
     'BLK_PROG2': 0x1E, 'BLK_PROGRESS2': 0x1E,
     'BLK_PROG1': 0x20, 'BLK_PROGRESS1': 0x20,
     # Labels and digit splits
+    'BLK_FCICON': 0x1B, 'BLK_FCTEMP': 0x1C, 'BLK_FCDAY': 0x1D,
+    'BLK_PROG3': 0x1F, 'BLK_PULSG': 0x21, 'BLK_UNK_A1': 0x21,
+    'BLK_STEPSG': 0x22, 'BLK_DISTG': 0x23, 'BLK_CALORG': 0x24, 'BLK_BATTP': 0x26,
     'BLK_LABEL': 0x25,
     'BLK_HOURL': 0x27, 'BLK_HOUR_LO': 0x27,
     'BLK_HOURH': 0x28, 'BLK_HOUR_HI': 0x28,

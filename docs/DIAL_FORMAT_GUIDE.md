@@ -67,6 +67,20 @@ The block types represent individual visual widgets. High-bit variants (value `+
 
 ---
 
+### 3.1 Read from the firmware (2026-11-25)
+
+Full list with data sources: `firmware/docs/03-esferas.md`. Corrections to the table above:
+
+* `0x1E` is progress towards the **steps** goal, `0x1F` distance, `0x20` calories; `0xA1` is type `0x21`, a **heart-rate gauge from 60 to 110 bpm**.
+* `0x1A` temperature takes 12 frames: 0–9, `-`, `°`.
+* `0x22` steps/goal and `0x24` calories/goal take 11 frames (`/` last); `0x23` distance/goal 12 (`.`, `/`); `0x26` battery 11 (`%`); `0x25` unit 2.
+* `0x27` is the **tens** of the hour and `0x28` the units; `0x29`/`0x2A` the minute's.
+* `0x1B`/`0x1C`/`0x1D` are forecast rows: byte 16 = days, bytes 18/19 = margins, `posx` ignored.
+* `0x17`: byte 18 is the frame time in units of **20 ms**.
+* At most 24 elements and 24 frames per element.
+
+---
+
 ## 4. Key Design Constraints & Rules
 
 ### A. Screen Resolutions
