@@ -17,6 +17,7 @@ Reference target: **Kronos Thunder V006** (`JL701N`).
 | Stock Feature | Why Replaceable | Entry Point |
 |---|---|---|
 | **Blood Pressure** | Synthetic formula (does not read optical sensor) `[T]` | Window `0x152598` (`app_id = 7`), slots `bp_open/close/draw/btn_draw/btn_touch`, `bp_icon`, `bp_title` |
+| **Stock Market** | Needs quotes pushed from the phone (`0408`) `[L]` | Window `0x152808` (`app_id = 20`, main-menu row 19), slots `stock_open/close/event/touch_raw/gesture/awake`, `stock_icon`, `stock_title`. Its only widget is in RAM (`fw_stock_widget`, `0x15DA34`): a replacing `open` must fill it. `GUI+212` / `GUI+2768` are also written by the `0408` handler (`0x605500C`), so they are not safe mod state `[L/E]` |
 | **Stress** | Linear function of mean HR `[T]` | Window `0x1525CC`, `0x6032D2A` |
 | **Wash Hands / SOS / Temp / Schedule** | Stored in `CFG` with null callbacks `[L]` | Free BLE keys |
 
@@ -41,3 +42,13 @@ All 5 main menu layouts share the icon descriptor table at `0x60AE220` (`app.bin
 For payloads larger than the ~19 KB `app.bin` cave (such as full-screen `466×466` images), store data in the unused external flash tail (`0xEFABDF..0x1000000`, 1.04 MiB `0xFF`-filled `[H]`):
 - `0xF00000..0xF80000` (512 KB): used by `static-image` (`07F1`).
 - `0xF80000..0xF81000` (4 KB): used for external-flash custom menu icons.
+- `0x4A4000..0x558000` (720 KB, in the custom-watchface slot): the `doom` mod's image (`07F2`), engine and uncompressed WAD run and read in place through the CPU window `0x4000000` (`firmware/doom/`). The custom dial then draws nothing (doc 03 §3).
+- `0xFF9000..`: the `doom` mod's menu icon.
+
+## 5. More Hook Slots of the Blood Pressure Window `[L/E]`
+`bp_touch_raw` (`+36`), `bp_gesture` (`+40`) and `bp_awake` (`+44`) complete the window structure (doc 08 §4). With them, an app gets press, move and release with coordinates, can stop swipes from leaving, and can keep the screen on.
+
+Mods have no `.data` / `.bss`. A mod can still write firmware RAM it owns while its window is open: the `doom` mod resizes Blood Pressure's button widget to the whole screen in `open` and restores it in `close`, so every short tap arrives as a click.
+
+## 6. `fw_timer_start` Calling Convention (Fixed) `[L/E]`
+Until 2026-11-29, `fogg.h` declared `fw_timer_start(slot, name, ms, repeat, cb)`. The firmware reads `ms` from `r3` and takes `repeat` and `cb` from the stack (doc 05 §3), so with that prototype no timer was ever created. No mod used it then. The prototype now has a placeholder third argument: `fw_timer_start(slot, name, 0, ms, repeat, cb)`. The emulator test `doom_app` exercises it.

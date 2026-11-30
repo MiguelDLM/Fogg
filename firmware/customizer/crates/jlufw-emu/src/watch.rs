@@ -622,6 +622,7 @@ impl Watch {
             ],
         )?;
         let mut cpu = Cpu::new(dis, flash, Host { heap: HEAP, battery_cv: 400, config, ..Default::default() });
+        cpu.ext_window = Some(|h: &Host| &h.ext);
         cpu.write(0x14_8040, data)?;
         cpu.write(0x17_10E0, code)?;
         cpu.r[SP as usize] = 0x12_0000;
@@ -711,6 +712,14 @@ impl Watch {
             h.insert(a, f);
         }
         Ok(Watch { cpu, ui: Context::new(UI_TASK, 0x13_C000) })
+    }
+
+    /// Lets the CPU execute `len` bytes of the external flash at `off` through the sfc1 window
+    /// (`0x4000000 + off`), e.g. code a mod placed there. Call after `boot` (it reads `host.ext`).
+    pub fn map_ext_code(&mut self, off: u32, len: usize) -> Result<(), String> {
+        let o = off as usize;
+        let bytes = self.cpu.host.ext.get(o..o + len).ok_or("fuera de la flash externa")?.to_vec();
+        self.cpu.dis.add_region(crate::dis::Region { base: crate::cpu::EXT_CPU + off, bytes })
     }
 
     /// Power on with this external flash content: the firmware's own UI initialisation.

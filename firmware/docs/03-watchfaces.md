@@ -19,3 +19,6 @@ Reference target: **Kronos Thunder V006** (`466×466` AMOLED).
   - Temperature strips include `−` and `°` glyphs.
 
 For the full binary layout and layer encoding specification, see [`docs/DIAL_FORMAT_GUIDE.md`](../../docs/DIAL_FORMAT_GUIDE.md) and [`docs/protocols/05-WATCHFACE-DIAL.md`](../../docs/protocols/05-WATCHFACE-DIAL.md).
+
+## 3. Custom Slot Header Check `[L]`
+`dial_bin_load_header` (`0x60551EC`) reads the first 4 bytes of `0x4A4000` into `GUI+1528`. The element table (`0x4A4004`, 20 B each, into `0x1616C0`) is loaded only when byte 3 is ≤ 2 and byte 2 (the element count) is < 25. Otherwise the count is set to 0 and the custom dial draws nothing. The Doom image (header `"DOOM"`, byte 3 = `0x4D`) relies on this check when it occupies the slot.

@@ -49,7 +49,10 @@ sym fw_repaint         0x06011a1c
 sym fw_window_switch   0x06015d26
 sym fw_window_back     0x06016236
 sym fw_timer_start     0x06037f78
+sym fw_timer_restart   0x06004f26
 sym fw_timer_stop      0x06000dc2
+sym fw_clock_add       0x06006f76
+sym fw_clock_remove    0x0600280a
 sym fw_vibrate         0x060164c2
 sym fw_battery_percent 0x06004acc
 sym fw_bp_ram          0x0015c640
@@ -64,3 +67,44 @@ slot  bp_btn_draw      0x00179f4c 0x0606ceda
 slot  bp_btn_touch     0x00179f50 0x0606d17a
 icon  bp_icon          0x000ae170
 title bp_title         0x000c0a0c
+# Resto de la estructura de ventana (52 B) de Tensión: +36 toque crudo (ventana, tipo 1 pulsar /
+# 2 mover / 3 soltar, x, y) [L] 0x60380FA; +40 gestos de deslizamiento (dir 5..8, &ventana, &modo;
+# distinto de 0 = navega) [L] 0x60383D6; +44 «mantener pantalla encendida» (distinto de 0 = no apagar)
+# [L] 0x601DD9C (temporizador CdGuiStateTimeout).
+slot  bp_touch_raw     0x00178a98 0x00000000
+slot  bp_gesture       0x00178a9c 0x0606ce42
+slot  bp_awake         0x00178aa0 0x0606ce5c
+
+# --- GPU: trabajos con callback de píxeles (como el QR, 0x60180A4 / 0x60227EA) [L/E] ---
+# Encola un trabajo de 184 B en la cola de la GPU (cola en SYS+12956).
+sym fw_gpu_enqueue     0x0600ae68
+sym fw_gpu_queue       0x00154b4c
+# ¿El rectángulo (x0, y0, x1, y1 inclusivos) toca la zona que se repinta? 0 = no.
+sym fw_gpu_visible     0x0600a76c
+# Memoria para los datos del trabajo (+168); el firmware la libera con la cola.
+sym fw_gpu_alloc       0x0600bbc4
+# RGB888 -> formato del panel (RGB565 con bytes intercambiados si GUI+976).
+sym fw_rgb565          0x060225b0
+# Milisegundos desde el arranque (jiffies_msec, código en RAM).
+sym fw_ticks_ms        0x00171138
+# Último punto tocado (x, y como s16): GUI+350 / GUI+352 [L] 0x6038000 (L177).
+sym fw_touch_last      0x0015bd4e
+# Sección crítica del firmware (cuenta anidada; corta interrupciones en este núcleo) [L].
+sym fw_irq_disable     0x0017174e
+sym fw_irq_enable      0x00171788
+# Gestor de la PSRAM (0x2000000..0x21FFFF0): reservar / liberar (docs/01 §5) [L/H].
+sym fw_psram_alloc     0x06126794
+sym fw_psram_free      0x061265d4
+
+# --- Sustituir la app de Bolsa (ventana 0x152808 = SYS+3928, app_id 20, fila 19 del menú) [L/E] ---
+# Su único widget está en RAM (GUI+7748 = 0x15da34, 32 B): el open original lo crea como lista; un mod
+# que sustituya el open debe rellenarlo (rectángulo, +20 draw, +24 click, +28 touch).
+slot  stock_open       0x00178cfc 0x060707d4
+slot  stock_close      0x00178d00 0x06070834
+slot  stock_event      0x00178d04 0x0607084c
+slot  stock_touch_raw  0x00178d08 0x00000000
+slot  stock_gesture    0x00178d0c 0x06070872
+slot  stock_awake      0x00178d10 0x00000000
+icon  stock_icon       0x000ae240
+title stock_title      0x000d9f74
+sym   fw_stock_widget  0x0015da34

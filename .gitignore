@@ -62,3 +62,7 @@ result.str
 result.xml
 result_pic_index.h
 result_str_index.h
+
+# Doom port: fetched third-party sources/data and build output (firmware/doom/fetch.sh)
+firmware/doom/vendor/
+firmware/doom/build/

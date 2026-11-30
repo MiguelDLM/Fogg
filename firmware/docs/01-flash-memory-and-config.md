@@ -113,3 +113,34 @@ Saved to external flash `0x018000` whenever `GUI+876 = 1`. If `GLOBAL_CACHE` at 
 | `0506` Legacy workout | `0x32000` | 48 B | Shares `0x32000` with `050E`; always read `050E` first (see doc 04) |
 
 Reading: `op 10` returns available records; `op 30` acknowledges and advances the read pointer; `op 11` (`READ_CONTINUE`) is a no-op `[E]`.
+
+---
+
+## 5. PSRAM, the External-Flash CPU Window & Internal Flash Use
+
+### PSRAM heap `[L]`
+- A separate allocator (`sub_6126640`, reached through `sub_6126794`) manages PSRAM at **`0x2000000..0x21FFFF0`** (2 MiB). The PSRAM clock is set to 128 MHz (`"psram"`, `0x7A12000`) and its controller registers are `JL_PSRAM->PSRAM_CON0..CMD` at `0xFE0300..0xFE0314`.
+- Its only callers are the LCD buffers (`lcdMallocPsramBuff`, `0x6010000`): `sSlideBuff` = **1,308,528 B** (three 466-row screens, row stride `GUI+2312 = 0x6A7D0`, pointer `GUI+2308`) and `sOneScreenBuff` = **434,312 B** (466×466×2, pointer `GUI+2316`). Both are freed when the display goes to state 4 (`lcdFreePsramBuff`).
+- With the screen on, about **354 KB** of the heap is left, by arithmetic (block headers not counted, not measured on hardware). The free counters live at `GUI+3140` / `GUI+3144`.
+- The allocator's bookkeeping is in internal RAM, so `mem-read` can report it (`jlufw ble psram <MAC>`, screen on) `[L/T]`:
+
+  | Offset | Meaning |
+  |---|---|
+  | `GUI+2220` (byte) | PSRAM present |
+  | `GUI+3136` | end block (`0x21FFFF0`); `0` while the heap is down |
+  | `GUI+3140` / `GUI+3144` | free now / minimum free since the heap was set up |
+  | `GUI+3148` / `GUI+3152` / `GUI+3160` | allocations / live blocks / frees |
+
+- When the screen goes off and no block is live, the PSRAM is powered off and the heap is reset (`sub_61265EA`), so the minimum only covers the current screen-on period.
+- **If a block is still live** when the screen buffers are freed, `0x601140C(4)` sets the PSRAM state `0x15AC80 = 2` and turns the controller off (`0xFE0300 = 0`). Nothing ever handles state 2 again: `sub_600902A` re-initialises only from state 0. Stock firmware never gets there (the buffers are its only blocks). Any user of this heap must give its blocks back before the screen goes off `[L]`.
+- Screen off is two steps: display state 4 first, then `CdGuiStateTimeout` (`0x601DD9C`) moves 4 to 5 after **500 ms**, and that frees the buffers. The step is skipped while the window's keep-awake handler (`+44`) returns non-zero. Power-off frees them directly `[L/E]`.
+- Running the OEM allocator in the emulator with the two LCD requests leaves **354,264 B** free; the buffers end at `0x21A9818` `[E/T]`.
+- On the reference watch, every one of the screen-on samples (`jlufw ble psram`, 2026-11-30) read free = minimum = **354,264 B**, 2 live blocks, buffers at `0x2000010` and `0x213F790`, the same as the emulator `[H]`. No third user of the heap was seen in those samples.
+
+### External flash as CPU memory `[L]`
+- `sfc1_flash_addr2cpu_addr(a) = a + 0x4000000` (`0x1720CE` region). The firmware `memcpy`s from that window (`0x6036C32`), so the whole 16 MiB external flash reads as memory at `0x4000000..0x5000000`.
+- The window is cached. The NOR driver drops the cache for every erase and page write it does (`dcache_invalid` in `_norflash_write_3237` / `0x1720EA`, for both sfc0 and sfc1), so data read through the window right after `fw_ext_flash_write` is current.
+- Instruction fetch through this window works on the reference watch with the CPU's PC limit widened (probe, doc 05 §4) `[H]`.
+
+### Internal flash
+- The `0xFF` area from `0x1AF000` is **not free**: `jlufw budget` reports it as the VM (user data) area. The OTA loader goes to `0x1ED020` and the OTA record to `0x1FBF00` (doc 07).

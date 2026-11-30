@@ -70,3 +70,23 @@ Installing `firmware/mods/mem-read` adds read-only BLE key `07F0`, enabling full
 - Region `0`: 16 MB external flash (`0x000000..0x1000000`)
 - Region `1`: 2 MB internal flash (`0x000000..0x200000`)
 - Region `2`: RAM (`0x100000..0x200000`) / CPU-mapped flash
+
+---
+
+## Brick Risk of Custom Firmware (review of 2026-11-30)
+
+There is no wired recovery for the reference watch. A firmware is lost only if it stops the watch **before Bluetooth and RCSP are up, on every boot**. Each case:
+
+| Case | Outcome | Evidence |
+|---|---|---|
+| OTA interrupted in phase 2 | Watch stays in the `JLOTA` loader; `ble repair` | `[H]` loader reached on 4 updates; repair itself not exercised |
+| Mod code runs during boot | **None does**: no mod instruction runs in the UI start-up and 60 s of timers, with `static-image`, `mem-read`, `xip-probe` and `doom` | `[T]` `tests/boot_safety.rs` |
+| Hook slots | Function pointers in `.data` for BLE keys, menu open and the Blood Pressure window: called only on request | `[L/T]` |
+| Dropped UI languages | Their texts point at English | `[L]` `jlufw-mods/src/lang.rs` |
+| Data read at boot: `CFG` | Bad magic or model mark resets it to defaults | `[E]` doc 01 §3 |
+| Data read at boot: custom dial slot | Doom's image there loads 0 elements; the face draws empty, also always-on | `[T]` `tests/boot_safety.rs` |
+| A mod crashes when used | CPU exception, reset, normal boot (nothing starts a mod on its own) | `[L]` |
+| A mod hangs when used | Not certain to reset: the watchdog (`wdt_init(14)`) is fed by screen drawing (`0x600E886`) and the power-down path (`0x17569C`), not by the UI task. Holding the top button about 8 s powers off (`[H]`; software, doc 05 §3 "Buttons", so it needs the main app task alive), or the battery runs out; the next boot is normal | `[L/H]` |
+| Patching OEM code that runs at boot (`debug_init`, heap set-up) | **Could stop every boot**. Not done; avoid | — |
+
+Not established: whether the chip has a hardware long-press reset as well as the software power-off on the top button (`0xF2C11C` is written 23 in `maskrom_init` and 0 in the board set-up; their order was not traced), and whether the UI task can move between the two cores.

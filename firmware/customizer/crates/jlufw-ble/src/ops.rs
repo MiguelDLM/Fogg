@@ -188,6 +188,57 @@ pub async fn mem_read(w: &mut Watch, region: u8, start: u32, len: u32, mut progr
     Ok(out)
 }
 
+/// The PSRAM heap's bookkeeping, in internal RAM (docs/01 §5) [L]: two spans of the Thunder V006's
+/// memory that the `mem-read` mod can read. Block `a` starts at the "PSRAM present" byte and ends
+/// after the two LCD buffer pointers; block `b` is the allocator's counters.
+pub const PSRAM_A: (u32, u32) = (0x15_C49C, 100);
+pub const PSRAM_B: (u32, u32) = (0x15_C830, 28);
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct PsramHeap {
+    /// The firmware found a PSRAM chip (`GUI+2220`).
+    pub present: bool,
+    /// `sSlideBuff` and `sOneScreenBuff` (0 = not allocated).
+    pub slide: u32,
+    pub screen: u32,
+    /// The heap's end block; 0 while the heap is down (screen off).
+    pub end: u32,
+    pub free: u32,
+    /// The least that has been free since the heap was last set up.
+    pub min_free: u32,
+    pub allocs: u32,
+    pub live: u32,
+    pub frees: u32,
+}
+
+impl PsramHeap {
+    /// `a` and `b`: the bytes of `PSRAM_A` and `PSRAM_B`.
+    pub fn parse(a: &[u8], b: &[u8]) -> Res<PsramHeap> {
+        if a.len() != PSRAM_A.1 as usize || b.len() != PSRAM_B.1 as usize {
+            return Err("lectura incompleta del gestor de PSRAM".into());
+        }
+        let w = |d: &[u8], o: usize| u32::from_le_bytes([d[o], d[o + 1], d[o + 2], d[o + 3]]);
+        Ok(PsramHeap {
+            present: a[0] != 0,
+            slide: w(a, 2308 - 2220),
+            screen: w(a, 2316 - 2220),
+            end: w(b, 0),
+            free: w(b, 4),
+            min_free: w(b, 8),
+            allocs: w(b, 12),
+            live: w(b, 3152 - 3136),
+            frees: w(b, 3160 - 3136),
+        })
+    }
+}
+
+/// Through the `mem-read` mod. The model must be the Thunder V006: the addresses are its own.
+pub async fn psram_heap(w: &mut Watch) -> Res<PsramHeap> {
+    let a = mem_read(w, MEM_RAM, PSRAM_A.0, PSRAM_A.1, |_, _| {}).await?;
+    let b = mem_read(w, MEM_RAM, PSRAM_B.0, PSRAM_B.1, |_, _| {}).await?;
+    PsramHeap::parse(&a, &b)
+}
+
 /// A firmware update. `product`: the model mark the watch reported (refuses other models).
 /// Stage events go to `on`. With `repair`, looks for any loader instead of `address`.
 pub async fn update(address: Option<&str>, file: Vec<u8>, product: Option<&str>, log: bool, mut on: impl FnMut(&rcsp::Event)) -> Res<()> {
