@@ -13,6 +13,8 @@ Each subdirectory is a self-contained C mod compiled with the `pi32v2` toolchain
 | [`hello-app/`](hello-app/) | Minimal interactive counter app template replacing Blood Pressure with custom title, icon, touch handling, and back navigation |
 | [`second-timezone/`](second-timezone/) | Displays a second timezone on the watchface |
 | [`my-qr/`](my-qr/) | Renders an embedded static QR code |
+| [`doom/`](doom/) | Replaces Stock Market (row 19) with Doom (FreeDM), so it coexists with `static-image`: receives the engine + WAD image over `07F2` into the custom-watchface slot (`0x4A4000`) and runs it in place through the CPU window `0x4000000`, opening the PC limit per call, taking its PSRAM from the firmware allocator, requesting 192 MHz while open, and driving a one-shot re-armed timer; full-screen touch controls, HUD + timing diagnostics, screen kept on. Verified on real hardware `[H]`: see [`../doom/README.md`](../doom/README.md) |
+| [`xip-probe/`](xip-probe/) | Research probe: key `07F3` runs a 166-byte function from the external flash (sector `0xFE0000`), only when asked (`jlufw ble xip`); see `docs/05` §4 |
 
 Target definitions live in [`targets/`](targets/):
 - `targets/fogg.h` — C API (drawing, text, windows, timers, vibration, battery, external flash, BLE responses)

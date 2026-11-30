@@ -71,8 +71,16 @@ extern void fw_window_switch(u32 win_va, u32 mode, u32 arg);
 // Vuelve a la ventana anterior en la pila (equivale a tecla 21).
 extern void fw_window_back(void);
 // Temporizador software: guarda el handle en *slot, nombre ASCII, ms, repeat (0/1), callback.
-extern void fw_timer_start(u32 *slot, const char *name, u32 ms, u32 repeat, void (*cb)(void));
+// Convención real [L/E] (0x6037F78 -> 0x601C3D0): ms va en r3 y r2 no se usa; repeat y callback van en
+// la pila. Por eso el tercer parámetro es un hueco (pasa 0). Tabla de 30 temporizadores en 0x161890
+// (16 B: callback, ms, id del sistema u16, repeat u8, nombre). Sin callback no se crea.
+extern void fw_timer_start(u32 *slot, const char *name, u32 unused_r2, u32 ms, u32 repeat, void (*cb)(void));
+// Rearma un temporizador ya creado con un nuevo retardo en ms (systemTimerReStart, 0x6004F26) [L].
+extern void fw_timer_restart(u32 *slot, u32 ms);
 extern void fw_timer_stop(u32 *slot);
+// Peticiones de frecuencia de CPU (tabla 0x60FD884; id 5 = 192 MHz, libre en el firmware) [L].
+extern void fw_clock_add(u32 id);
+extern void fw_clock_remove(u32 id);
 // Motor de vibración (ms, intensidad 1..100).
 extern void fw_vibrate(u32 ms, u32 strength);
 // Porcentaje de batería (0..100).
@@ -87,3 +95,33 @@ extern volatile u32 fw_bp_ram[3];
 enum { FW_TOUCH_CLICK = 2 };
 // Eventos de tecla en callback event(key, ev): key 21 = botón atrás, 22 = botón inicio; ev 1 = clic.
 enum { FW_KEY_BACK = 21, FW_KEY_HOME = 22, FW_KEY_CLICK = 1 };
+
+// --- GPU: trabajos con callback de píxeles (docs/08) ---
+// Trabajo de 184 B (se copia al encolar): +160 tipo (1 = callback si +164 != 0), +164 función
+// int cb(u32 arg) que pinta en la franja descrita por arg, +168 datos (de fw_gpu_alloc; el firmware
+// los libera con la cola), +69/+70 = 1, +96..+108 recorte x, y, ancho, alto en pantalla.
+extern u8 fw_gpu_queue[];
+extern void fw_gpu_enqueue(void *queue, const void *job);
+// Recorta rect[4] = {x0, y0, x1, y1} (inclusivos) contra lo que se repinta; 0 = nada visible.
+extern u32 fw_gpu_visible(int *rect);
+extern void *fw_gpu_alloc(u32 n);
+// RGB888 -> píxel del panel (RGB565, bytes intercambiados cuando GUI+976 = 1, el valor de fábrica).
+extern u32 fw_rgb565(u32 rgb);
+// Milisegundos desde el arranque. Está en RAM (0x171138): desde un mod, solo por puntero.
+extern u32 fw_ticks_ms(void);
+// Último punto tocado: [0] = x, [1] = y.
+extern const volatile short fw_touch_last[2];
+// Tipos del manejador táctil crudo de la ventana (slot bp_touch_raw): (ventana, tipo, x, y).
+enum { FW_TOUCH_DOWN = 1, FW_TOUCH_MOVE = 2, FW_TOUCH_UP = 3 };
+
+// Sección crítica: cuenta anidada, sin interrupciones en el núcleo actual. En RAM: solo por puntero.
+extern void fw_irq_disable(void);
+extern void fw_irq_enable(void);
+
+// PSRAM del firmware (los búferes de pantalla viven aquí). Devolver todo antes de que se apague la
+// pantalla: con un bloque vivo, el firmware deja la PSRAM apagada al apagarla (docs/01 §5).
+extern void *fw_psram_alloc(u32 n);
+extern void fw_psram_free(void *p);
+
+// El widget (32 B, en RAM) de la ventana de Bolsa (0x152808): lo rellena quien sustituya su open.
+extern fw_widget_t fw_stock_widget;

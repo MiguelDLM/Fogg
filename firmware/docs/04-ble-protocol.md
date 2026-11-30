@@ -23,7 +23,7 @@ AB | flags (1) | len (u16 BE) | crc16 (u16 BE) | key (u16 BE) | op (1) | payload
 | `0101` | `OTA` | W | Prepares OTA; replies `0` |
 | `0201` | `TIME` | W | `yy mm dd hh mm ss` (ignored if unpaired) |
 | `0202` | `TIME_ZONE` | RW | Quarter-hours |
-| `0203` | `POWER` | R | Battery % (rounded to tens between 10 and 95) |
+| `0203` | `POWER` | R | Battery %: below 10 reads 10, above 95 reads 100, otherwise rounded down to tens (doc 05 §3) |
 | `0204` | `FIRMWARE_VERSION` | R | 3 bytes (e.g. `00 00 06`) |
 | `0205` | `BLE_ADDRESS` | R | 6 bytes |
 | `0206` | `USER_PROFILE` | RW | 11 B (see doc 01 §3) |

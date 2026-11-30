@@ -74,4 +74,9 @@ Keep these verified firmware quirks in mind to avoid regressions:
 - **Custom capabilities (`07FE op 10`) `[E/T/H]`:** stock firmware replies empty (`0` bytes). Custom Fogg firmware replies 17 bytes: `"FOGG"` | `ver (u8)` | `caps_mask (u32 BE)` | `max_w (u16 BE)` | `max_h (u16 BE)` | `max_bytes (u32 BE)`. Android UI hides custom features unless the connected watch advertises the corresponding capability bit (e.g. `CAP_EXT_IMAGE = 0x00000002`).
 - **Model check before OTA `[L]`:** sibling models (e.g. Kronos 2 `AM18_KRONOS_2`) share the same `JL701N` chip and XOR key (`0xB165`). Always validate the model mark (e.g. `G6_NEW_Kronos_Thunder`) inside `app.bin`.
 - **No `07xx` preamble `[T]`:** `07xx` file transfers start directly with offset `0`. Never replay captured settings frames before sending a dial.
+- **`fw_timer_start` takes `ms` in `r3` `[L/E]`:** the firmware ignores `r2` and reads `repeat` and the callback from the stack. Call `fw_timer_start(slot, name, 0, ms, repeat, cb)`; the old 5-argument prototype never created a timer.
+- **pi32v2 `rep` latches its count `[L/E]`:** `rep N rX { … }` takes the iteration count when the loop starts. newlib's `memmove` uses `rX` as data inside the body, so `jlufw-emu` must not steer the loop from the live register.
+- **`[rN+] = {…}` does not move `rN`:** only `[rN++]` writes back. Hand-written pi32v2 assembly must use explicit offsets after a multi-register store or load.
+- **`jlufw-emu` boot skips the UI set-up that sets `GUI+976 = 1` `[L]`:** set it in tests that use the firmware's colour converter `0x60225B0`, or every colour comes out black.
+- **The CPU limits where it can execute `[L]`:** per-core PC ranges cover internal flash, RAM code and ROM only. Code anywhere else (external flash window) faults unless a range is widened; set `Cpu::pc_limits` in emulator tests of such code.
 - **GUI glyphs (`jlufw-gui`):** `egui`'s default font lacks Unicode symbols `>= U+2600`; use plain ASCII in GUI labels.

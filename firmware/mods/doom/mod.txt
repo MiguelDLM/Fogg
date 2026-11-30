@@ -1,0 +1,17 @@
+name        Doom (FreeDM) en flash externa (07F2)
+target      thunder_v006
+source      main.c
+# Ocupa la app de Bolsa (Stock Market, fila 19 del menú): Tensión queda para static-image.
+define      DOOM_KEY 0x07F2
+define      DOOM_EXT 0x4A4000
+menu_icon   stock_icon icon.png rgba5658 0xFF9000
+menu_title  stock_title EN Doom
+menu_title  stock_title ES Doom
+hook        io_write on_io_write
+hook        menu_open on_menu_open
+hook        stock_open on_open
+hook        stock_close on_close
+hook        stock_event on_event
+hook        stock_touch_raw on_touch_raw
+hook        stock_gesture on_gesture
+hook        stock_awake on_awake

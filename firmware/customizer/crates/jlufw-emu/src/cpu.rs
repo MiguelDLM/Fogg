@@ -12,6 +12,12 @@ pub const RAM_BASE: u32 = 0x0010_0000;
 const RAM_SIZE: usize = 0x0040_0000;
 pub const FLASH_BASE: u32 = 0x0600_0000;
 pub const APP: u32 = FLASH_BASE;
+/// PSRAM: the firmware's `lcdMallocPsramBuff` heap spans 0x2000000..0x21FFFF0 [L] (`sub_6126640`).
+pub const PSRAM_BASE: u32 = 0x0200_0000;
+pub const PSRAM_SIZE: usize = 0x0020_0000;
+/// External flash as the CPU reads it: `sfc1_flash_addr2cpu_addr(a) = a + 0x4000000` [L].
+pub const EXT_CPU: u32 = 0x0400_0000;
+pub const EXT_CPU_SIZE: usize = 0x0100_0000;
 
 #[derive(Debug, Clone)]
 pub struct Fault {
@@ -39,10 +45,20 @@ pub struct Cpu<T> {
     over: bool,
     /// (else start, end) of the conditional block whose true side is running
     skip: Vec<(u32, u32)>,
-    /// (start, end, register or remaining count)
-    rep: Option<(u32, u32, Result<u8, u32>)>,
+    /// (start, end, count register, iterations left). The hardware takes the count when the loop
+    /// starts: newlib's memmove uses the count register as data inside the body (`rep 4 r6 { r6 =
+    /// b[r1++=1] (u); b[r3++=1] = r6 }`), which only copies right if the register does not steer
+    /// the loop. The register is still counted down alongside, as before, for code that reads it.
+    rep: Option<(u32, u32, Option<u8>, u32)>,
     pub ram: Vec<u8>,
+    pub psram: Vec<u8>,
     pub flash: Vec<u8>,
+    /// The external flash behind the CPU window at [`EXT_CPU`], kept by the host (read only here).
+    pub ext_window: Option<fn(&T) -> &[u8]>,
+    /// Fault on running from the external window outside the PC ranges core 0 has programmed
+    /// (0xFFE218..0xFFE22C, pairs of high, low), as the chip does (docs/05 §4). Off by default: the
+    /// emulator does not run `debug_init`.
+    pub pc_limits: bool,
     pub dis: Dis,
     pub hooks: HashMap<u32, Hook<T>>,
     /// Run when execution reaches the address, before the instruction; the code still runs.
@@ -57,6 +73,8 @@ pub struct Cpu<T> {
     /// Return addresses of the calls in flight (diagnostics).
     pub calls: Vec<(u32, u32)>,
     pub probe: Option<Probe>,
+    /// When set, instructions executed per 4 KB page of code (`pc >> 12`): a cheap profiler.
+    pub profile: Option<HashMap<u32, u64>>,
     /// Set by a hook that would block: the running task stops there and can be resumed.
     pub blocked: bool,
 }
@@ -147,7 +165,7 @@ pub struct Context {
     r: [u32; 20],
     pc: u32,
     skip: Vec<(u32, u32)>,
-    rep: Option<(u32, u32, Result<u8, u32>)>,
+    rep: Option<(u32, u32, Option<u8>, u32)>,
     calls: Vec<(u32, u32)>,
 }
 
@@ -173,7 +191,10 @@ impl<T> Cpu<T> {
             skip: Vec::new(),
             rep: None,
             ram: vec![0; RAM_SIZE],
+            psram: vec![0; PSRAM_SIZE],
             flash,
+            ext_window: None,
+            pc_limits: false,
             dis,
             hooks: HashMap::new(),
             observers: HashMap::new(),
@@ -184,6 +205,7 @@ impl<T> Cpu<T> {
             recent: [0; 32],
             calls: Vec::new(),
             probe: None,
+            profile: None,
             blocked: false,
         }
     }
@@ -194,6 +216,14 @@ impl<T> Cpu<T> {
         if a >= RAM_BASE && ((a - RAM_BASE) as usize) + n <= RAM_SIZE {
             let o = (a - RAM_BASE) as usize;
             return Some(&self.ram[o..o + n]);
+        }
+        if a >= PSRAM_BASE && ((a - PSRAM_BASE) as usize) + n <= PSRAM_SIZE {
+            let o = (a - PSRAM_BASE) as usize;
+            return Some(&self.psram[o..o + n]);
+        }
+        if a >= EXT_CPU && ((a - EXT_CPU) as usize) + n <= EXT_CPU_SIZE {
+            let o = (a - EXT_CPU) as usize;
+            return self.ext_window.and_then(|f| f(&self.host).get(o..o + n));
         }
         let o = a.checked_sub(FLASH_BASE)? as usize;
         self.flash.get(o..o + n)
@@ -226,6 +256,11 @@ impl<T> Cpu<T> {
             self.ram[o..o + n].copy_from_slice(&v.to_le_bytes()[..n]);
             return Ok(());
         }
+        if a >= PSRAM_BASE && ((a - PSRAM_BASE) as usize) + n <= PSRAM_SIZE {
+            let o = (a - PSRAM_BASE) as usize;
+            self.psram[o..o + n].copy_from_slice(&v.to_le_bytes()[..n]);
+            return Ok(());
+        }
         if a >= 0x00F0_0000 && a < 0x0110_0000 {
             self.io.insert(a, v);
             return Ok(());
@@ -248,6 +283,11 @@ impl<T> Cpu<T> {
         self.slice(a, n).map(<[u8]>::to_vec).ok_or_else(|| format!("bloque de {n} B en {a:#x} fuera de memoria"))
     }
     pub fn write(&mut self, a: u32, d: &[u8]) -> Result<(), String> {
+        if a >= PSRAM_BASE && ((a - PSRAM_BASE) as usize) + d.len() <= PSRAM_SIZE {
+            let o = (a - PSRAM_BASE) as usize;
+            self.psram[o..o + d.len()].copy_from_slice(d);
+            return Ok(());
+        }
         if a < RAM_BASE || (a - RAM_BASE) as usize + d.len() > RAM_SIZE {
             return Err(format!("escritura de {} B en {a:#x}, fuera de la RAM", d.len()));
         }
@@ -431,7 +471,17 @@ impl<T> Cpu<T> {
         if let Some(p) = &mut self.probe {
             p.seen.insert(at);
         }
+        if self.pc_limits && at >= EXT_CPU && ((at - EXT_CPU) as usize) < EXT_CPU_SIZE {
+            let reg = |r: u32| self.io.get(&r).copied().unwrap_or(0);
+            let bits = |r: u32| reg(r) & 0x07FF_FFFF;
+            if ![0x00FF_E218, 0x00FF_E220, 0x00FF_E228].iter().any(|&r| at >= bits(r + 4) && at < bits(r)) {
+                return Err("fuera de los límites de PC de la CPU".into());
+            }
+        }
         self.steps += 1;
+        if let Some(p) = &mut self.profile {
+            *p.entry(at >> 12).or_default() += 1;
+        }
         if !self.observers.is_empty() {
             if let Some(h) = self.observers.get(&at).copied() {
                 h(self)?;
@@ -501,20 +551,13 @@ impl<T> Cpu<T> {
 
     /// Control reached `next`: go round again if that is the end of the running loop.
     fn loop_end(&mut self, next: u32) -> Result<(), String> {
-        if let Some((start, end, n)) = &mut self.rep {
+        if let Some((start, end, reg, left)) = &mut self.rep {
             if next == *end {
-                let left = match n {
-                    Ok(r) => {
-                        let r = *r as usize;
-                        self.r[r] = self.r[r].wrapping_sub(1);
-                        self.r[r]
-                    }
-                    Err(k) => {
-                        *k -= 1;
-                        *k
-                    }
-                };
-                if left != 0 {
+                if let Some(r) = *reg {
+                    self.r[r as usize] = self.r[r as usize].wrapping_sub(1);
+                }
+                *left -= 1;
+                if *left != 0 {
                     self.pc = *start;
                 } else {
                     self.rep = None;
@@ -926,7 +969,7 @@ impl<T> Cpu<T> {
                 if left == 0 {
                     self.pc = *end;
                 } else {
-                    self.rep = Some((*start, *end, *n));
+                    self.rep = Some((*start, *end, n.ok(), left));
                 }
             }
             Op::Call(t) if self.probe_call(at, *t) => {}

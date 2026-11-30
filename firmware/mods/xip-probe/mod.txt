@@ -1,0 +1,7 @@
+name    Sonda: ejecutar desde la flash externa (07F3)
+target  thunder_v006
+source  main.c
+# Clave de lectura (op 10): paso u8 (0 info, 1 instalar, 2 ejecutar + confirmación 0xA5).
+define  XIP_KEY 0x07F3
+define  XIP_EXT 0xFE0000
+hook    io_read on_io_read

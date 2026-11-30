@@ -82,6 +82,16 @@ impl Dis {
         Ok(d)
     }
 
+    /// More code the CPU can run (e.g. a blob in the external flash window), disassembled now.
+    pub fn add_region(&mut self, r: Region) -> Result<(), String> {
+        let (base, len) = (r.base, r.bytes.len());
+        self.regions.retain(|o| o.base != base);
+        self.raw.retain(|&a, _| a < base || a >= base + len as u32);
+        self.cache.retain(|&a, _| a < base || a >= base + len as u32);
+        self.regions.push(r);
+        self.sweep(base, len)
+    }
+
     fn sweep(&mut self, base: u32, len: usize) -> Result<(), String> {
         let r = self
             .regions

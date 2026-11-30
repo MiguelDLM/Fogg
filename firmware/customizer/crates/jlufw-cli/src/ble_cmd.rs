@@ -15,6 +15,8 @@ pub const USAGE: &str = "\
 \x20 jlufw ble send     <MAC> dial|agps|font|ui|gps|image|07NN <fichero>\n\
 \x20 jlufw ble crashdump <MAC> <salida.bin>           (volcado de errores 0706; el reloj lo borra al leerlo)\n\
 \x20 jlufw ble mem      <MAC> ext|int|ram <inicio> <longitud> <salida.bin>   (necesita el mod mem-read; reanudable)\n\
+\x20 jlufw ble psram    <MAC> [lecturas]              (memoria PSRAM libre; mod mem-read, pantalla encendida)\n\
+\x20 jlufw ble xip      <MAC> info|install|run [--yes] (sonda de ejecución desde la flash externa; mod xip-probe)\n\
 \x20 jlufw ble backup   <MAC> <carpeta>               (copia completa: flash int 2 MB + ext 16 MB + extracción UI/brand/GPS)\n\
 \x20 jlufw ble update   <MAC> <fw.ufw> --yes           (instala un firmware por RCSP)\n\
 \x20 jlufw ble repair   <fw.ufw> --yes                 (un reloj que se quedó en su cargador)\n\
@@ -304,6 +306,86 @@ pub fn run(args: &[String]) {
                 };
                 let (start, len) = (num(arg(3)), num(arg(4)));
                 dump_region(arg(1), log, region, start, len, std::path::Path::new(arg(5))).await;
+            }
+            "psram" => {
+                let tries = pos.get(2).map(|s| num(s)).unwrap_or(1).max(1);
+                let mut w = open(arg(1), log).await;
+                w.session().await.unwrap_or_else(|e| fail(e));
+                // The addresses below are the Thunder V006's.
+                let id = w.request(0x023E, sma::OP_READ, &[]).await.unwrap_or_else(|e| fail(e));
+                if !sma::printable(&id.data).iter().any(|s| s == "Kronos_Thunder_V006") {
+                    fail("no es un Kronos_Thunder_V006: las direcciones no valen para este reloj");
+                }
+                for i in 0..tries {
+                    let h = ops::psram_heap(&mut w).await.unwrap_or_else(|e| fail(e));
+                    if h.end == 0 {
+                        println!("[{i}] PSRAM {}; heap apagado (enciende la pantalla)", if h.present { "presente" } else { "no detectada" });
+                    } else {
+                        println!(
+                            "[{i}] libre {} B, mínimo {} B; fin {:#09x}; buffers {:#09x} / {:#09x}; bloques vivos {}, reservas {}, liberaciones {}",
+                            h.free, h.min_free, h.end, h.slide, h.screen, h.live, h.allocs, h.frees
+                        );
+                    }
+                    if i + 1 < tries {
+                        tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+                    }
+                }
+                w.disconnect().await;
+            }
+            "xip" => {
+                let step: u8 = match arg(2) {
+                    "info" => 0,
+                    "install" => 1,
+                    "run" => 2,
+                    o => fail(format!("paso {o}: info, install o run")),
+                };
+                if step == 2 && !yes {
+                    fail("run salta a código en la flash externa: si el chip no lo admite, el reloj puede reiniciarse o colgarse. Repite con --yes");
+                }
+                let mut w = open(arg(1), log).await;
+                w.session().await.unwrap_or_else(|e| fail(e));
+                // The probe's addresses are the Thunder V006's.
+                let id = w.request(0x023E, sma::OP_READ, &[]).await.unwrap_or_else(|e| fail(e));
+                if !sma::printable(&id.data).iter().any(|s| s == "Kronos_Thunder_V006") {
+                    fail("no es un Kronos_Thunder_V006");
+                }
+                let q: &[u8] = if step == 2 { &[2, 0xA5] } else { std::slice::from_ref(&step) };
+                let f = w.request(0x07F3, sma::OP_READ, q).await.unwrap_or_else(|e| fail(e));
+                w.disconnect().await;
+                let d = f.data;
+                println!("respuesta: {}", link::hex(&d));
+                if d.len() < 2 {
+                    fail("el reloj no lleva el mod «xip-probe» (contesta vacío a 07F3)");
+                }
+                let status = ["bien", "paso desconocido", "el sector no está en blanco", "sfc1 apagado",
+                    "la ventana no muestra la sonda", "límites de PC inesperados", "el límite no se deja escribir",
+                    "falta la confirmación"]
+                    .get(d[0] as usize)
+                    .copied()
+                    .unwrap_or("?");
+                println!("estado {}: {status}", d[0]);
+                let word = |i: usize| d.get(2 + 4 * i..6 + 4 * i).map(|b| u32::from_be_bytes(b.try_into().unwrap()));
+                if step == 0 && d.len() >= 51 {
+                    println!("núcleo {}", word(0).unwrap());
+                    for i in 0..3 {
+                        println!("límite {i}: {:#010x} .. {:#010x}", word(2 + 2 * i).unwrap(), word(1 + 2 * i).unwrap());
+                    }
+                    println!("SFC1_CON {:#010x}", word(7).unwrap());
+                    println!("sector: {}", ["en blanco", "sonda instalada", "otros datos"].get(d[34] as usize).unwrap_or(&"?"));
+                    println!("driver:  {}", link::hex(&d[35..43]));
+                    println!("ventana: {}", link::hex(&d[43..51]));
+                } else if step == 1 {
+                    if let Some(n) = word(0) {
+                        println!("sonda de {n} B");
+                    }
+                } else if step == 2 && d.len() >= 22 {
+                    let (inside, outside) = (word(1).unwrap(), word(2).unwrap());
+                    println!("núcleo {}; límite que había: {:#010x} .. {:#010x}", word(0).unwrap(), word(3).unwrap(), word(4).unwrap());
+                    println!("flash interna: {inside:#010x}\nflash externa: {outside:#010x}");
+                    if d[0] == 0 {
+                        println!("{}", if inside == outside && inside != 0 { "COINCIDEN: ejecuta desde la flash externa" } else { "NO coinciden" });
+                    }
+                }
             }
             "backup" => {
                 let mac = arg(1);
