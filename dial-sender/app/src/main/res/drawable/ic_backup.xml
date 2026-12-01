@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- An arrow down into a tray: copy from the watch to the phone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24"
+    android:tint="?attr/foggTextPrimary">
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M11,3h2v9.2l3.1,-3.1 1.4,1.4L12,16l-5.5,-5.5 1.4,-1.4L11,12.2zM4,15h2v4h12v-4h2v6H4z"/>
+</vector>

@@ -125,3 +125,6 @@ extern void fw_psram_free(void *p);
 
 // El widget (32 B, en RAM) de la ventana de Bolsa (0x152808): lo rellena quien sustituya su open.
 extern fw_widget_t fw_stock_widget;
+
+// El widget (32 B, en RAM .data 0x150968) de Salud femenina (0x152704): lo rellena quien sustituya su open.
+extern fw_widget_t fw_cycle_widget;

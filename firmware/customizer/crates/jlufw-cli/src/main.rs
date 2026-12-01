@@ -134,6 +134,11 @@ fn usage() -> ! {
          \x20 jlufw uipack map     <fw.ufw|app.bin> <out_dir> <pack.bin>...   (images this firmware uses)\n\
          \x20 jlufw uipack build   <fw.ufw|app.bin> <new.bin> <pack.bin>...   (pack at this firmware's offsets)\n\
          \n\
+         \x20 jlufw fpatch make  <oem.ufw> <fogg.ufw> <variante> <salida.fpatch>   (parche Fogg sin bytes del fabricante)\n\
+         \x20 jlufw fpatch apply <oem.ufw> <parche.fpatch> <salida.ufw>\n\
+         \x20 jlufw fpatch info  <parche.fpatch>\n\
+         \x20 jlufw fapp       <app.fapp> [dirección salida.bin]   (app Fogg: datos; con dirección, lo que se envía por 07F4)\n\
+         \n\
          \x20 jlufw mod list   [--mods DIR]\n\
          \x20 jlufw mod build  <oem.ufw> <new.ufw> <mod>... [--set NAME=VALUE]... [--keep EN,ES]\n\
          \x20                  [--mods DIR] [--toolchain DIR]      (compile C mods into the OEM firmware)\n\n{}",
@@ -281,6 +286,48 @@ fn main() {
         "mod" => mod_cmd::run(rest),
         "ble" => ble_cmd::run(rest),
         "uipack" => uipack_cmd::run(&pos),
+        "fpatch" => {
+            use jlufw::fpatch;
+            let rd = |p: &str| std::fs::read(p).unwrap_or_else(|e| fail(format!("{p}: {e}")));
+            match pos.first().map(String::as_str) {
+                Some("make") if pos.len() == 5 => {
+                    let p = fpatch::make(&rd(&pos[1]), &rd(&pos[2]), &pos[3]).unwrap_or_else(|e| fail(e));
+                    let b = p.to_bytes();
+                    std::fs::write(&pos[4], &b).unwrap_or_else(|e| fail(e));
+                    println!("{}: {} B, {} operaciones, {} B propios (literales); comprobado: reconstruye el mismo .ufw", pos[4], b.len(), p.ops.len(), p.literal_bytes());
+                }
+                Some("apply") if pos.len() == 4 => {
+                    let p = fpatch::Patch::parse(&rd(&pos[2])).unwrap_or_else(|e| fail(e));
+                    let out = p.apply(&rd(&pos[1])).unwrap_or_else(|e| fail(e));
+                    std::fs::write(&pos[3], &out).unwrap_or_else(|e| fail(e));
+                    println!("{}: {} B, SHA-256 {}", pos[3], out.len(), fpatch::hex(&fpatch::sha256(&out)));
+                }
+                Some("info") if pos.len() == 2 => {
+                    let p = fpatch::Patch::parse(&rd(&pos[1])).unwrap_or_else(|e| fail(e));
+                    println!("variante {}\noriginal  {}\nresultado {}\napp.bin {} B, {} operaciones, {} B propios",
+                        p.name, fpatch::hex(&p.oem_sha256), fpatch::hex(&p.result_sha256), p.app_len, p.ops.len(), p.literal_bytes());
+                }
+                _ => usage(),
+            }
+        }
+        "fapp" => {
+            if pos.is_empty() {
+                usage();
+            }
+            let d = std::fs::read(&pos[0]).unwrap_or_else(|e| fail(format!("{}: {e}", pos[0])));
+            let p = jlufw::fapp::Package::parse(&d).unwrap_or_else(|e| fail(e));
+            println!(
+                "{}: id {:#010x} v{}, imagen {} B ({} B en la tienda), {} reubicaciones, RAM {} B",
+                p.name(), p.app_id, p.version, p.image.len(), (p.total() + 0xFFF) & !0xFFF, p.relocs.len(), p.ram_size
+            );
+            if pos.len() >= 3 {
+                let t = pos[1].trim_start_matches("0x");
+                let addr = u32::from_str_radix(t, 16).unwrap_or_else(|_| fail(format!("dirección no válida: {}", pos[1])));
+                let blob = p.install_blob(addr);
+                std::fs::write(&pos[2], &blob).unwrap_or_else(|e| fail(e));
+                println!("{} B para {addr:#x} -> {}", blob.len(), pos[2]);
+            }
+        }
         "diff" => {
             if pos.len() < 2 {
                 usage();

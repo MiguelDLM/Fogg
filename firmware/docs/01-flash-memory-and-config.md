@@ -40,6 +40,38 @@ Evidence tags: **`[T]`** automated test · **`[E]`** emulator execution · **`[L
 The `1.04 MiB` free tail (`0xEFABDF..0x1000000`) is unused by stock firmware and verified `0xFF` on hardware `[H]`:
 - `0xF00000..0xF80000` (512 KB): `static-image` mod storage (`IMG1`, updated via `07F1`).
 - `0xF80000..0xF81000` (4 KB): custom menu icon copied once in `on_menu_open()`.
+- `0xF81000..0xFE0000` (380 KB): `app-host` app store (`firmware/apps/README.md`). Every write of that mod is bounds-checked to this range `[T]`.
+- `0xFE0000..0xFE1000`: `xip-probe` sector; `0xFE1000..0xFE6000`: `app-host` icon; `0xFF9000..0xFFE000`: `doom` icon.
+
+### What boot reads from external flash, and what could be reclaimed `[L/E]`
+At boot the firmware reads only **headers** of the resource partitions, plus `CFG` and the dial it shows:
+- **UI pack:** `ui_pack_validate` (`0x6037F98`) checks the magic `"UI"`, printable name, version and build against `config.dat` (`ui_pack_version`). It does **not** check the CRC or any image. On failure it sets `GUI+24` bit 1 and no pack image is drawn; nothing stops. `[L]`
+- **Font pack:** `sub_603E29C` (called with `0x12D000`) checks `"UFL"` and loads the section table into RAM; a bad magic leaves the font disabled (no text), nothing stops. `[L]`
+
+Space candidates, measured on the reference dump (`examples/flash_use.rs` lists every external descriptor and the images each built-in dial draws):
+
+| Candidate | Bytes | Where | How it can be freed safely |
+|---|---|---|---|
+| Built-in dials 0–6 (doc 03 §4) | 2.92 MB in total, 127–676 KB each | UI pack `0x460438..0x7271A8` (flash `0x9F4438..0xCBB1A8`) | Point the dropped dials' descriptors at a kept dial's images in `app.bin` first (so nothing, at boot or later, can draw freed bytes), then reuse whole 4 KB sectors |
+| CJK ideographs `U+3000..U+9FA2` of the font | 2.85 MB of glyphs + 114 KB of table | font `0x7F63A..0x337C44` (flash `0x1AC63A..0x464C44`) | Drop the section from the font's section table; those characters then draw empty (below) |
+| Pack images with no static descriptor | ~690 KB in 28 runs (largest 298 KB at pack `0x265A60`) | UI pack | **Not yet safe**: they may be reached by computed offsets; needs dynamic proof |
+| GPS chip firmware, AGPS | 344 KB, 512 KB | `0x0C3000`, `0x043000` | Not candidates: GPS needs them |
+
+### Pending plan: reclaiming flash (decided 2026-11-30, not started)
+- Keep built-in dials 0, 1, 2. Free dials 3–6, one block of 360 sectors: flash `0xB52000..0xCBB000`, 1.47 MB (doc 03 §4).
+- Drop the CJK font section, freeing `0x1AD000..0x464000`, 2.85 MB. Only English and Spanish are needed.
+- Order, emulator first:
+  1. One OTA: point dials 3–6's descriptors at dials 0–2's images, and nothing is erased.
+  2. One 4 KB write of the font header, removing section 2.
+  3. Only then reuse the space.
+- Before any of it: keep a dump of the UI pack and the font (`jlufw ble backup`, or **Watch backup** in the app, doc 09). The manufacturer's server has the firmware but **not** these two packs for this watch (docs/protocols/06 §13), so a dump is their only copy.
+- Proposed use: Doom moves to the dial block, giving the custom-dial slot back. The CJK area becomes a store of several custom dials, copied into `0x4A4000` on demand (doc 03 §5).
+
+### Font pack (`UFL`, `0x12D000`) `[L]`
+- Header 40 B: `"UFL"`, byte 3 bit 7 = type 2 (the reference pack); `+4` total length (3,623,801 B); `+13` section count (3).
+- Section table at `+40`, 8 B each: first code point (u16), last code point (u16), offset of a u32-per-code-point table of absolute glyph offsets.
+- Reference pack: `U+0020..U+27FF` (1,970 glyphs, 278 KB: Latin, Cyrillic, Greek, Arabic, Thai, symbols), `U+3000..U+9FA2` (10,966 glyphs, 2.85 MB: CJK), `U+A900..U+FFE5` (1,056 glyphs, 249 KB: full-width forms and others).
+- Lookup `sub_601CD30`: linear search over the sections. A code point in no section gets an empty 1×1 glyph; a zero table entry draws as a space. Both are harmless.
 
 ---
 

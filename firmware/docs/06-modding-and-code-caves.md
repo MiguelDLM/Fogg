@@ -18,6 +18,7 @@ Reference target: **Kronos Thunder V006** (`JL701N`).
 |---|---|---|
 | **Blood Pressure** | Synthetic formula (does not read optical sensor) `[T]` | Window `0x152598` (`app_id = 7`), slots `bp_open/close/draw/btn_draw/btn_touch`, `bp_icon`, `bp_title` |
 | **Stock Market** | Needs quotes pushed from the phone (`0408`) `[L]` | Window `0x152808` (`app_id = 20`, main-menu row 19), slots `stock_open/close/event/touch_raw/gesture/awake`, `stock_icon`, `stock_title`. Its only widget is in RAM (`fw_stock_widget`, `0x15DA34`): a replacing `open` must fill it. `GUI+212` / `GUI+2768` are also written by the `0408` handler (`0x605500C`), so they are not safe mod state `[L/E]` |
+| **Cycle tracking** | Needs data from the phone; shows a notice otherwise `[L]` | Window `0x152704` (`app_id = 35`, main-menu row 20), slots `cycle_open/close/event/touch_raw/gesture/awake`, `cycle_icon`, `cycle_title`. Its only widget is in RAM (`fw_cycle_widget`, `0x150968`, used by no other window). Its `+20` (`0x606EED8`) copies 5 words `GUI+5988 → GUI+6248` and is left alone. Used by `app-host` `[L/T]` |
 | **Stress** | Linear function of mean HR `[T]` | Window `0x1525CC`, `0x6032D2A` |
 | **Wash Hands / SOS / Temp / Schedule** | Stored in `CFG` with null callbacks `[L]` | Free BLE keys |
 
@@ -44,6 +45,7 @@ For payloads larger than the ~19 KB `app.bin` cave (such as full-screen `466×46
 - `0xF80000..0xF81000` (4 KB): used for external-flash custom menu icons.
 - `0x4A4000..0x558000` (720 KB, in the custom-watchface slot): the `doom` mod's image (`07F2`), engine and uncompressed WAD run and read in place through the CPU window `0x4000000` (`firmware/doom/`). The custom dial then draws nothing (doc 03 §3).
 - `0xFF9000..`: the `doom` mod's menu icon.
+- `0xF81000..0xFE0000` (380 KB): the `app-host` app store (`07F4`, `firmware/apps/`); `0xFE1000..`: its menu icon.
 
 ## 5. More Hook Slots of the Blood Pressure Window `[L/E]`
 `bp_touch_raw` (`+36`), `bp_gesture` (`+40`) and `bp_awake` (`+44`) complete the window structure (doc 08 §4). With them, an app gets press, move and release with coordinates, can stop swipes from leaving, and can keep the screen on.

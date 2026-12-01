@@ -952,6 +952,8 @@ Pick an activity above to record your first one.</string>
     <string name="dev_section_screen">Watchfaces &amp; Display</string>
     <string name="dev_section_health">Health &amp; Continuous Tracking</string>
     <string name="dev_section_utils">Notifications &amp; Features</string>
+    <string name="dev_section_firmware">Firmware &amp; tools</string>
+    <string name="fw_row_version">Installed version: %1$s</string>
     <string name="dev_section_system">System</string>
     <string name="device_bound_badge">Bound Device</string>
     <string name="fogg_back">Back</string>
@@ -1234,4 +1236,103 @@ The dial is saved either way. To bring it down, shrink the animation\'s area or 
     <string name="custom_image_bg_white">BG: White</string>
     <string name="custom_image_pick">Pick another</string>
     <string name="custom_image_send">Send to watch</string>
+
+    <!-- Fogg app store (mod app-host, 07F4) -->
+    <string name="apps_title">Watch apps</string>
+    <string name="apps_refresh">Refresh</string>
+    <string name="apps_row_sub">%1$d apps · %2$d KB free</string>
+    <string name="apps_memory_title">Watch memory</string>
+    <string name="apps_store_usage">%1$d KB of %2$d KB used · %3$d KB free</string>
+    <string name="apps_largest">Largest app that fits now: %1$d KB</string>
+    <string name="apps_ram">Free RAM: %1$d KB (per app at most %2$d KB)</string>
+    <string name="apps_ram_off">Free RAM: not measured with the screen off (per app at most %1$d KB)</string>
+    <string name="apps_running">An app is open on the watch: close it to install or remove apps.</string>
+    <string name="apps_installed">Installed</string>
+    <string name="apps_available">Available</string>
+    <string name="apps_none_installed">No apps installed.</string>
+    <string name="apps_source_checking">Looking for apps in the Fogg store…</string>
+    <string name="apps_source_store">Fogg store (index %1$d, signed and checked)</string>
+    <string name="apps_source_cached">No connection to the store: last checked list (index %1$d)</string>
+    <string name="apps_source_offline">No connection to the store: only the apps bundled with the app</string>
+    <string name="apps_source_failed">%1$d store apps could not be checked and are not shown</string>
+    <string name="apps_update">Update</string>
+    <string name="apps_update_from">v%1$d installed</string>
+    <string name="apps_update_title">Update %1$s from v%2$d to v%3$d?</string>
+    <string name="apps_update_msg">The installed version is removed, with whatever it kept, and the new one is installed.</string>
+    <string name="apps_install">Install</string>
+    <string name="apps_remove">Remove</string>
+    <string name="apps_is_installed">Installed</string>
+    <string name="apps_info">v%1$d · %2$d KB · RAM %3$d B</string>
+    <string name="apps_install_file">Install from file (.fapp)…</string>
+    <string name="apps_refuse_running">An app is open on the watch</string>
+    <string name="apps_refuse_abi">Not compatible with the watch firmware</string>
+    <string name="apps_refuse_ram">Asks for %1$d KB of RAM (at most %2$d KB)</string>
+    <string name="apps_refuse_space">Needs %1$d KB; the largest free gap is %2$d KB</string>
+    <string name="apps_not_connected">Connect the watch to see its apps.</string>
+    <string name="apps_no_answer">The watch did not answer. Try again.</string>
+    <string name="apps_not_available">This watch has no app store (firmware without the app-host mod).</string>
+    <string name="apps_bad_file">Not a valid app: %1$s</string>
+    <string name="apps_installing">Installing %1$s…</string>
+    <string name="apps_installed_ok">%1$s installed</string>
+    <string name="apps_install_failed">Could not install %1$s: %2$s</string>
+    <string name="apps_alloc_failed">The watch has no place for it: %1$s</string>
+    <string name="apps_remove_title">Remove %1$s?</string>
+    <string name="apps_remove_msg">It is deleted from the watch with whatever it kept. You can install it again.</string>
+    <string name="apps_removed">%1$s removed</string>
+    <string name="apps_remove_failed">Could not remove it: %1$s</string>
+    <string name="apps_status_no_space">not enough free space</string>
+    <string name="apps_status_ram">asks for more RAM than allowed</string>
+    <string name="apps_status_not_found">it is no longer installed</string>
+    <string name="apps_status_running">an app is open on the watch</string>
+    <string name="apps_status_other">code %1$d</string>
+    <string name="transfer_out_of_order">the watch lost track of the transfer; repeat it</string>
+    <string name="transfer_bad_header">the header is not valid</string>
+
+    <!-- Original firmware from the manufacturer's server (VendorFirmware) -->
+    <string name="fw_download_original">Download the original</string>
+    <string name="fw_download_no_model">Connect the watch with this app at least once so it knows its model. After that the download also works to repair a watch stuck in its loader.</string>
+    <string name="fw_download_consent">The original firmware of “%1$s” (%2$s) will be downloaded from the manufacturer’s server (api.iot-solution.net), as its official app does when repairing.\n\nOnly the watch model is sent: not your MAC, an account or health data. A copy is kept on the phone so repairs work offline.</string>
+    <string name="fw_download_go">Download</string>
+    <string name="fw_download_asking">Asking the manufacturer’s server…</string>
+    <string name="fw_download_progress">Downloading version %1$s (%2$d KB)…</string>
+    <string name="fw_download_cached">saved copy %1$s</string>
+    <string name="fw_download_failed">Could not download: %1$s. If it was downloaded before, the saved copy is used offline.</string>
+
+    <!-- Migration to Fogg (FoggPatch) -->
+    <string name="fogg_fw_title">Fogg firmware</string>
+    <string name="fogg_fw_installed">Installed</string>
+    <string name="fogg_fw_available">Available for this watch (%1$d variants)</string>
+    <string name="fogg_fw_unsupported">Not yet available for this model</string>
+    <string name="fogg_fw_no_patch">There is no Fogg firmware for “%1$s” (%2$s) yet. Each model and version needs its own patch, checked in the emulator. You can ask for it on GitHub with the model and version.</string>
+    <string name="fogg_fw_choose">Choose the watch languages</string>
+    <string name="fogg_fw_variant">%1$s: %2$s</string>
+    <string name="fogg_fw_preparing">Preparing the firmware: manufacturer original + Fogg patch…</string>
+    <string name="fogg_fw_other_version">The manufacturer serves version %1$s and this patch is for %2$s; migration is not possible yet</string>
+    <string name="fogg_fw_failed">Could not prepare the Fogg firmware: %1$s</string>
+    <string name="fogg_fw_confirm">Firmware ready (%1$s, SHA-256 %2$s…): exactly the one tested in the emulator.\n\nIt adds the app store, the image viewer and memory reading for backups. Cycle tracking and Blood pressure are replaced. Nothing new runs at boot.\n\nFirst thing after: Watch backup (font and interface).\n\nTo go back: Firmware update → Download the original.</string>
+
+    <!-- Watch backup (WatchBackup, mem-read 07F0) -->
+    <string name="backup_title">Watch backup</string>
+    <string name="backup_row_done">Made %1$s · %2$d MB</string>
+    <string name="backup_row_pending">Pending: make it before freeing memory</string>
+    <string name="backup_explain">Copies the watch\'s font and interface pack (screens, icons and built-in watch faces) to the phone. The manufacturer does not publish them: this copy is the only way to put the watch back as it was, and it is required before removing watch faces or languages.\n\nIt only reads; nothing is written to the watch. It is about 13 MB over Bluetooth and can take a while: keep the watch close. If it stops, it carries on from where it was.</string>
+    <string name="backup_font">Font</string>
+    <string name="backup_ui_pack">Interface pack</string>
+    <string name="backup_start">Make the backup</string>
+    <string name="backup_resume">Continue the backup</string>
+    <string name="backup_again">Make it again</string>
+    <string name="backup_stop">Stop</string>
+    <string name="backup_running">Copying… keep the watch close and connected.</string>
+    <string name="backup_reading">Reading %1$d of %2$d KB</string>
+    <string name="backup_checking">Checking (second read) %1$d of %2$d KB</string>
+    <string name="backup_rate">" · %1$.1f KB/s · ~%2$d min"</string>
+    <string name="backup_part_ok">Verified · %1$d KB</string>
+    <string name="backup_part_partial">Partial · %1$d KB kept</string>
+    <string name="backup_none">No backup of this watch yet.</string>
+    <string name="backup_done">Backup complete and verified (%1$s, %2$d KB).</string>
+    <string name="backup_failed">Backup stopped: %1$s</string>
+    <string name="backup_unsupported">This watch has no memory read (Fogg firmware) or is not a known model.</string>
+    <string name="backup_export">Save a copy outside the app</string>
+    <string name="backup_export_hint">The backup lives inside the app and is deleted if you uninstall it. Keep it somewhere else too (a .zip).</string>
+    <string name="backup_exported">Backup saved</string>
 </resources>

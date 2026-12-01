@@ -67,6 +67,14 @@
             android:exported="false"/>
 
         <activity
+            android:name=".AppStoreActivity"
+            android:exported="false"/>
+
+        <activity
+            android:name=".WatchBackupActivity"
+            android:exported="false"/>
+
+        <activity
             android:name=".WatchImageEditorActivity"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:exported="false"/>

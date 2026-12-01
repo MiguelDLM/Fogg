@@ -212,7 +212,11 @@ pub mod hooks {
     pub fn nop(_: &mut Core) -> Result<(), String> {
         Ok(())
     }
+    // A length of 0 touches no memory, whatever the pointers hold.
     pub fn memcpy(c: &mut Core) -> Result<(), String> {
+        if c.r[2] == 0 {
+            return Ok(());
+        }
         let b = c.bytes(c.r[1], c.r[2] as usize)?;
         c.write(c.r[0], &b)
     }
@@ -222,6 +226,9 @@ pub mod hooks {
         ret(c, a.cmp(&b) as i32 as u32)
     }
     pub fn memset(c: &mut Core) -> Result<(), String> {
+        if c.r[2] == 0 {
+            return Ok(());
+        }
         let v = vec![c.r[1] as u8; c.r[2] as usize];
         c.write(c.r[0], &v)
     }
@@ -582,6 +589,16 @@ pub mod hooks {
             b.extend([k.month, k.day, k.hour, k.min, k.sec]);
             c.write(c.r[2], &b)?;
         }
+        // IOCTL_ERASE_SECTOR (200) / IOCTL_ERASE_BLOCK (201) on the external flash (SDK
+        // ioctl_cmds.h): the path of ext_flash_erase 0x60046C2, which mods call [L].
+        if c.r[0] != RTC && (c.r[1] == 200 || c.r[1] == 201) {
+            let n = if c.r[1] == 201 { 0x1_0000 } else { 0x1000 };
+            let a = c.r[2] as usize & !(n - 1);
+            c.host.log.push(format!("ERASE {a:#x}+{n:#x}"));
+            if let Some(d) = c.host.ext.get_mut(a..a + n) {
+                d.fill(0xFF);
+            }
+        }
         ret(c, 0)
     }
     /// log_print(level, format, …)
@@ -712,6 +729,51 @@ impl Watch {
             h.insert(a, f);
         }
         Ok(Watch { cpu, ui: Context::new(UI_TASK, 0x13_C000) })
+    }
+
+    /// Any JL701N `app.bin` laid out like the Thunder's (`.data` and RAM code copied by the C start-up),
+    /// without running its start-up or UI: memory as the copy loops leave it and the chip ROM's C
+    /// library. For tests of single handlers on firmware this emulator does not know (other models).
+    /// `copies` are the start-up copy loops: (RAM destination, flash source address, length).
+    pub fn bare(app: &[u8], copies: &[(u32, u32, u32)], toolchain_bin: &Path) -> Result<Watch, String> {
+        let mut flash = vec![0u8; (APP_VA - FLASH_BASE) as usize];
+        flash.extend_from_slice(app);
+        let part = |&(_, src, len): &(u32, u32, u32)| -> Result<Vec<u8>, String> {
+            let o = src.checked_sub(APP_VA).ok_or("copy source before app.bin")? as usize;
+            app.get(o..o + len as usize).map(<[u8]>::to_vec).ok_or_else(|| "copy source outside app.bin".to_string())
+        };
+        let mut regions = vec![Region { base: APP_VA, bytes: app.to_vec() }];
+        for c in copies.iter().skip(1) {
+            regions.push(Region { base: c.0, bytes: part(c)? });
+        }
+        let dis = Dis::new(toolchain_bin, regions)?;
+        let mut cpu = Cpu::new(dis, flash, Host { heap: HEAP, battery_cv: 400, ..Default::default() });
+        for c in copies {
+            cpu.write(c.0, &part(c)?)?;
+        }
+        cpu.r[SP as usize] = 0x12_0000;
+        use hooks::*;
+        // The chip ROM (same address on every JL701N): its C library.
+        for (a, f) in [
+            (0x1FD74, memcpy as crate::cpu::Hook<Host>),
+            (0x1FD78, memcpy),
+            (0x1FD7C, memcmp),
+            (0x1FD80, memset),
+            (0x1FD84, strcmp),
+            (0x1FD88, strcpy),
+            (0x1FD8C, strlen),
+            (0x1FD90, strncmp),
+            (0x1FD94, strstr),
+            (0x1FD98, strchr),
+            (0x1FD9C, divdi3),
+            (0x1FDA0, udivmoddi4),
+            (0x1FE00, sprintf),
+            (0x1FDA4, adddf3),
+            (0x1FDA8, fixdfsi),
+        ] {
+            cpu.hooks.insert(a, f);
+        }
+        Ok(Watch { cpu, ui: Context::new(0, 0x13_C000) })
     }
 
     /// Lets the CPU execute `len` bytes of the external flash at `off` through the sfc1 window

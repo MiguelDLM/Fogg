@@ -23,6 +23,21 @@ All 5 selectable menu styles (`CFG+1077 = 0..4`: List, Honeycomb, Bubbles, Grid/
 
 Replacing `bp_icon` and `bp_title` via `jlufw-mods` updates the entry consistently across all 5 menu styles. Remember to place custom icons in external flash (e.g. `0xF80000`) to avoid the `sub_605f48e` scaled-icon offset bug (see doc 06 §3).
 
+### Row adapters and the row count `[L]`
+The main menu's open (`0x606012A`, misnamed `gps_wait_screen` in `decomp/`) builds one list per style, each from an adapter of callbacks:
+
+| Adapter | Where | Rows | Row → `app_id` table | Callbacks |
+|---|---|---|---|---|
+| `SYS+8092` (`0x15384C`) | **RAM** | `0x605F9DA` returns 26 | `0x60F1E78` | `+0` draw `0x605F5EC` (List, icon 1.1×), `+12` click `0x605F9BC`, `+16` count, `+24` draw `0x605F9DE` |
+| `SYS+576` (`0x151AF0`) | **RAM** | `0x605FD24` returns 26 | `0x60F1E78` | `+0` `0x605FC08`, `+4` `0x605FC56`, `+8/+12` `0x605FD04`, `+20` count |
+| `SYS+224` (`0x151990`) | RAM | 37, an immediate in the open code | `0x60F4574` | draw `0x605FB04`, click `0x605FB36` |
+| `0x60ED914`, `0x60ED920` | flash | `0x605FDB2` / `0x605FE44` return 37 | `0x60F4574` | in flash |
+
+- Titles come from `0x60FBD40[row]`, icons from `0x60AE220 + app_id*16`, clicks go to `0x605F78C(app_id)` (`app_id` 0–42).
+- The 26-row table and the 37-row table do not list the same apps.
+- Each row's position is stored in a 296-byte buffer (`GUI+1076`, 37 × 8 B, allocated on open); `sub_605F45C` and `sub_605F712` ignore rows ≥ 37.
+- So the two RAM adapters can grow from 26 to **up to 37 rows** by replacing their count, draw and click pointers (`.data` hook slots, like the existing mods), with no code patched. A new row needs its own draw, its own click (which opens the mod's window with `0x6015B8A`) and a 52-byte window in RAM. The 37-row styles are already at the buffer limit: there a mod can only reuse a row. Not yet exercised in `jlufw-emu`.
+
 ---
 
 ## 3. UI Resource Pack & Pixel Codecs

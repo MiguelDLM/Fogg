@@ -1,0 +1,8 @@
+# Thunder V006 addresses the emulator tests use (crates/jlufw-emu), in target format so that
+# port.py can propose them for another firmware.
+# Handler of a received SMA frame (it calls the 07xx read slot).
+sym emu_rx_dispatch  0x060478d4
+# Sends a reply frame: (len, key in r1, data in r3).
+sym emu_send_reply   0x06001044
+# Low-level external flash read (the driver under fw_ext_flash_read).
+sym emu_flash_read   0x0600458a

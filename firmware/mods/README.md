@@ -14,6 +14,7 @@ Each subdirectory is a self-contained C mod compiled with the `pi32v2` toolchain
 | [`second-timezone/`](second-timezone/) | Displays a second timezone on the watchface |
 | [`my-qr/`](my-qr/) | Renders an embedded static QR code |
 | [`doom/`](doom/) | Replaces Stock Market (row 19) with Doom (FreeDM), so it coexists with `static-image`: receives the engine + WAD image over `07F2` into the custom-watchface slot (`0x4A4000`) and runs it in place through the CPU window `0x4000000`, opening the PC limit per call, taking its PSRAM from the firmware allocator, requesting 192 MHz while open, and driving a one-shot re-armed timer; full-screen touch controls, HUD + timing diagnostics, screen kept on. Verified on real hardware `[H]`: see [`../doom/README.md`](../doom/README.md) |
+| [`app-host/`](app-host/) | Fogg app store: replaces Cycle tracking (row 20) with an **Apps** launcher; apps from [`../apps/`](../apps/) are installed, listed and removed over BLE `07F4` into the store `0xF81000..0xFE0000` and run in place, with a memory report and validator. Verified in `jlufw-emu` `[T]`: see [`../apps/README.md`](../apps/README.md) |
 | [`xip-probe/`](xip-probe/) | Research probe: key `07F3` runs a 166-byte function from the external flash (sector `0xFE0000`), only when asked (`jlufw ble xip`); see `docs/05` §4 |
 
 Target definitions live in [`targets/`](targets/):

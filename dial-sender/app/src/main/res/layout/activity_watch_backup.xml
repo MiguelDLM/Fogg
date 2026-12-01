@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Backup of the watch's font and UI pack over mem-read (07F0): WatchBackupActivity. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="?attr/foggBgPrimary">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="?attr/actionBarSize"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:background="?attr/foggBgSurface">
+
+        <ImageView
+            android:id="@+id/btnBack"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:padding="6dp"
+            android:src="@drawable/ic_back"
+            app:tint="?attr/foggTextPrimary"
+            android:contentDescription="@string/fogg_back"/>
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="16dp"
+            android:text="@string/backup_title"
+            android:textColor="?attr/foggTextPrimary"
+            android:textSize="20sp"
+            android:textStyle="bold"/>
+    </LinearLayout>
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+
+        <LinearLayout style="@style/Fogg.ScreenContent">
+
+            <LinearLayout style="?attr/foggCardStyle">
+                <TextView style="@style/Fogg.Body" android:text="@string/backup_explain"/>
+                <TextView android:id="@+id/txtBackupState" style="@style/Fogg.Body"
+                    android:layout_marginTop="12dp" android:textStyle="bold" android:text="—"/>
+            </LinearLayout>
+
+            <LinearLayout style="?attr/foggCardStyle" android:layout_marginTop="12dp">
+                <TextView style="@style/Fogg.CardTitle" android:text="@string/backup_font"/>
+                <ProgressBar
+                    android:id="@+id/barFont"
+                    style="?android:attr/progressBarStyleHorizontal"
+                    android:layout_width="match_parent"
+                    android:layout_height="10dp"
+                    android:layout_marginTop="10dp"
+                    android:max="1000"
+                    android:progressDrawable="@drawable/bg_fogg_progress"/>
+                <TextView android:id="@+id/txtFont" style="@style/Fogg.Caption"
+                    android:layout_marginTop="6dp" android:text=""/>
+
+                <TextView style="@style/Fogg.CardTitle" android:layout_marginTop="16dp"
+                    android:text="@string/backup_ui_pack"/>
+                <ProgressBar
+                    android:id="@+id/barUi"
+                    style="?android:attr/progressBarStyleHorizontal"
+                    android:layout_width="match_parent"
+                    android:layout_height="10dp"
+                    android:layout_marginTop="10dp"
+                    android:max="1000"
+                    android:progressDrawable="@drawable/bg_fogg_progress"/>
+                <TextView android:id="@+id/txtUi" style="@style/Fogg.Caption"
+                    android:layout_marginTop="6dp" android:text=""/>
+            </LinearLayout>
+
+            <Button
+                android:id="@+id/btnBackupStart"
+                style="?attr/foggButtonPrimaryStyle"
+                android:layout_marginTop="16dp"
+                android:text="@string/backup_start"/>
+
+            <Button
+                android:id="@+id/btnBackupExport"
+                style="?attr/foggButtonGhostStyle"
+                android:layout_marginTop="8dp"
+                android:text="@string/backup_export"/>
+
+            <TextView style="@style/Fogg.Caption" android:layout_marginTop="8dp"
+                android:text="@string/backup_export_hint"/>
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>
