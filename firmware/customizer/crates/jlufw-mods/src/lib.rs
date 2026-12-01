@@ -51,6 +51,9 @@ pub struct Target {
     pub icons: BTreeMap<String, usize>,
     /// Replaceable 18-language title pointer table (72 B in app.bin).
     pub titles: BTreeMap<String, usize>,
+    /// Where the UI strings and their language tables are (`strings a b tables c d`); the Thunder's
+    /// when absent.
+    pub pool: lang::Pool,
     pub dir: PathBuf,
 }
 
@@ -126,6 +129,12 @@ impl Target {
                 }
                 ["title", name, off] => {
                     t.titles.insert(name.into(), int(off)? as usize);
+                }
+                ["strings", a, b, "tables", c, d] => {
+                    t.pool = lang::Pool {
+                        strings: int(a)? as usize..int(b)? as usize,
+                        tables: int(c)? as usize..int(d)? as usize,
+                    };
                 }
                 _ => return Err(bad()),
             }
@@ -436,7 +445,7 @@ pub fn build(
     app: &mut [u8], target: &Target, mods: &[Mod], keep_langs: &[String], toolchain: &Path, work: &Path,
 ) -> Res<BuildReport> {
     target.check(app)?;
-    let mut rep = BuildReport { trim: lang::trim(app, &lang::drop_list(keep_langs)?), ..Default::default() };
+    let mut rep = BuildReport { trim: lang::trim_in(app, &lang::drop_list(keep_langs)?, &target.pool), ..Default::default() };
     let mut caves: Vec<Cave> = rep.trim.caves.clone();
 
     for (i, m) in mods.iter().enumerate() {

@@ -70,7 +70,8 @@ fn check(mods: &[&str]) -> Option<()> {
 
 #[test]
 fn no_mod_code_runs_at_boot() {
-    for mods in [&["static-image", "mem-read", "xip-probe"][..], &["static-image", "doom", "mem-read", "xip-probe"]] {
+    for mods in [&["static-image", "mem-read", "xip-probe"][..], &["static-image", "doom", "mem-read", "xip-probe"],
+                 &["static-image", "doom", "mem-read", "xip-probe", "app-host"]] {
         if check(mods).is_none() {
             eprintln!("SKIPPED: needs the OEM .ufw and the pi32v2 toolchain");
             return;

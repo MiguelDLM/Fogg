@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "patches": [
+    {
+      "id": "thunder_v006/es-en",
+      "flag": "G6_NEW_Kronos_Thunder",
+      "bleName": "Kronos Thunder",
+      "oem_file": "1719889918330_Kronos_Thunder_V006_CC1165W_ota_release_2406261037.ufw",
+      "oem_version": "0.0.6",
+      "oem_sha256": "a99d72f1f53ea804c0cc86fa059585f0ac703384dd74d025d2480ea8415200ee",
+      "oem_size": 2003744,
+      "variant": "es-en",
+      "languages": [
+        "EN",
+        "ES"
+      ],
+      "mods": [
+        "mem-read",
+        "static-image",
+        "app-host"
+      ],
+      "file": "thunder_v006/es-en.fpatch",
+      "size": 120901,
+      "sha256": "cb0e5e25176fa74e42f9ce05d01e4ece44ca3b376cf9c862f52a7de4733b292b",
+      "result_sha256": "d0c5b7b4c28726978fd4f860a09e63cce1b3901709cfedd7a38e621efc005412"
+    },
+    {
+      "id": "thunder_v006/intl",
+      "flag": "G6_NEW_Kronos_Thunder",
+      "bleName": "Kronos Thunder",
+      "oem_file": "1719889918330_Kronos_Thunder_V006_CC1165W_ota_release_2406261037.ufw",
+      "oem_version": "0.0.6",
+      "oem_sha256": "a99d72f1f53ea804c0cc86fa059585f0ac703384dd74d025d2480ea8415200ee",
+      "oem_size": 2003744,
+      "variant": "intl",
+      "languages": [
+        "EN",
+        "ES",
+        "PT",
+        "FR",
+        "DE",
+        "IT",
+        "NL",
+        "PL",
+        "TR",
+        "RU",
+        "CS",
+        "ID",
+        "VI",
+        "EL"
+      ],
+      "mods": [
+        "mem-read",
+        "static-image",
+        "app-host"
+      ],
+      "file": "thunder_v006/intl.fpatch",
+      "size": 56573,
+      "sha256": "4bc7bbe8c783744d7549a1e6dd7d01deb42eb77036f1fd73cf9c946a2ef6098f",
+      "result_sha256": "234b41478db3d79bc1479484ba5366b374851c7739aa1474ece8da046bd4555e"
+    }
+  ]
+}

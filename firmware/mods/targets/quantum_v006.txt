@@ -1,0 +1,91 @@
+# Kronos Quantum V006 (AM18_KRONOS_2, 2024-05-24), app.bin of its OEM .ufw.
+# DRAFT proposed by firmware/tools/port/port.py from thunder_v006.txt (2026-12-01). Not for flashing.
+# Confirmed so far, only what the mem-read mod uses:
+#   io_read / io_write: the slots hold the 07xx read and write handlers; the read one compares the key
+#     with 0x0706 like the Thunder's, the write one starts with r0 + -1793 [L].
+#   fw_rx_frame, fw_resp_*, fw_ext_flash_read: mem-read built with this file answers 07F0 [E]
+#     (crates/jlufw-emu/tests/port_quantum.rs).
+# Every other line is a hint ("CHECK" = one witness or by similarity) until confirmed the same way.
+app_len 1738036
+app_crc 0x047f
+# 777 language tables
+strings 0xaa000 0x10c000 tables 0xaa000 0x11f000
+
+sym   fw_draw_image        0x0600a3be  # ok: function matched
+sym   fw_draw_image_at     0x0600a288  # ok: function matched
+sym   fw_draw_number       0x0600a554  # ok: function matched
+sym   fw_draw_time         0x0605b6bc  # ok: function matched
+sym   fw_draw_text         0x0600ca56  # ok: function matched
+sym   fw_fill_rect         0x060148fc  # ok: function matched
+sym   fw_localized         0x0600463c  # ok: function matched
+sym   fw_now               0x00157368  # ok: 7/7 witnesses
+# TODO sym   fw_digits_12x24      (0 runs of 12x24 descriptors)
+# TODO sym   fw_digits_15x32      (0 runs of 15x32 descriptors)
+sym   fw_digits_18x28      0x0609cb88  # ok: the only run of 10 18x28 descriptors
+sym   fw_digits_44x66      0x0609d5e8  # ok: the only run of 10 44x66 descriptors
+# TODO slot  dial_draw            (not found)
+# TODO slot  app_qr_draw          (not found)
+sym   fw_resp_u8           0x0603c6c0  # ok: function matched
+sym   fw_resp_u32          0x0603c776  # ok: function matched
+sym   fw_resp_bytes        0x0603c71e  # ok: function matched
+sym   fw_rx_frame          0x0015ae48  # ok: 4/4 witnesses
+sym   fw_ext_flash_read    0x06003ba2  # ok: function matched
+sym   fw_ext_flash_open    0x06003b04  # ok: function matched
+sym   fw_ext_flash_close   0x06003c78  # ok: function matched
+sym   fw_ext_flash_erase   0x06003c8c  # ok: function matched
+sym   fw_ext_flash_write   0x06003c26  # ok: function matched
+sym   fw_nor_read          0x0602eda6  # ok: function matched
+slot  io_read              0x001999a4  0x6049e48  # CHECK: the only pointer to the function most similar between found neighbours (0.85); window pattern same
+slot  io_write             0x001999a8  0x6049f7c  # CHECK: same window as a found slot; window pattern same
+sym   fw_repaint           0x060107be  # ok: function matched
+sym   fw_window_switch     0x06013e6a  # ok: function matched
+sym   fw_window_back       0x06014320  # ok: function matched
+sym   fw_timer_start       0x0602db10  # ok: function matched
+sym   fw_timer_restart     0x060044e4  # ok: function matched
+sym   fw_timer_stop        0x060003cc  # CHECK: most similar between found neighbours (0.86)
+sym   fw_clock_add         0x060062e2  # ok: function matched
+sym   fw_clock_remove      0x06001e04  # ok: function matched
+sym   fw_vibrate           0x060145aa  # ok: function matched
+sym   fw_battery_percent   0x0600408a  # ok: function matched
+sym   fw_bp_ram            0x0015b4bc  # ok: 2/2 witnesses
+slot  menu_open            0x0019755c  0x60512a0  # CHECK: 1/1 witness(es); window pattern same
+slot  bp_open              0x001979d4  0x605bb44  # CHECK: the only pointer to the function most similar between found neighbours (0.85); window pattern same
+slot  bp_close             0x001979d8  0x605bb86  # CHECK: the only pointer to the function most similar between found neighbours (0.76); window pattern same
+slot  bp_event             0x001979dc        0x0  # CHECK: same window as a found slot; window pattern same
+# TODO slot  bp_draw              (not found; 2 pointers to the function most similar between found neighbours (0.63) 0x605bc96)
+# TODO slot  bp_btn_draw          (not found; 2 pointers to the function most similar between found neighbours (0.63) 0x605bc96)
+# TODO slot  bp_btn_touch         (not found)
+# TODO icon  bp_icon              (by hand)
+# TODO title bp_title             (by hand)
+slot  bp_touch_raw         0x001979e0        0x0  # CHECK: same window as a found slot; window pattern same
+slot  bp_gesture           0x001979e4  0x605bc00  # CHECK: the only pointer to the function most similar between found neighbours (0.63); window pattern same
+slot  bp_awake             0x001979e8  0x605bc18  # CHECK: same window as a found slot; window pattern same
+sym   fw_gpu_enqueue       0x06009fa0  # ok: function matched
+# TODO sym   fw_gpu_queue         (not found)
+sym   fw_gpu_visible       0x060098a4  # ok: function matched
+sym   fw_gpu_alloc         0x0600acd4  # ok: function matched
+sym   fw_rgb565            0x0601e7a8  # ok: function matched
+sym   fw_ticks_ms          0x0016ef38  # ok: same 78 bytes of RAM code
+# TODO sym   fw_touch_last        (not found)
+# TODO sym   fw_irq_disable       (not found)
+# TODO sym   fw_irq_enable        (not found)
+sym   fw_psram_alloc       0x06145ff8  # CHECK: most similar between found neighbours (1.00)
+sym   fw_psram_free        0x06145e38  # CHECK: most similar between found neighbours (0.86)
+slot  stock_open           0x00197cac  0x605f6ec  # CHECK: 1/1 witness(es); window pattern same
+slot  stock_close          0x00197cb0  0x605f746  # CHECK: 1/1 witness(es); window pattern same
+slot  stock_event          0x00197cb4  0x605f75e  # CHECK: 1/1 witness(es); window pattern same
+slot  stock_touch_raw      0x00197cb8        0x0  # CHECK: 1/1 witness(es); window pattern same
+slot  stock_gesture        0x00197cbc  0x605f784  # ok: 3/3 witnesses; window pattern same
+slot  stock_awake          0x00197cc0        0x0  # ok: 3/3 witnesses; window pattern same
+# TODO icon  stock_icon           (by hand)
+# TODO title stock_title          (by hand)
+sym   fw_stock_widget      0x0015c53c  # ok: 5/5 witnesses
+slot  cycle_open           0x00197b74  0x605dcc4  # CHECK: 1/1 witness(es); window pattern same
+slot  cycle_close          0x00197b78  0x605dcf8  # CHECK: 1/1 witness(es); window pattern same
+slot  cycle_event          0x00197b7c  0x605dd16  # CHECK: 1/1 witness(es); window pattern same
+slot  cycle_touch_raw      0x00197b80        0x0  # CHECK: 1/1 witness(es); window pattern same
+slot  cycle_gesture        0x00197b84  0x605de88  # CHECK: 1/1 witness(es); window pattern same
+slot  cycle_awake          0x00197b88        0x0  # CHECK: 1/1 witness(es); window pattern same
+# TODO icon  cycle_icon           (by hand)
+# TODO title cycle_title          (by hand)
+# TODO sym   fw_cycle_widget      (not found)

@@ -54,6 +54,23 @@ Confirm that the output shows your model (`G6_NEW_Kronos_Thunder`), firmware ver
 
 Keep a read-only copy of `firmware/dumps/` and your OEM `.ufw` as your recovery backup.
 
+### From the phone, without a computer
+
+On a watch with the Fogg firmware that has `mem-read` (announced by `07FE`, or answering an 8-byte `07F0` probe: the `static-image` mod announces only `CAP_EXT_IMAGE`) of a known model (today only `G6_NEW_Kronos_Thunder`), the app shows **Device → Watch backup** (`WatchBackupActivity`, `ble/WatchBackup*.java`). It copies only the two packs that the manufacturer does not publish:
+
+| Pack | Address | Length | Verified by |
+|---|---|---|---|
+| Font (`UFL`) | `0x12D000` | from its header `+4` (3,623,801 B on the Thunder) | its section and glyph tables stay inside the pack, and a second full read gives the same bytes |
+| UI pack (`UI\0`) | `0x594000` | from its header `+0x38` (9,858,015 B) | the CRC-16/XMODEM at `+0x3C` over everything after `0x40` |
+
+- It only reads: `07F0` op `0x10`, 1000 B per request, one request in flight. Every answer must echo its request (region, address, length) and pass its frame CRC; otherwise it is asked again (8 times, then it stops). `[T]` (`WatchBackupTest`, including the real dumps when present).
+- A length that would run into the next area (the custom-dial slot `0x4A4000`, the app store `0xF81000`) is refused before anything is read.
+- Resumable: each pack is written to `<file>.part` as it arrives. A pack that does not verify is deleted, never kept. `backup.json` (the SHA-256 and length of each pack) is written only when both are verified, and only then does the backup count.
+- The files live in the app's private storage (`files/watch_backup/<flag>/`), which uninstalling deletes. **Save a copy outside the app** exports a `.zip`.
+- The font is stored at its declared length; the CLI's `fonts.bin` keeps a few bytes of the flash after it. Both put back the same font.
+- **On the watch `[H]` (2026-12-01, Galaxy A55, Thunder with Fogg):** about 40 min for both packs and the font's second read (about 7 KB/s). Both packs verified. The UI pack is byte for byte the PC dump `ui_pack.bin`, and the font is the first 3,623,801 B of `fonts.bin`.
+- The phone cannot connect while a PC holds the watch's Bluetooth link (GATT status 147). Disconnect it there first.
+
 ---
 
 ## Step 3 — Create a Base Project in `jlufw-gui`

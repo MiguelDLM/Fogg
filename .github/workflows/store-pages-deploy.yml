@@ -1,0 +1,64 @@
+name: Publish the Fogg app store
+
+# Builds every app in firmware/apps/, writes the signed store index (firmware/apps/sdk/store.py) and
+# publishes it to GitHub Pages under /store, where the phone app reads it:
+#   https://migueldlm.github.io/Fogg/store/index.json (+ index.json.sig, <app>-<version>.fapp)
+#
+# Needs the repository secret STORE_SIGNING_KEY: the ECDSA P-256 private key (PEM) whose public key is
+# in dial-sender (ble/FoggStore.java). Without it the job stops: an unsigned index is never published.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'firmware/apps/**'
+      - '.github/workflows/store-pages-deploy.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pages-store
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Pillow (app icons)
+        run: pip install pillow
+
+      - name: pi32v2 toolchain
+        run: firmware/sdk-build/setup-toolchain.sh
+
+      - name: Build and sign the store
+        env:
+          STORE_SIGNING_KEY: ${{ secrets.STORE_SIGNING_KEY }}
+        run: |
+          test -n "$STORE_SIGNING_KEY" || { echo "STORE_SIGNING_KEY is not set"; exit 1; }
+          umask 077
+          printf '%s\n' "$STORE_SIGNING_KEY" > "$RUNNER_TEMP/store_key.pem"
+          python3 firmware/apps/sdk/store.py store-out --key "$RUNNER_TEMP/store_key.pem" \
+            --previous https://migueldlm.github.io/Fogg/store/index.json
+          openssl ec -in "$RUNNER_TEMP/store_key.pem" -pubout -out "$RUNNER_TEMP/pub.pem" 2>/dev/null
+          rm -f "$RUNNER_TEMP/store_key.pem"
+          # The key must be the one the phone app trusts (FoggStoreTest checks the app's copy).
+          cmp "$RUNNER_TEMP/pub.pem" firmware/apps/sdk/store_public.pem \
+            || { echo "STORE_SIGNING_KEY does not match firmware/apps/sdk/store_public.pem"; exit 1; }
+          openssl dgst -sha256 -verify "$RUNNER_TEMP/pub.pem" -signature store-out/index.json.sig store-out/index.json
+
+      - name: Deploy to GitHub Pages (store/ only)
+        uses: JamesIves/github-pages-deploy-action@v4
+        with:
+          folder: store-out
+          branch: gh-pages
+          target-folder: store
+          clean: true

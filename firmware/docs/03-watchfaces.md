@@ -22,3 +22,27 @@ For the full binary layout and layer encoding specification, see [`docs/DIAL_FOR
 
 ## 3. Custom Slot Header Check `[L]`
 `dial_bin_load_header` (`0x60551EC`) reads the first 4 bytes of `0x4A4000` into `GUI+1528`. The element table (`0x4A4004`, 20 B each, into `0x1616C0`) is loaded only when byte 3 is ≤ 2 and byte 2 (the element count) is < 25. Otherwise the count is set to 0 and the custom dial draws nothing. The Doom image (header `"DOOM"`, byte 3 = `0x4D`) relies on this check when it occupies the slot.
+
+## 4. Built-in Dials in the UI Pack `[L/E]`
+The UI pack keeps each built-in dial's images together, one dial after another (pack offsets; flash = pack + `0x594000`). Every image in these blocks is referenced by exactly one descriptor, and all of those descriptors are the dial's own (sprite tables at `app.bin` `0xB0290..0xB1650`, background tables at `0xEF344..0xEF484`). Measured with `examples/flash_use.rs`, which records the GPU jobs of each dial in `jlufw-emu`.
+
+| Dial | Pack block | Bytes | Whole 4 KB sectors | Preview (280×280) |
+|---|---|---|---|---|
+| 0 | `0x460438..0x4CB308` | 437,968 | 106 | `0x489E48` |
+| 1 | `0x4CB308..0x51791C` | 312,852 | 75 | `0x4F3E5C` |
+| 2 | `0x51791C..0x5BDA94` | 680,312 | 165 | `0x531C40` |
+| 3 | `0x5BDA94..0x65AA28` | 642,964 (133 KB of it unreferenced) | 156 | `0x5DEDB0` |
+| 4 | `0x65AA28..0x672964` | 98,108 | 23 | `0x668D58` |
+| 5 | `0x672964..0x6C13C8` | 322,148 | 78 | `0x672964` |
+| 6 | `0x6C13C8..0x7271A8` | 417,248 | 101 | `0x7026AC` |
+
+The always-on faces use separate images after dial 6 (`0x7271A8..`).
+
+The current dial (`CFG+1336`) is drawn at boot. A dial's images must never be freed while a descriptor can still reach them: point those descriptors at a kept dial's images first (doc 01 §2).
+
+## 5. One Custom Slot, Fixed Address `[L]`
+- `ble_file_receive` (`0x6055242`) writes key `0701` to `0x4A4000` (`0xF0000` bytes); `dial_bin_load_header` (`0x60551EC`) reads the header and elements from there.
+- The custom dial's drawing code (`0x6062F34`, 1,237 instructions) passes `0x4A4000` as an immediate about 50 times. The element offsets (`+0`, u32) are relative to that base.
+- So the firmware has one custom dial. Keeping several needs a store elsewhere and a copy of the chosen one into `0x4A4000`. Moving the base would mean patching code that runs at boot, which doc 07 rules out.
+- A copy that erases the header sector first and writes it last can never leave a half-written dial live. Until the header is written, byte 3 reads `0xFF`, so 0 elements load (§3).
+- Measured: a real phone-made dial of the reference watch is 966,452 B, nearly the whole slot.

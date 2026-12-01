@@ -17,6 +17,9 @@ pub const USAGE: &str = "\
 \x20 jlufw ble mem      <MAC> ext|int|ram <inicio> <longitud> <salida.bin>   (necesita el mod mem-read; reanudable)\n\
 \x20 jlufw ble psram    <MAC> [lecturas]              (memoria PSRAM libre; mod mem-read, pantalla encendida)\n\
 \x20 jlufw ble xip      <MAC> info|install|run [--yes] (sonda de ejecución desde la flash externa; mod xip-probe)\n\
+\x20 jlufw ble apps     <MAC> mem|list             (tienda de apps Fogg; mod app-host)\n\
+\x20 jlufw ble apps     <MAC> install <app.fapp>    (comprueba memoria, coloca, reubica y envía por 07F4)\n\
+\x20 jlufw ble apps     <MAC> remove <dirección> --yes\n\
 \x20 jlufw ble backup   <MAC> <carpeta>               (copia completa: flash int 2 MB + ext 16 MB + extracción UI/brand/GPS)\n\
 \x20 jlufw ble update   <MAC> <fw.ufw> --yes           (instala un firmware por RCSP)\n\
 \x20 jlufw ble repair   <fw.ufw> --yes                 (un reloj que se quedó en su cargador)\n\
@@ -386,6 +389,59 @@ pub fn run(args: &[String]) {
                         println!("{}", if inside == outside && inside != 0 { "COINCIDEN: ejecuta desde la flash externa" } else { "NO coinciden" });
                     }
                 }
+            }
+            "apps" => {
+                let pkg = (arg(2) == "install").then(|| {
+                    let d = std::fs::read(arg(3)).unwrap_or_else(|e| fail(format!("{}: {e}", arg(3))));
+                    jlufw::fapp::Package::parse(&d).unwrap_or_else(|e| fail(e))
+                });
+                if arg(2) == "remove" && !yes {
+                    fail("quita la app del reloj (sus datos se pierden). Repite con --yes");
+                }
+                let mut w = open(arg(1), log).await;
+                w.session().await.unwrap_or_else(|e| fail(e));
+                // The store's address range is the Thunder V006's.
+                let id = w.request(0x023E, sma::OP_READ, &[]).await.unwrap_or_else(|e| fail(e));
+                if !sma::printable(&id.data).iter().any(|s| s == "Kronos_Thunder_V006") {
+                    fail("no es un Kronos_Thunder_V006");
+                }
+                let r: Result<(), String> = async {
+                    match arg(2) {
+                        "mem" => {
+                            let m = ops::apps_memory(&mut w).await?;
+                            println!("tienda {:#08x}..{:#08x}: {} KB, usados {} KB, libres {} KB", m.store_start, m.store_end, m.size() / 1024, m.used / 1024, m.free() / 1024);
+                            println!("mayor app que cabe ahora: {} KB; apps instaladas: {}", m.largest / 1024, m.apps);
+                            println!("PSRAM libre {} KB (mínimo {} KB; con la pantalla apagada no se mide); máximo por app {} KB", m.psram_free / 1024, m.psram_min / 1024, m.ram_max / 1024);
+                            if m.running {
+                                println!("hay una app abierta: instalar y quitar esperan a que se cierre");
+                            }
+                        }
+                        "list" => {
+                            let l = ops::apps_list(&mut w).await?;
+                            if l.is_empty() {
+                                println!("no hay apps instaladas");
+                            }
+                            for e in l {
+                                println!("{:#08x}  {:<12}  id {:#010x}  v{}  {} KB  RAM {} B", e.addr, e.name, e.app_id, e.version, (e.total + 1023) / 1024, e.ram_size);
+                            }
+                        }
+                        "install" => {
+                            let p = pkg.as_ref().unwrap();
+                            println!("{}: {} B, RAM {} B", p.name(), p.total(), p.ram_size);
+                            let a = ops::apps_install(&mut w, p, bar).await?;
+                            println!("\ninstalada en {a:#08x}");
+                        }
+                        "remove" => {
+                            ops::apps_remove(&mut w, num(arg(3))).await?;
+                            println!("quitada");
+                        }
+                        o => return Err(format!("{o}: mem, list, install o remove")),
+                    }
+                    Ok(())
+                }
+                .await;
+                w.disconnect().await;
+                r.unwrap_or_else(|e| fail(e));
             }
             "backup" => {
                 let mac = arg(1);

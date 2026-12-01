@@ -267,3 +267,70 @@ pub async fn update(address: Option<&str>, file: Vec<u8>, product: Option<&str>,
     }
     Err("el cargador pidió reconectar otra vez".into())
 }
+
+// ------------------------------------------------------------------ Fogg apps (mod app-host, 07F4)
+
+use jlufw::fapp;
+
+async fn apps_query(w: &mut Watch, q: &[u8]) -> Res<Vec<u8>> {
+    let f = w.request(fapp::KEY, sma::OP_READ, q).await?;
+    if f.data.is_empty() {
+        return Err("el reloj no lleva el mod «app-host» (contesta vacío a 07F4)".into());
+    }
+    Ok(f.data)
+}
+
+/// The store and memory of the watch: what is used, the biggest app that fits, PSRAM.
+pub async fn apps_memory(w: &mut Watch) -> Res<fapp::Memory> {
+    fapp::Memory::parse(&apps_query(w, &[fapp::CMD_MEM]).await?)
+}
+
+/// Every installed app.
+pub async fn apps_list(w: &mut Watch) -> Res<Vec<fapp::Entry>> {
+    let mut out = Vec::new();
+    loop {
+        let (total, page) = fapp::parse_list(&apps_query(w, &[fapp::CMD_LIST, out.len() as u8]).await?)?;
+        let n = page.len();
+        out.extend(page);
+        if n == 0 || out.len() as u32 >= total {
+            return Ok(out);
+        }
+    }
+}
+
+/// Install a package: checked against the watch's memory first, then placed where the watch says,
+/// relocated there and sent. Returns the address.
+pub async fn apps_install(w: &mut Watch, p: &fapp::Package, progress: impl FnMut(u64, u64)) -> Res<u32> {
+    let m = apps_memory(w).await?;
+    if m.abi as u16 != p.abi {
+        return Err(format!("el reloj usa la interfaz {}; la app es de la {}", m.abi, p.abi));
+    }
+    if let Some(why) = m.refuse(p) {
+        return Err(format!("no se instala: {why}"));
+    }
+    let mut q = vec![fapp::CMD_ALLOC];
+    q.extend(p.total().to_be_bytes());
+    q.extend(p.ram_size.to_be_bytes());
+    let d = apps_query(w, &q).await?;
+    if d.len() < 5 || d[0] != 0 {
+        return Err(format!("el reloj no le da sitio: {}", fapp::status(d[0])));
+    }
+    let addr = u32::from_be_bytes(d[1..5].try_into().unwrap());
+    w.send_file(fapp::KEY, &p.install_blob(addr), progress).await?;
+    if !apps_list(w).await?.iter().any(|e| e.addr == addr) {
+        return Err("el envío terminó pero la app no aparece instalada".into());
+    }
+    Ok(addr)
+}
+
+/// Remove the app at `addr`.
+pub async fn apps_remove(w: &mut Watch, addr: u32) -> Res<()> {
+    let mut q = vec![fapp::CMD_REMOVE];
+    q.extend(addr.to_be_bytes());
+    q.push(fapp::REMOVE_CONFIRM);
+    let d = apps_query(w, &q).await?;
+    match d[0] {
+        0 => Ok(()),
+        s => Err(format!("no se quitó: {}", fapp::status(s))),
+    }
+}

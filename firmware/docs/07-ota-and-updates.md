@@ -79,6 +79,7 @@ There is no wired recovery for the reference watch. A firmware is lost only if i
 
 | Case | Outcome | Evidence |
 |---|---|---|
+| Recovering the original firmware | The phone app downloads it from the manufacturer's server (docs/protocols/06 §13) and flashes it over RCSP, also in *Repair*; a copy is kept for offline repair | `[H]` (download verified byte-for-byte; flashing it is the same path as any update) |
 | OTA interrupted in phase 2 | Watch stays in the `JLOTA` loader; `ble repair` | `[H]` loader reached on 4 updates; repair itself not exercised |
 | Mod code runs during boot | **None does**: no mod instruction runs in the UI start-up and 60 s of timers, with `static-image`, `mem-read`, `xip-probe` and `doom` | `[T]` `tests/boot_safety.rs` |
 | Hook slots | Function pointers in `.data` for BLE keys, menu open and the Blood Pressure window: called only on request | `[L/T]` |
@@ -87,6 +88,7 @@ There is no wired recovery for the reference watch. A firmware is lost only if i
 | Data read at boot: custom dial slot | Doom's image there loads 0 elements; the face draws empty, also always-on | `[T]` `tests/boot_safety.rs` |
 | A mod crashes when used | CPU exception, reset, normal boot (nothing starts a mod on its own) | `[L]` |
 | A mod hangs when used | Not certain to reset: the watchdog (`wdt_init(14)`) is fed by screen drawing (`0x600E886`) and the power-down path (`0x17569C`), not by the UI task. Holding the top button about 8 s powers off (`[H]`; software, doc 05 §3 "Buttons", so it needs the main app task alive), or the battery runs out; the next boot is normal | `[L/H]` |
+| Apps of the app store (`app-host`) | Run only when opened from the launcher; nothing at boot (`[T]` `boot_safety.rs` with `app-host`). A bad app is refused before running (CRC, ABI, callbacks in range); one that crashes resets the watch, which boots normally | `[T]` |
 | Patching OEM code that runs at boot (`debug_init`, heap set-up) | **Could stop every boot**. Not done; avoid | — |
 
 Not established: whether the chip has a hardware long-press reset as well as the software power-off on the top button (`0xF2C11C` is written 23 in `maskrom_init` and 0 in the board set-up; their order was not traced), and whether the UI task can move between the two cores.

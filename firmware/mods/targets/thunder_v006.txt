@@ -108,3 +108,17 @@ slot  stock_awake      0x00178d10 0x00000000
 icon  stock_icon       0x000ae240
 title stock_title      0x000d9f74
 sym   fw_stock_widget  0x0015da34
+
+# --- Sustituir Salud femenina (Cycle tracking, ventana 0x152704 = SYS+3668, app_id 35, fila 20) [L] ---
+# Ventana: +20 0x606EED8 (copia 5 palabras de GUI+5988 a GUI+6248; se deja), +24 open, +28 close,
+# +32 event, +36 toque crudo (vacío), +40 gestos, +44 mantener encendida (vacío). Su único widget
+# está en RAM (.data 0x150968, 32 B) y ninguna otra ventana lo usa: el open lo rellena.
+slot  cycle_open       0x00178bf8 0x0606eeea
+slot  cycle_close      0x00178bfc 0x0606ef22
+slot  cycle_event      0x00178c00 0x0606ef40
+slot  cycle_touch_raw  0x00178c04 0x00000000
+slot  cycle_gesture    0x00178c08 0x0606f0c8
+slot  cycle_awake      0x00178c0c 0x00000000
+icon  cycle_icon       0x000ae330
+title cycle_title      0x000c1474
+sym   fw_cycle_widget  0x00150968

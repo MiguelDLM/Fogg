@@ -8,6 +8,8 @@
 pub mod cipher;
 pub mod crc;
 pub mod dial;
+pub mod fapp;
+pub mod fpatch;
 pub mod fw_ui;
 pub mod res;
 pub mod uipack;
@@ -440,7 +442,20 @@ pub struct PackResult {
 ///
 /// Mirrors the reference Python tool and is validated by a byte-identical round trip.
 pub fn pack(orig: &Path, src: &Path, out: &Path, chipkey: u16) -> io::Result<PackResult> {
-    let mut u = std::fs::read(orig)?;
+    let (u, changed) = pack_bytes(std::fs::read(orig)?, &|rel: &str| read_optional(&src.join(rel)), chipkey)?;
+    std::fs::write(out, &u)?;
+    Ok(PackResult { out_len: u.len(), changed })
+}
+
+/// [`pack`] in memory with only `app.bin` replaced: what `jlufw mod build` writes, and what a Fogg
+/// patch rebuilds on the phone ([`crate::fpatch`]).
+pub fn repack_app(orig: &[u8], new_app: &[u8], chipkey: u16) -> io::Result<Vec<u8>> {
+    let app = new_app.to_vec();
+    pack_bytes(orig.to_vec(), &|rel: &str| (rel == "app/app.bin").then(|| app.clone()), chipkey).map(|r| r.0)
+}
+
+/// The packing itself: `get("flash/…" | "app/…" | "ufw/…")` gives a replacement file, if any.
+fn pack_bytes(mut u: Vec<u8>, get: &dyn Fn(&str) -> Option<Vec<u8>>, chipkey: u16) -> io::Result<(Vec<u8>, Vec<String>)> {
     let mut hdr = xor_key(&u[..64], HDR_KEY);
     let count = (u32le(&hdr[8..12]) & 0xFFFF) as usize;
 
@@ -469,8 +484,7 @@ pub fn pack(orig: &Path, src: &Path, out: &Path, chipkey: u16) -> io::Result<Pac
             app_base = d.off as usize;
             continue;
         }
-        let p = src.join("flash").join(&d.name);
-        if let Some(new) = read_optional(&p) {
+        if let Some(new) = get(&format!("flash/{}", d.name)) {
             let old = &flash[d.off as usize..(d.off + d.len) as usize];
             if new != old {
                 return Err(io::Error::new(
@@ -487,8 +501,7 @@ pub fn pack(orig: &Path, src: &Path, out: &Path, chipkey: u16) -> io::Result<Pac
         if d.attr != 0x82 {
             continue;
         }
-        let p = src.join("app").join(&d.name);
-        let new = match read_optional(&p) {
+        let new = match get(&format!("app/{}", d.name)) {
             Some(n) => n,
             None => continue,
         };
@@ -533,7 +546,7 @@ pub fn pack(orig: &Path, src: &Path, out: &Path, chipkey: u16) -> io::Result<Pac
         } else {
             let raw_old = u[off..off + ln].to_vec();
             let old = if is_raw(&name) { raw_old } else { enc_blocks(&raw_old, chipkey, off) };
-            match read_optional(&src.join("ufw").join(&name)) {
+            match get(&format!("ufw/{}", name)) {
                 Some(new) => {
                     if new.len() != ln {
                         return Err(io::Error::new(
@@ -565,9 +578,7 @@ pub fn pack(orig: &Path, src: &Path, out: &Path, chipkey: u16) -> io::Result<Pac
     hdr[0..2].copy_from_slice(&hc.to_le_bytes());
     let enc_hdr = xor_key(&hdr, HDR_KEY);
     u[..64].copy_from_slice(&enc_hdr);
-
-    std::fs::write(out, &u)?;
-    Ok(PackResult { out_len: u.len(), changed })
+    Ok((u, changed))
 }
 
 /// Pad a compiled `app.bin` with `0xFF` up to `slot_len` so it fits an in-place `.ufw` slot.

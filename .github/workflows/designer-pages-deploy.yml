@@ -42,3 +42,6 @@ jobs:
           folder: dial-designer/dist
           branch: gh-pages
           clean: true
+          # The app store (store-pages-deploy.yml) lives in the same branch.
+          clean-exclude: |
+            store/**

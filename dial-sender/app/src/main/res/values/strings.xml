@@ -952,6 +952,8 @@ Elige una actividad arriba para registrar la primera.</string>
     <string name="dev_section_screen">Carátulas y Pantalla</string>
     <string name="dev_section_health">Salud y Monitoreo Continuo</string>
     <string name="dev_section_utils">Notificaciones y Funciones</string>
+    <string name="dev_section_firmware">Firmware y herramientas</string>
+    <string name="fw_row_version">Versión instalada: %1$s</string>
     <string name="dev_section_system">Sistema</string>
     <string name="device_bound_badge">Dispositivo vinculado</string>
     <string name="fogg_back">Atrás</string>
@@ -1234,4 +1236,103 @@ El dial queda guardado. Para bajarlo, reduce el área o los fotogramas de la ani
     <string name="custom_image_bg_white">Fondo: Blanco</string>
     <string name="custom_image_pick">Elegir otra</string>
     <string name="custom_image_send">Enviar al reloj</string>
+
+    <!-- Fogg app store (mod app-host, 07F4) -->
+    <string name="apps_title">Apps del reloj</string>
+    <string name="apps_refresh">Actualizar</string>
+    <string name="apps_row_sub">%1$d apps · %2$d KB libres</string>
+    <string name="apps_memory_title">Memoria del reloj</string>
+    <string name="apps_store_usage">Usado %1$d KB de %2$d KB · libres %3$d KB</string>
+    <string name="apps_largest">La app más grande que cabe ahora: %1$d KB</string>
+    <string name="apps_ram">RAM libre: %1$d KB (máximo por app: %2$d KB)</string>
+    <string name="apps_ram_off">RAM libre: no se mide con la pantalla apagada (máximo por app: %1$d KB)</string>
+    <string name="apps_running">Hay una app abierta en el reloj: ciérrala para instalar o quitar apps.</string>
+    <string name="apps_installed">Instaladas</string>
+    <string name="apps_available">Disponibles</string>
+    <string name="apps_none_installed">Ninguna app instalada.</string>
+    <string name="apps_source_checking">Buscando apps en la tienda Fogg…</string>
+    <string name="apps_source_store">Tienda Fogg (índice %1$d, firmado y comprobado)</string>
+    <string name="apps_source_cached">Sin conexión con la tienda: última lista comprobada (índice %1$d)</string>
+    <string name="apps_source_offline">Sin conexión con la tienda: solo las apps incluidas en la app</string>
+    <string name="apps_source_failed">%1$d apps de la tienda no se pudieron comprobar y no se muestran</string>
+    <string name="apps_update">Actualizar</string>
+    <string name="apps_update_from">Instalada la v%1$d</string>
+    <string name="apps_update_title">¿Actualizar %1$s de la v%2$d a la v%3$d?</string>
+    <string name="apps_update_msg">Se quita la versión instalada, con lo que haya guardado, y se instala la nueva.</string>
+    <string name="apps_install">Instalar</string>
+    <string name="apps_remove">Quitar</string>
+    <string name="apps_is_installed">Instalada</string>
+    <string name="apps_info">v%1$d · %2$d KB · RAM %3$d B</string>
+    <string name="apps_install_file">Instalar desde archivo (.fapp)…</string>
+    <string name="apps_refuse_running">Hay una app abierta en el reloj</string>
+    <string name="apps_refuse_abi">No es compatible con el firmware del reloj</string>
+    <string name="apps_refuse_ram">Pide %1$d KB de RAM (máximo %2$d KB)</string>
+    <string name="apps_refuse_space">Necesita %1$d KB; el mayor hueco libre es de %2$d KB</string>
+    <string name="apps_not_connected">Conecta el reloj para ver sus apps.</string>
+    <string name="apps_no_answer">El reloj no respondió. Inténtalo de nuevo.</string>
+    <string name="apps_not_available">Este reloj no tiene la tienda de apps (firmware sin el mod app-host).</string>
+    <string name="apps_bad_file">No es una app válida: %1$s</string>
+    <string name="apps_installing">Instalando %1$s…</string>
+    <string name="apps_installed_ok">%1$s instalada</string>
+    <string name="apps_install_failed">No se pudo instalar %1$s: %2$s</string>
+    <string name="apps_alloc_failed">El reloj no le da sitio: %1$s</string>
+    <string name="apps_remove_title">¿Quitar %1$s?</string>
+    <string name="apps_remove_msg">Se borra del reloj junto con lo que guardaba. Puedes volver a instalarla.</string>
+    <string name="apps_removed">%1$s quitada</string>
+    <string name="apps_remove_failed">No se pudo quitar: %1$s</string>
+    <string name="apps_status_no_space">no hay hueco libre suficiente</string>
+    <string name="apps_status_ram">pide más RAM de la permitida</string>
+    <string name="apps_status_not_found">ya no está instalada</string>
+    <string name="apps_status_running">hay una app abierta en el reloj</string>
+    <string name="apps_status_other">código %1$d</string>
+    <string name="transfer_out_of_order">el reloj perdió el hilo del envío; repítelo</string>
+    <string name="transfer_bad_header">la cabecera no es válida</string>
+
+    <!-- Original firmware from the manufacturer's server (VendorFirmware) -->
+    <string name="fw_download_original">Descargar el original</string>
+    <string name="fw_download_no_model">Conecta el reloj al menos una vez con esta app para saber su modelo. Después la descarga también funciona para reparar un reloj que se quedó en su cargador.</string>
+    <string name="fw_download_consent">Se descargará el firmware original de «%1$s» (%2$s) del servidor del fabricante (api.iot-solution.net), como hace su app oficial al reparar.\n\nSolo se envía el modelo del reloj: ni tu MAC, ni una cuenta, ni datos de salud. Se guarda una copia en el teléfono para poder reparar sin conexión.</string>
+    <string name="fw_download_go">Descargar</string>
+    <string name="fw_download_asking">Preguntando al servidor del fabricante…</string>
+    <string name="fw_download_progress">Descargando la versión %1$s (%2$d KB)…</string>
+    <string name="fw_download_cached">copia guardada %1$s</string>
+    <string name="fw_download_failed">No se pudo descargar: %1$s. Si ya lo descargaste antes, la copia guardada se usa sin conexión.</string>
+
+    <!-- Migration to Fogg (FoggPatch) -->
+    <string name="fogg_fw_title">Firmware Fogg</string>
+    <string name="fogg_fw_installed">Instalado</string>
+    <string name="fogg_fw_available">Disponible para este reloj (%1$d variantes)</string>
+    <string name="fogg_fw_unsupported">Aún no disponible para este modelo</string>
+    <string name="fogg_fw_no_patch">Todavía no hay firmware Fogg para «%1$s» (%2$s). Cada modelo y versión necesita su propio parche, comprobado en el emulador. Puedes pedirlo en GitHub indicando el modelo y la versión.</string>
+    <string name="fogg_fw_choose">Elige los idiomas del reloj</string>
+    <string name="fogg_fw_variant">%1$s: %2$s</string>
+    <string name="fogg_fw_preparing">Preparando el firmware: original del fabricante + parche Fogg…</string>
+    <string name="fogg_fw_other_version">El fabricante sirve la versión %1$s y este parche es para la %2$s; aún no se puede migrar</string>
+    <string name="fogg_fw_failed">No se pudo preparar el firmware Fogg: %1$s</string>
+    <string name="fogg_fw_confirm">Firmware listo (%1$s, SHA-256 %2$s…): es exactamente el probado en el emulador.\n\nAñade la tienda de apps, el visor de imágenes y la lectura de memoria para hacer copias. Se sustituyen las apps Salud femenina y Tensión. Nada nuevo se ejecuta al arrancar.\n\nLo primero después: Copia del reloj (fuente e interfaz).\n\nPara volver: Actualizar firmware → Descargar el original.</string>
+
+    <!-- Watch backup (WatchBackup, mem-read 07F0) -->
+    <string name="backup_title">Copia del reloj</string>
+    <string name="backup_row_done">Hecha el %1$s · %2$d MB</string>
+    <string name="backup_row_pending">Pendiente: hazla antes de liberar memoria</string>
+    <string name="backup_explain">Copia la fuente y el paquete de interfaz (pantallas, iconos y esferas de fábrica) del reloj al teléfono. El fabricante no los publica: esta copia es la única forma de devolver el reloj a como estaba, y es obligatoria antes de quitar esferas o idiomas.\n\nSolo lee; no escribe nada en el reloj. Son unos 13 MB por Bluetooth y puede tardar bastante: deja el reloj cerca. Si se corta, sigue desde donde iba.</string>
+    <string name="backup_font">Fuente</string>
+    <string name="backup_ui_pack">Paquete de interfaz</string>
+    <string name="backup_start">Hacer la copia</string>
+    <string name="backup_resume">Continuar la copia</string>
+    <string name="backup_again">Repetir la copia</string>
+    <string name="backup_stop">Detener</string>
+    <string name="backup_running">Copiando… mantén el reloj cerca y conectado.</string>
+    <string name="backup_reading">Leyendo %1$d de %2$d KB</string>
+    <string name="backup_checking">Comprobando (segunda lectura) %1$d de %2$d KB</string>
+    <string name="backup_rate">" · %1$.1f KB/s · ~%2$d min"</string>
+    <string name="backup_part_ok">Verificado · %1$d KB</string>
+    <string name="backup_part_partial">A medias · %1$d KB guardados</string>
+    <string name="backup_none">Aún no hay copia de este reloj.</string>
+    <string name="backup_done">Copia completa y verificada (%1$s, %2$d KB).</string>
+    <string name="backup_failed">Copia detenida: %1$s</string>
+    <string name="backup_unsupported">Este reloj no tiene la lectura de memoria (firmware Fogg) o no es un modelo conocido.</string>
+    <string name="backup_export">Guardar una copia fuera de la app</string>
+    <string name="backup_export_hint">La copia vive dentro de la app y se borra si la desinstalas. Guárdala también en otro sitio (un .zip).</string>
+    <string name="backup_exported">Copia guardada</string>
 </resources>

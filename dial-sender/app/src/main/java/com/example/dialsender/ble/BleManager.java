@@ -96,6 +96,17 @@ public class BleManager {
     private int ioBufferSize = 480;
     private volatile BleDeviceInfo deviceInfo = null;
     private volatile WatchCustomCaps.Caps customCaps = null;
+    /** The app store (mod app-host, 07F4) as last reported; null on firmware without it. */
+    private volatile FoggApps.Memory appStoreMemory = null;
+    /** 07F4 queries, one in flight at a time (the watch answers them in order). */
+    private final java.util.ArrayDeque<Object[]> appsQueries = new java.util.ArrayDeque<>();
+    private AppsReply appsPending = null;
+    private byte appsPendingKey;
+    private byte[] appsPendingQuery;
+    /** Quiets the per-frame log while 07F0 reads run. */
+    private volatile boolean memReadInFlight = false;
+    private final Runnable appsTimeoutRunnable = this::onAppsTimeout;
+    private static final long APPS_REPLY_TIMEOUT_MS = 6000;
     private int packetsSent = 0;
     private byte[] lastChunkSent = null;
 
@@ -292,7 +303,7 @@ public class BleManager {
 
     // ========== Logging ==========
 
-    private void log(String msg) {
+    public void log(String msg) {
         String timestamp = LOG_TIME_FMT.format(new Date());
         String line = "[" + timestamp + "] " + msg;
         Log.d(TAG, msg);
@@ -516,6 +527,8 @@ public class BleManager {
         isSending = false;
         isFileTransferActive = false;
         customCaps = null;
+        appStoreMemory = null;
+        failAppsQueries();
         handler.removeCallbacks(writeWatchdogRunnable);
         handler.removeCallbacks(handshakeTimeoutRunnable);
 
@@ -965,7 +978,8 @@ public class BleManager {
         public void onCharacteristicChanged(BluetoothGatt gatt, BluetoothGattCharacteristic characteristic) {
             byte[] data = characteristic.getValue();
             if (data != null) {
-                log("Rx [" + data.length + "]: " + bytesToHex(data));
+                // A backup is ~14,000 frames of 1000 B: their hex would flood the log.
+                if (!memReadInFlight) log("Rx [" + data.length + "]: " + bytesToHex(data));
                 onRxChunk(data);
             }
         }
@@ -1042,6 +1056,7 @@ public class BleManager {
         handler.postDelayed(this::readFirmwareVersion, 350);
         handler.postDelayed(this::readBattery, 500);
         handler.postDelayed(this::readCustomCaps, 650);
+        handler.postDelayed(this::probeAppStore, 1100);
         // Push time + settings shortly after the session is up.
         handler.postDelayed(this::syncTimeAndSettings, 800);
         // Then push weather (network fetch, off the main thread) once things settle.
@@ -1070,7 +1085,7 @@ public class BleManager {
             rxAssembly = null;
             rxFilled = 0;
             handler.removeCallbacks(rxAssemblyTimeout);
-            log("Rx frame reassembled: " + complete.length + " bytes");
+            if (!memReadInFlight) log("Rx frame reassembled: " + complete.length + " bytes");
             processResponse(complete);
             if (take < data.length)
                 onRxChunk(Arrays.copyOfRange(data, take, data.length));
@@ -1122,7 +1137,7 @@ public class BleManager {
         byte key = data[7];
         byte flag = data[8];
 
-        log("Parse: Hdr=0x" + String.format("%02X", header) + " Cmd=0x" + String.format("%02X", cmd)
+        if (!(memReadInFlight && key == WatchBackup.KEY)) log("Parse: Hdr=0x" + String.format("%02X", header) + " Cmd=0x" + String.format("%02X", cmd)
                 + " Key=0x" + String.format("%02X", key) + " Flag=0x" + String.format("%02X", flag)
                 + " Reply=" + isReply + " State=" + connectionState);
 
@@ -1427,6 +1442,26 @@ public class BleManager {
                 log("Custom firmware caps (07FE): none (stock firmware)");
             }
             notifyConnectionState(isConnected, isSessionReady());
+            if (parsed != null && !parsed.hasMemRead()) probeMemRead(parsed);
+            return;
+        }
+
+        // App store queries (07F4 op 0x10). During an install the 07F4 replies are its block acks.
+        if (cmd == WatchCustomCaps.CMD_IO && isReply && key == FoggApps.KEY
+                && !(isFileTransferActive && transferKey == FoggApps.KEY)) {
+            byte[] payload = (data.length > 9) ? Arrays.copyOfRange(data, 9, data.length) : new byte[0];
+            onAppsReply(FoggApps.KEY, payload);
+            return;
+        }
+
+        // Memory reads (07F0, mod mem-read): one frame per 1000 B, checked against its own CRC.
+        if (cmd == WatchCustomCaps.CMD_IO && isReply && key == WatchBackup.KEY) {
+            int crc = calculateCrc16(data, 6);
+            if (crc != (((data[4] & 0xFF) << 8) | (data[5] & 0xFF))) {
+                log("mem-read (07F0): frame CRC mismatch, dropped");
+                return; // the request times out and is sent again
+            }
+            onAppsReply(WatchBackup.KEY, Arrays.copyOfRange(data, 9, data.length));
             return;
         }
 
@@ -1797,6 +1832,8 @@ public class BleManager {
     private String transferError(int code) {
         switch (code) {
             case 0x12: return context.getString(R.string.transfer_too_big);
+            case 0x13: return context.getString(R.string.transfer_out_of_order);
+            case 0x16: return context.getString(R.string.transfer_bad_header);
             case 0x14: return context.getString(R.string.transfer_window_busy);
             case 0x15: return context.getString(R.string.transfer_flash_error);
             default:   return String.format("0x%02X", code);
@@ -2885,9 +2922,152 @@ public class BleManager {
         flushQueue();
     }
 
+    /**
+     * The {@code static-image} mod answers 07FE with a fixed mask ({@code CAP_EXT_IMAGE}) even when
+     * {@code mem-read} is built in too [H, 2026-12-01]. On a Fogg firmware that does not announce it, one
+     * 8-byte read of the UI pack header (07F0, read-only) tells whether mem-read is there.
+     */
+    private void probeMemRead(WatchCustomCaps.Caps announced) {
+        final int addr = WatchBackup.Part.UI_PACK.addr, len = 8;
+        log("mem-read (07F0): not announced, probing with an 8-byte read");
+        memRead(WatchBackup.query(WatchBackup.REGION_EXT, addr, len), payload -> {
+            try {
+                WatchBackup.parseReply(payload, WatchBackup.REGION_EXT, addr, len);
+            } catch (Exception e) {
+                log("mem-read (07F0): not present (" + e.getMessage() + ")");
+                return;
+            }
+            if (customCaps != announced) return; // another connection meanwhile
+            customCaps = new WatchCustomCaps.Caps(announced.version, announced.mask | WatchCustomCaps.CAP_MEM_READ,
+                    announced.maxW, announced.maxH, announced.maxBytes);
+            log("mem-read (07F0): present, though 07FE does not announce it");
+            notifyConnectionState(isConnected, isSessionReady());
+        });
+    }
+
     /** Capabilities announced by the currently connected watch, or {@code null} on stock firmware. */
     public WatchCustomCaps.Caps getCustomCaps() {
         return customCaps;
+    }
+
+    // ========== Fogg app store (mod app-host, 07F4) ==========
+
+    /** Answer to a 07F4 query: the payload, or {@code null} if the watch did not answer in time. */
+    public interface AppsReply {
+        void onReply(byte[] payload);
+    }
+
+    /** The store as last reported, or {@code null} if this watch has no app store. */
+    public FoggApps.Memory getAppStoreMemory() {
+        return appStoreMemory;
+    }
+
+    public boolean isAppStoreAvailable() {
+        return appStoreMemory != null;
+    }
+
+    /** Asks for the store's memory once connected: the answer tells whether the watch has the store. */
+    public void probeAppStore() {
+        queryAppStore(FoggApps.memQuery(), payload -> {
+            FoggApps.Memory m = FoggApps.Memory.parse(payload);
+            boolean changed = (m == null) != (appStoreMemory == null);
+            appStoreMemory = m;
+            log(m != null ? "App store (07F4): " + m.apps + " apps, " + m.free() / 1024 + " KB free"
+                    : "App store (07F4): none");
+            if (changed) notifyConnectionState(isConnected, isSessionReady());
+        });
+    }
+
+    /** A 07F4 query (op 0x10 with {@code data}); {@code cb} runs on the main thread. */
+    public void queryAppStore(byte[] data, AppsReply cb) {
+        handler.post(() -> {
+            if (!isSessionReady() || isFileTransferActive) {
+                cb.onReply(null);
+                return;
+            }
+            appsQueries.add(new Object[] { FoggApps.KEY, data, cb });
+            if (appsPending == null) sendNextAppsQuery();
+        });
+    }
+
+    /**
+     * A 07F0 read through the {@code mem-read} mod ({@link WatchBackup#query}); shares the 07F4 queue so
+     * only one request is ever in flight. {@code cb} runs on the main thread, with {@code null} if there
+     * was no answer (or the frame failed its CRC).
+     */
+    public void memRead(byte[] query, AppsReply cb) {
+        handler.post(() -> {
+            if (!isSessionReady() || isFileTransferActive) {
+                cb.onReply(null);
+                return;
+            }
+            appsQueries.add(new Object[] { WatchBackup.KEY, query, cb });
+            if (appsPending == null) sendNextAppsQuery();
+        });
+    }
+
+    private void sendNextAppsQuery() {
+        Object[] q = appsQueries.poll();
+        if (q == null) {
+            memReadInFlight = false;
+            return;
+        }
+        appsPending = (AppsReply) q[2];
+        appsPendingKey = (byte) q[0];
+        appsPendingQuery = (byte[]) q[1];
+        memReadInFlight = appsPendingKey == WatchBackup.KEY;
+        byte[] msg = createMessage(WatchCustomCaps.CMD_IO, appsPendingKey, (byte) 0x10, appsPendingQuery);
+        enqueueLogicalFrame(msg);
+        flushQueue();
+        handler.postDelayed(appsTimeoutRunnable, APPS_REPLY_TIMEOUT_MS);
+    }
+
+    private void onAppsReply(byte key, byte[] payload) {
+        handler.post(() -> {
+            AppsReply cb = appsPending;
+            if (cb == null || key != appsPendingKey) return;
+            if (key == WatchBackup.KEY && !echoes(payload, appsPendingQuery)) {
+                // A late answer to a request that already timed out: keep waiting for ours.
+                log("mem-read (07F0): answer to another request, ignored");
+                return;
+            }
+            handler.removeCallbacks(appsTimeoutRunnable);
+            appsPending = null;
+            // Keep the memory current for whoever shows it.
+            FoggApps.Memory m = key == FoggApps.KEY ? FoggApps.Memory.parse(payload) : null;
+            if (m != null) appStoreMemory = m;
+            cb.onReply(payload);
+            sendNextAppsQuery();
+        });
+    }
+
+    /** A 07F0 answer is status u8 and then the 7 bytes of its request. */
+    private static boolean echoes(byte[] payload, byte[] query) {
+        if (payload == null || query == null || payload.length < 1 + query.length) return false;
+        for (int i = 0; i < query.length; i++) {
+            if (payload[1 + i] != query[i]) return false;
+        }
+        return true;
+    }
+
+    private void onAppsTimeout() {
+        AppsReply cb = appsPending;
+        appsPending = null;
+        log(appsPendingKey == WatchBackup.KEY ? "mem-read (07F0): no answer" : "App store (07F4): no answer");
+        if (cb != null) cb.onReply(null);
+        sendNextAppsQuery();
+    }
+
+    private void failAppsQueries() {
+        handler.removeCallbacks(appsTimeoutRunnable);
+        AppsReply cb = appsPending;
+        appsPending = null;
+        java.util.List<Object[]> rest = new java.util.ArrayList<>(appsQueries);
+        appsQueries.clear();
+        handler.post(() -> {
+            if (cb != null) cb.onReply(null);
+            for (Object[] q : rest) ((AppsReply) q[2]).onReply(null);
+        });
     }
 
     /**

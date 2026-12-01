@@ -8,9 +8,23 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use jlufw::fw_ui::{va_to_off, APP_CODE_BASE, LANG_COUNT};
 
-/// Where the string pool and its tables live (file offsets).
+/// Where the string pool and its tables live (file offsets) in the Thunder V006.
 const POOL: std::ops::Range<usize> = 0x0B_C000..0x0E_E000;
 const TABLES: std::ops::Range<usize> = 0x0B_C000..0x0F_E000;
+
+/// Where one firmware keeps its UI strings and their 18-language tables (file offsets in `app.bin`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Pool {
+    pub strings: std::ops::Range<usize>,
+    pub tables: std::ops::Range<usize>,
+}
+
+impl Default for Pool {
+    /// The Kronos Thunder V006.
+    fn default() -> Pool {
+        Pool { strings: POOL, tables: TABLES }
+    }
+}
 
 /// Short codes, in table order. Index 0 (English) is the fallback and is never dropped.
 pub const LANG_CODES: [&str; LANG_COUNT] = [
@@ -62,12 +76,17 @@ fn utf16_end(app: &[u8], o: usize) -> Option<usize> {
 
 /// Offsets of every 18-language pointer table.
 pub fn find_tables(app: &[u8]) -> Vec<usize> {
+    find_tables_in(app, &Pool::default())
+}
+
+/// Offsets of every 18-language pointer table of a firmware whose strings are in `pool`.
+pub fn find_tables_in(app: &[u8], pool: &Pool) -> Vec<usize> {
     let mut out = Vec::new();
-    let mut o = TABLES.start;
-    while o + LANG_COUNT * 4 <= TABLES.end.min(app.len()) {
+    let mut o = pool.tables.start;
+    while o + LANG_COUNT * 4 <= pool.tables.end.min(app.len()) {
         let ok = (0..LANG_COUNT).all(|i| {
             va_to_off(u32le(app, o + i * 4), app.len())
-                .filter(|s| POOL.contains(s))
+                .filter(|s| pool.strings.contains(s))
                 .and_then(|s| utf16_end(app, s))
                 .is_some()
         });
@@ -110,7 +129,12 @@ pub fn drop_list(keep: &[String]) -> Result<Vec<usize>, String> {
 /// Freed strings are interleaved with the kept ones, so the kept strings inside the largest runs
 /// are then moved into the small holes left elsewhere, yielding a few large caves.
 pub fn trim(app: &mut [u8], drop: &[usize]) -> TrimReport {
-    let tables = find_tables(app);
+    trim_in(app, drop, &Pool::default())
+}
+
+/// [`trim`] for a firmware whose strings are in `pool`.
+pub fn trim_in(app: &mut [u8], drop: &[usize], pool: &Pool) -> TrimReport {
+    let tables = find_tables_in(app, pool);
     // String start → (end, table slots that point at it).
     let mut strings: BTreeMap<usize, (usize, Vec<usize>)> = BTreeMap::new();
     for &t in &tables {
@@ -142,7 +166,7 @@ pub fn trim(app: &mut [u8], drop: &[usize]) -> TrimReport {
     for p in 0..app.len().saturating_sub(3) {
         let v = u32le(app, p).wrapping_sub(APP_CODE_BASE) as usize;
         let shape = p % 4 == 0 || (p % 2 == 0 && app[p - 1] == 0xFF);
-        if shape && POOL.contains(&v) && !slots.contains(&p) && inside(p).is_none() {
+        if shape && pool.strings.contains(&v) && !slots.contains(&p) && inside(p).is_none() {
             pinned.extend(inside(v));
         }
     }

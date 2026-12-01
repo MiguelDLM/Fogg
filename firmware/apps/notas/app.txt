@@ -1,0 +1,7 @@
+name     Notas
+id       0x00000001
+version  1
+source   main.c
+image    ICON icon.png
+about    Text pages you browse with the crown and by touch.
+about_es Páginas de texto que se recorren con la corona y tocando.

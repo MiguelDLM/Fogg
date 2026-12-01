@@ -1,0 +1,20 @@
+name        Fogg apps: tienda de apps por BLE (07F4)
+target      thunder_v006
+source      main.c
+# Ocupa Salud femenina (Cycle tracking, ventana 0x152704, app_id 35, fila 20 del menú):
+# Tensión queda para static-image y Bolsa para doom.
+define      APPS_KEY 0x07F4
+define      STORE_START 0xF81000
+define      STORE_END 0xFE0000
+menu_icon   cycle_icon icon.png rgba5658 0xFE1000
+menu_title  cycle_title EN Apps
+menu_title  cycle_title ES Apps
+hook        io_read on_io_read
+hook        io_write on_io_write
+hook        menu_open on_menu_open
+hook        cycle_open on_open
+hook        cycle_close on_close
+hook        cycle_event on_event
+hook        cycle_touch_raw on_touch_raw
+hook        cycle_gesture on_gesture
+hook        cycle_awake on_awake

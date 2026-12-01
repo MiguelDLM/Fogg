@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fogg app store: the watch's memory, its installed apps and the apps that can be installed. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="?attr/foggBgPrimary">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="?attr/actionBarSize"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:background="?attr/foggBgSurface">
+
+        <ImageView
+            android:id="@+id/btnBack"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:padding="6dp"
+            android:src="@drawable/ic_back"
+            app:tint="?attr/foggTextPrimary"
+            android:contentDescription="@string/fogg_back"/>
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="16dp"
+            android:text="@string/apps_title"
+            android:textColor="?attr/foggTextPrimary"
+            android:textSize="20sp"
+            android:textStyle="bold"/>
+
+        <ImageView
+            android:id="@+id/btnRefresh"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:padding="6dp"
+            android:src="@drawable/ic_refresh"
+            app:tint="?attr/foggTextPrimary"
+            android:contentDescription="@string/apps_refresh"/>
+    </LinearLayout>
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+
+        <LinearLayout style="@style/Fogg.ScreenContent">
+
+            <!-- Memory monitor -->
+            <LinearLayout style="?attr/foggCardStyle">
+                <TextView style="@style/Fogg.CardTitle" android:text="@string/apps_memory_title"/>
+                <ProgressBar
+                    android:id="@+id/barStore"
+                    style="?android:attr/progressBarStyleHorizontal"
+                    android:layout_width="match_parent"
+                    android:layout_height="10dp"
+                    android:layout_marginTop="12dp"
+                    android:max="1000"
+                    android:progressDrawable="@drawable/bg_fogg_progress"/>
+                <TextView android:id="@+id/txtStore" style="@style/Fogg.Body"
+                    android:layout_marginTop="10dp" android:text="—"/>
+                <TextView android:id="@+id/txtLargest" style="@style/Fogg.Caption"
+                    android:layout_marginTop="4dp" android:text=""/>
+                <TextView android:id="@+id/txtRam" style="@style/Fogg.Caption"
+                    android:layout_marginTop="4dp" android:text=""/>
+                <TextView android:id="@+id/txtRunning" style="@style/Fogg.Caption"
+                    android:layout_marginTop="8dp" android:textColor="?attr/foggWarning"
+                    android:text="@string/apps_running" android:visibility="gone"/>
+            </LinearLayout>
+
+            <TextView style="@style/Fogg.SectionHeader" android:text="@string/apps_installed"/>
+            <LinearLayout android:id="@+id/listInstalled" style="?attr/foggGroupStyle"/>
+            <TextView android:id="@+id/txtNoneInstalled" style="@style/Fogg.Caption"
+                android:layout_marginBottom="16dp" android:text="@string/apps_none_installed"
+                android:visibility="gone"/>
+
+            <TextView style="@style/Fogg.SectionHeader" android:text="@string/apps_available"/>
+
+            <TextView android:id="@+id/txtCatalogSource" style="@style/Fogg.Caption"
+                android:layout_marginBottom="8dp" android:text=""/>
+            <LinearLayout android:id="@+id/listCatalog" style="?attr/foggGroupStyle"/>
+
+            <Button
+                android:id="@+id/btnInstallFile"
+                style="?attr/foggButtonGhostStyle"
+                android:layout_marginTop="4dp"
+                android:text="@string/apps_install_file"/>
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

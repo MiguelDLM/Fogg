@@ -11,7 +11,8 @@ Reference for human contributors and AI coding agents working in this repository
 | `dial-sender/` | Android companion app (Java, Gradle, JUnit/Robolectric tests) |
 | `dial-designer/` | Desktop watchface designer (Tauri + React + TypeScript) |
 | `firmware/customizer/` | Rust workspace: `jlufw`, `jlufw-cli`, `jlufw-gui`, `jlufw-emu`, `jlufw-ble`, `jlufw-mods`, `jlufw-decomp` |
-| `firmware/mods/` | Injectable C mods (`mem-read`, `static-image`, `hello-app`, `second-timezone`, `my-qr`) and target headers (`targets/fogg.h`, `targets/thunder_v006.txt`) |
+| `firmware/apps/` | Fogg apps installed over BLE (`07F4`) through the `app-host` mod: SDK (`sdk/fapp.h`, `sdk/build.py`) and example apps |
+| `firmware/mods/` | Injectable C mods (`mem-read`, `static-image`, `hello-app`, `second-timezone`, `my-qr`) and target headers (`targets/fogg.h`, `targets/thunder_v006.txt`; `targets/quantum_v006.txt` is a draft from `firmware/tools/port/port.py`, not for flashing) |
 | `firmware/projects/` | Project templates (`ejemplo-contador/`). User-created projects and dumps are gitignored. |
 | `firmware/sdk-build/` | Scripts to fetch and set up the `pi32v2` toolchain |
 | `firmware/docs/` | Verified firmware internals (reference target: Kronos Thunder V006, `JL701N`) |
@@ -79,4 +80,7 @@ Keep these verified firmware quirks in mind to avoid regressions:
 - **`[rN+] = {…}` does not move `rN`:** only `[rN++]` writes back. Hand-written pi32v2 assembly must use explicit offsets after a multi-register store or load.
 - **`jlufw-emu` boot skips the UI set-up that sets `GUI+976 = 1` `[L]`:** set it in tests that use the firmware's colour converter `0x60225B0`, or every colour comes out black.
 - **The CPU limits where it can execute `[L]`:** per-core PC ranges cover internal flash, RAM code and ROM only. Code anywhere else (external flash window) faults unless a range is widened; set `Cpu::pc_limits` in emulator tests of such code.
+- **Mods erase through `dev_ioctl` `[L/E]`:** `fw_ext_flash_erase` (`0x60046C2`) erases with `dev_ioctl(dev, 200 = IOCTL_ERASE_SECTOR / 201 = _BLOCK, addr)`, not through `0x60048FC`. `jlufw-emu` emulates both since 2026-11-30; before that, mod erases were silently skipped in tests.
+- **07FE does not announce `mem-read` `[H]`:** the `static-image` mod answers with the fixed mask `CAP_EXT_IMAGE` even when `mem-read` is built in. The app confirms mem-read with one 8-byte 07F0 read on Fogg firmwares (`BleManager.probeMemRead`). Do not gate features on the 07FE bit alone.
+- **Struct offsets differ between models `[L]`:** porting is not only base addresses. The Thunder's `GUI+596` / `GUI+5224` are `GUI+528` / `GUI+4308` in the Kronos Quantum (doc 10). A target line copied from another model without checking is wrong.
 - **GUI glyphs (`jlufw-gui`):** `egui`'s default font lacks Unicode symbols `>= U+2600`; use plain ASCII in GUI labels.

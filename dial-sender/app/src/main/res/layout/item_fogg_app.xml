@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One app in the store screen: name, details, one action. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    style="?attr/foggRowStyle">
+    <LinearLayout style="@style/Fogg.Row.Column">
+        <TextView android:id="@+id/txtAppName" style="@style/Fogg.Row.Title" android:text=""/>
+        <TextView android:id="@+id/txtAppInfo" style="@style/Fogg.Row.Subtitle" android:text=""/>
+    </LinearLayout>
+    <Button
+        android:id="@+id/btnAppAction"
+        style="?attr/foggButtonGhostStyle"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:minHeight="40dp"
+        android:text=""/>
+</LinearLayout>

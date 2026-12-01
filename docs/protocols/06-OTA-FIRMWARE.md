@@ -475,3 +475,43 @@ Platform-specific internals map onto these states via the status codes defined i
 8. **Concurrent OTA prevention:** The base class (`oIX0oI.java`) must ensure only one
    OTA session is active at a time. Calling `startOTA` while status is 3, 4, or 5 should
    be a no-op or return an error.
+
+---
+
+## 13. Where the Official App Gets Firmware (Manufacturer Server)
+
+Read in the decompiled `com.szabh.smable3` (`FirmwareRepairJActivity.checkFirmware`,
+`RequestBodyKt.getCheckFirmwareVersionBody`, `network/FirmwareVersionLatest`). The live server was queried on
+2026-11-30.
+
+**Request:**
+- `POST https://api.iot-solution.net/kotlinweb/ble_firmware_version/latest`.
+- Encoding: `application/x-www-form-urlencoded`.
+- No account, token or signature: the app's HTTP client only adds a logging interceptor.
+
+| Field | Official app sends | Needed |
+|---|---|---|
+| `bleName` | device-info `mBleName` (`Kronos Thunder`) | yes |
+| `flag` | device-info `mFirmwareFlag` (`G6_NEW_Kronos_Thunder`) | yes; an unknown flag gives `{"code":3004,"mesg":"Firmware information does not exist"}` |
+| `version` | `"0"` in *Repair* (the latest), the watch's version in *Upgrade* | `"0"` |
+| `macAddress` | the watch's MAC without `:` | **no**: sent empty, the answer is the same |
+| `androidVersion`, `appPlatform` (`0`), `projectId` (`2`), `uiPackVersion`, `valid` (`N` in Repair) | app values | as listed |
+
+**Answer:**
+- `{"code":0,"data":{"fileName","fileSize","fileUrl","version",…}}`.
+- `fileUrl` points to `https://api-oss.iot-solution.net/firmwareVersion/<fileName>`, a plain HTTPS download with no authentication.
+- For the Kronos Thunder: `1719889918330_Kronos_Thunder_V006_CC1165W_ota_release_2406261037.ufw`, 2,003,744 B, version `0.0.6`.
+- SHA-256 `a99d72f1f53ea804c0cc86fa059585f0ac703384dd74d025d2480ea8415200ee`, byte-for-byte the file this project uses `[H]`.
+
+**Not available from the server:**
+- `ble_extra_pack_version/latest_ui` and `/latest_font` answer an empty list for the Kronos Thunder.
+- The UI pack and the font cannot be recovered from the manufacturer: a dump of the watch's own external flash (`jlufw ble backup`) is the only copy.
+
+**In Fogg:** *Device → Firmware → Download the original* (`ble/VendorFirmware.java`).
+1. Asks the user once.
+2. Sends only the model.
+3. Downloads only HTTPS `.ufw` files from `api-oss.iot-solution.net`, of exactly the announced size.
+4. Keeps a copy so *Repair* works offline.
+5. Checks the file with `UfwFile.check` (CRCs and model mark) before the usual RCSP update.
+
+Tests: `VendorFirmwareTest`, against the server's real answer.

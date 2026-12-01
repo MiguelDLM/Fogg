@@ -8,3 +8,6 @@ description = "Core library for reading/writing JieLi .ufw firmware containers (
 
 [lib]
 path = "src/lib.rs"
+
+[dependencies]
+sha2 = "0.10"
