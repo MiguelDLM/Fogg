@@ -77,6 +77,8 @@ pub struct Cpu<T> {
     pub profile: Option<HashMap<u32, u64>>,
     /// Set by a hook that would block: the running task stops there and can be resumed.
     pub blocked: bool,
+    /// The lowest SP seen since it was last reset (stack depth of a call: set it to u32::MAX first).
+    pub sp_min: u32,
 }
 
 /// What a call does in a probed run (see [`Probe`]).
@@ -203,6 +205,7 @@ impl<T> Cpu<T> {
             budget: 50_000_000,
             io: HashMap::new(),
             recent: [0; 32],
+            sp_min: u32::MAX,
             calls: Vec::new(),
             probe: None,
             profile: None,
@@ -468,6 +471,7 @@ impl<T> Cpu<T> {
     fn step(&mut self) -> Result<(), String> {
         let at = self.pc;
         self.recent[(self.steps & 31) as usize] = at;
+        self.sp_min = self.sp_min.min(self.r[SP as usize]);
         if let Some(p) = &mut self.probe {
             p.seen.insert(at);
         }

@@ -85,7 +85,6 @@ fn reply_and_stop(c: &mut Core) -> Result<(), String> {
 }
 
 struct Model {
-    name: String,
     p: Profile,
     w: Watch,
     rx_frame: u32,
@@ -93,7 +92,6 @@ struct Model {
 
 /// The model's firmware with mem-read built in by its draft target; `notes` says what did not come from it.
 fn modded(dir: &Path, wrong_slot: bool, notes: &mut Vec<String>) -> Result<Model, String> {
-    let name = dir.file_name().unwrap().to_string_lossy().to_string();
     let p = profile(&dir.join("profile.txt"));
     let fw = Firmware::open(dir.join("firmware.ufw")).map_err(|e| e.to_string())?;
     let tc = jlufw_mods::find_toolchain(&Path::new(ROOT).join("sdk-build/toolchain")).ok_or("no toolchain")?;
@@ -154,7 +152,7 @@ fn modded(dir: &Path, wrong_slot: bool, notes: &mut Vec<String>) -> Result<Model
     w.put(p.gui + p.resp, RESP);
     w.put(p.gui + p.resp + 4, 4096);
     w.put(p.gui + p.link, 1);
-    Ok(Model { name, p, w, rx_frame })
+    Ok(Model { p, w, rx_frame })
 }
 
 /// A read request (op 0x10) of key `07xx` through the firmware's own frame handling: the answer's bytes.

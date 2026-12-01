@@ -66,6 +66,26 @@ fn lcd_state(c: &mut Core) -> Result<(), String> {
     Ok(())
 }
 
+thread_local!(static MOD_CODE: RefCell<Vec<(u32, u32)>> = const { RefCell::new(Vec::new()) });
+
+// Set while the test hands a 07xx file block (a BLE write) to the firmware's frame handler.
+std::thread_local!(static IN_BLE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
+
+/// A mod that read the external flash between fw_ext_flash_open and _close (flag GUI+148), from a BLE
+/// handler, left the watch spinning on a lock until its watchdog fired (07F4 install, 2026-12-01: 0706
+/// dump, PC in the flash driver's RAM code, caller app-host's install) [H]. The emulator runs no second
+/// core and no such lock, so it fails the test instead. The firmware's own reads while open (its UI
+/// task) are not this case and are not flagged.
+fn read_while_open(c: &mut Core) -> Result<(), String> {
+    let in_mod = |a: u32| MOD_CODE.with(|m| m.borrow().iter().any(|&(s, e)| a >= s && a < e));
+    let by_mod = in_mod(c.r[jlufw_emu::ir::RETS as usize]) || c.calls.iter().any(|&(t, r)| in_mod(t) || in_mod(r));
+    // While the firmware hands a 07xx file block to the mods (a BLE write), not a query or the UI.
+    if by_mod && IN_BLE.with(|b| b.get()) {
+        return Err(format!("a mod read the ext flash in a BLE write handler (from {:#x})", c.r[jlufw_emu::ir::RETS as usize]));
+    }
+    Ok(())
+}
+
 fn capture_tx(c: &mut Core) -> Result<(), String> {
     let (n, d) = (c.arg(0)? as usize, c.r[3]);
     let b = if n > 0 && d != 0 { c.bytes(d, n)? } else { vec![] };
@@ -121,7 +141,9 @@ fn send(w: &mut Watch, file: &[u8], stop: usize) -> Vec<u8> {
         body.extend_from_slice(&(file.len() as u32).to_be_bytes());
         body.extend_from_slice(&(off as u32).to_be_bytes());
         body.extend_from_slice(&file[off..end]);
+        IN_BLE.with(|b| b.set(true));
         let ack = deliver(w, fapp::KEY, &sma_frame(body));
+        IN_BLE.with(|b| b.set(false));
         acks.push(ack.first().copied().unwrap_or(0xEE));
         if acks.last() != Some(&0) {
             break;
@@ -228,6 +250,7 @@ fn app_store_install_run_remove_and_never_outside_the_store() {
     let work = std::env::temp_dir().join(format!("apphost-{}", std::process::id()));
     let rep = jlufw_mods::build(&mut app, &target, &ms, &["EN".into(), "ES".into()], &tc, &work).unwrap();
     eprintln!("mods placed: {:?}", rep.placed);
+    MOD_CODE.with(|m| *m.borrow_mut() = rep.placed.iter().map(|(_, o, n)| (0x0600_0120 + *o as u32, 0x0600_0120 + (*o + *n) as u32)).collect());
 
     let mut w = Watch::new(&app, cfg.clone(), &tc.join("pi32v2/bin"))
         .or_else(|_| Watch::new(&app, cfg.clone(), &tc.join("bin")))
@@ -259,6 +282,7 @@ fn app_store_install_run_remove_and_never_outside_the_store() {
     w.cpu.hooks.insert(0x0600_465C, log_write);
     w.cpu.hooks.insert(0x0600_48FC, log_erase);
     w.cpu.hooks.insert(0x0612_711C, log_ioctl);
+    w.cpu.observers.insert(0x0600_45D8, read_while_open);
     let before = w.cpu.host.ext.clone();
     w.cpu.write(0x15_8058 + 1077, &[0]).unwrap(); // list menu
 
@@ -289,13 +313,29 @@ fn app_store_install_run_remove_and_never_outside_the_store() {
     assert_eq!(send(&mut w, &blob, 2000), [0, 0], "first two blocks taken");
     assert!(list(&mut w).is_empty(), "a cut transfer installs nothing");
     assert_eq!(mem(&mut w).used, 0, "and takes no space");
-    let mut bad = blob.clone();
+    // A block without ALLOC first, or out of order, is refused (the watch reads no flash to check it).
+    assert_eq!(send(&mut w, &blob, usize::MAX)[0], 0x13, "no reservation: refused");
+    // A corrupt image (valid frames, wrong bytes): the transfer completes, but the watch checks the CRC
+    // before it runs anything, so it never runs; it is then removed.
+    let (st, at) = alloc(&mut w, &notas);
+    assert_eq!((st, at), (0, STORE_START));
+    let mut bad = notas.install_blob(at);
     let n = bad.len();
     bad[n - 10] ^= 0x55;
     let acks = send(&mut w, &bad, usize::MAX);
-    assert_eq!(*acks.last().unwrap(), 0x15, "corrupt image: CRC refused on the last block: {acks:?}");
+    assert!(acks.iter().all(|&a| a == 0), "corrupt image transferred: {acks:?}");
+    w.map_ext_code(at, notas.total() as usize).unwrap();
+    open_launcher(&mut w);
+    tap(&mut w, 233, ROW_Y0 + 20);
+    assert_eq!(mode(&w), 3, "a corrupt app is refused before it runs");
+    w.key(21, 1).unwrap();
+    w.tick(300).unwrap();
+    w.load_window(MENU_WIN).unwrap();
+    w.tick(150).unwrap();
+    assert_eq!(remove(&mut w, at), 0, "and removed");
     assert!(list(&mut w).is_empty());
     for forged in [STORE_START - 0x1000, STORE_END - 0x1000, 0x2_2000, STORE_START + 0x800] {
+        assert_eq!(alloc(&mut w, &notas).0, 0);
         let acks = send(&mut w, &notas.install_blob(forged), usize::MAX);
         assert!(acks[0] == 0x12 || acks[0] == 0x16, "install at {forged:#x} must be refused: {acks:?}");
         assert_eq!(acks.len(), 1);
@@ -320,7 +360,8 @@ fn app_store_install_run_remove_and_never_outside_the_store() {
                [(a1, "Notas", 1), (a2, "Notas 2", 2)]);
     let m = mem(&mut w);
     assert_eq!((m.apps, m.used), (2, 0x4000));
-    // Installing on top of an installed app is refused.
+    // Installing on top of an installed app is refused: the reservation is elsewhere.
+    assert_eq!(alloc(&mut w, &notas).0, 0);
     assert_eq!(send(&mut w, &notas.install_blob(a1), usize::MAX), [0x12]);
 
     // 4. Open the first app from the launcher: it draws, its timer runs, the crown turns pages.
@@ -379,7 +420,8 @@ fn app_store_install_run_remove_and_never_outside_the_store() {
     assert_eq!(remove(&mut w, a1), 0);
     assert_eq!(remove(&mut w, a1), 5, "already gone");
     assert_eq!(list(&mut w).iter().map(|e| e.addr).collect::<Vec<_>>(), [a2]);
-    assert_eq!(alloc(&mut w, &notas), (0, a1), "first gap again");
+    let got = alloc(&mut w, &notas);
+    assert_eq!(got, (0, a1), "first gap again");
 
     // 8. Fill the store: the memory report and the validator agree, and the last one is refused.
     let mut n = 1;
