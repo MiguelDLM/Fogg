@@ -16,10 +16,30 @@ const PATCHES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../patches/thu
 const APP_VA: u32 = 0x0600_0120;
 const GUI: u32 = 0x15_BBF0;
 const PKT: u32 = 0x4F_4000;
+const NOTAS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../apps/notas/build/notas.fapp");
 
 fn mark(c: &mut Core) -> Result<(), String> {
     let pc = c.pc;
     c.host.log.push(format!("MOD{pc:08x}"));
+    Ok(())
+}
+
+std::thread_local!(static MOD_CODE: std::cell::RefCell<Vec<(u32, u32)>> = const { std::cell::RefCell::new(Vec::new()) });
+
+// Set while the test hands a 07xx file block (a BLE write) to the firmware's frame handler.
+std::thread_local!(static IN_BLE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
+
+/// A mod that read the external flash between fw_ext_flash_open and _close (flag GUI+148), from a BLE
+/// handler, left the watch spinning on a lock until its watchdog fired (07F4 install, 2026-12-01: 0706
+/// dump) [H]. The emulator runs no second core and no such lock, so it fails the test instead. Only
+/// reads made from the patch's own bytes count; the firmware's UI reads while open in its own task.
+fn read_while_open(c: &mut Core) -> Result<(), String> {
+    let in_mod = |a: u32| MOD_CODE.with(|m| m.borrow().iter().any(|&(s, e)| a >= s && a < e));
+    let by_mod = in_mod(c.r[jlufw_emu::ir::RETS as usize]) || c.calls.iter().any(|&(t, r)| in_mod(t) || in_mod(r));
+    // While the firmware hands a 07xx file block to the mods (a BLE write), not a query or the UI.
+    if by_mod && IN_BLE.with(|b| b.get()) {
+        return Err(format!("a mod read the ext flash in a BLE write handler (from {:#x})", c.r[jlufw_emu::ir::RETS as usize]));
+    }
     Ok(())
 }
 
@@ -46,6 +66,26 @@ fn sma_crc16(d: &[u8]) -> u16 {
 fn query(w: &mut Watch, key: u16, data: &[u8]) -> Vec<u8> {
     let mut body = vec![(key >> 8) as u8, key as u8, 0x10];
     body.extend_from_slice(data);
+    deliver(w, key, body)
+}
+
+/// Block `off` of a 07xx file (1018 B blocks, as the phone sends them): the ack code.
+fn block(w: &mut Watch, key: u16, file: &[u8], off: usize) -> u8 {
+    let end = (off + 1018).min(file.len());
+    let mut body = vec![(key >> 8) as u8, key as u8, 0x00, 0x00];
+    body.extend_from_slice(&(file.len() as u32).to_be_bytes());
+    body.extend_from_slice(&(off as u32).to_be_bytes());
+    body.extend_from_slice(&file[off..end]);
+    IN_BLE.with(|b| b.set(true));
+    let ack = deliver(w, key, body).first().copied().unwrap_or(0xEE);
+    IN_BLE.with(|b| b.set(false));
+    ack
+}
+
+/// How deep the stack went (bytes) in the last delivered frame.
+static DEPTH: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+fn deliver(w: &mut Watch, key: u16, body: Vec<u8>) -> Vec<u8> {
     let crc = sma_crc16(&body);
     let mut f = vec![0xAB, 0x01];
     f.extend_from_slice(&(body.len() as u16).to_be_bytes());
@@ -54,7 +94,10 @@ fn query(w: &mut Watch, key: u16, data: &[u8]) -> Vec<u8> {
     w.cpu.write(PKT, &f).unwrap();
     w.put(GUI + 604, PKT);
     w.cpu.host.log.clear();
+    let sp = w.cpu.r[jlufw_emu::ir::SP as usize];
+    w.cpu.sp_min = u32::MAX;
     w.cpu.call(0x0604_78D4, &[PKT, f.len() as u32]).unwrap();
+    DEPTH.store(sp - w.cpu.sp_min, std::sync::atomic::Ordering::Relaxed);
     let tag = format!("TX{key:04x}:");
     let hex = w.cpu.host.log.iter().find_map(|l| l.strip_prefix(&tag).map(str::to_string)).unwrap_or_default();
     (0..hex.len() / 2).map(|i| u8::from_str_radix(&hex[2 * i..2 * i + 2], 16).unwrap()).collect()
@@ -76,6 +119,7 @@ fn published_patches_rebuild_boot_and_answer() {
     assert!(!files.is_empty(), "no published patch for thunder_v006");
     for path in files {
         let p = Patch::parse(&std::fs::read(&path).unwrap()).unwrap();
+        MOD_CODE.with(|m| m.borrow_mut().clear());
         // The rebuild checks both hashes: the OEM file it is for and the firmware it must give.
         let ufw = p.apply(&oem).unwrap();
         assert_eq!(fpatch::sha256(&ufw), p.result_sha256);
@@ -94,6 +138,7 @@ fn published_patches_rebuild_boot_and_answer() {
             match o {
                 Op::Copy { len, .. } => pos += len,
                 Op::Lit(b) => {
+                    MOD_CODE.with(|m| m.borrow_mut().push((APP_VA + pos, APP_VA + pos + b.len() as u32)));
                     for a in (pos & !1..pos + b.len() as u32).step_by(2) {
                         w.cpu.observers.insert(APP_VA + a, mark);
                         watched += 1;
@@ -110,6 +155,7 @@ fn published_patches_rebuild_boot_and_answer() {
         assert_eq!(ran, 0, "patch code ran at boot");
 
         w.cpu.hooks.insert(0x0600_1044, capture_tx);
+        w.cpu.observers.insert(0x0600_45D8, read_while_open);
         // mem-read: 4 bytes of RAM (region 2) — the backup path.
         let r = query(&mut w, 0x07F0, &[2, 0, 0x15, 0xBB, 0xF0, 0, 4]);
         assert!(r.len() == 12 && r[0] == 0, "mem-read: {r:02x?}");
@@ -120,5 +166,35 @@ fn published_patches_rebuild_boot_and_answer() {
         let r = query(&mut w, 0x07F4, &[1]);
         let m = jlufw::fapp::Memory::parse(&r).expect("07F4 MEM");
         assert_eq!((m.apps, m.used), (0, 0));
+        let depth = || DEPTH.load(std::sync::atomic::Ordering::Relaxed);
+        eprintln!("{}: stack 07F4 MEM {} B", p.name, depth());
+
+        // An app installed on this very firmware, as the phone does it (ALLOC, then the blocks).
+        let notas = std::fs::read(NOTAS).map(|d| jlufw::fapp::Package::parse(&d).unwrap());
+        if let Ok(notas) = notas {
+            let mut q = vec![3u8];
+            q.extend(notas.total().to_be_bytes());
+            q.extend(notas.ram_size.to_be_bytes());
+            let r = query(&mut w, 0x07F4, &q);
+            assert_eq!(r[0], 0, "ALLOC: {r:02x?}");
+            let addr = u32::from_be_bytes(r[1..5].try_into().unwrap());
+            let blob = notas.install_blob(addr);
+            let mut off = 0;
+            while off < blob.len() {
+                let ack = block(&mut w, 0x07F4, &blob, off);
+                eprintln!("{}: 07F4 block at {off}: ack {ack}, stack {} B", p.name, depth());
+                assert_eq!(ack, 0);
+                off += 1018;
+            }
+            let r = query(&mut w, 0x07F4, &[1]);
+            assert_eq!(jlufw::fapp::Memory::parse(&r).unwrap().apps, 1, "installed");
+        } else {
+            eprintln!("SKIPPED install: {NOTAS} not built (apps/sdk/build.py)");
+        }
+        // For comparison, a 07F1 image block (static-image), which the watch takes [H].
+        let mut img = b"IMG1".to_vec();
+        img.extend(vec![0u8; 2044]);
+        block(&mut w, 0x07F1, &img, 0);
+        eprintln!("{}: stack 07F1 block {} B", p.name, depth());
     }
 }

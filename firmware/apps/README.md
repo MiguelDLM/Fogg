@@ -5,7 +5,7 @@ Apps installed and removed over Bluetooth, with no firmware flash, through the `
 slot of the menu (row 20) as the **Apps** launcher, so the image viewer (Blood Pressure) and Doom
 (Stock Market) stay.
 
-Status: **verified end to end in `jlufw-emu` `[T]`** (`tests/app_host.rs`). Not yet on the watch.
+Status: verified end to end in `jlufw-emu` `[T]` (`tests/app_host.rs`), and **on the watch `[H]`** (2026-12-01): installed from the phone, from the published store, listed and removed. Opening the app on the watch has not been checked yet.
 
 ```bash
 python3 sdk/build.py notas                   # -> notas/build/notas.fapp
@@ -29,9 +29,12 @@ jlufw ble apps <MAC> remove 0xf81000 --yes
   - Each app shows **Instalar**, **Actualizar** (the watch has an older version: it is removed, with what it kept, then the new one is installed), **Instalada**, or why it cannot be installed now.
   - Each app shows **Instalar**, **Instalada** (same `app_id`), or why it cannot be installed now, from the same validator as the watch (`FoggApps.Memory.refuse`).
 - **Install flow:** `ALLOC` → relocate to that address → `07F4` file with progress → the list again.
+  - `ALLOC` reserves the place in the watch's state word (`fw_bp_ram[0]`), and the blocks must land there, in order.
+  - The block handler reads no flash: on the watch that hung it (AGENTS.md).
+  - An image whose CRC does not match is never run: the launcher checks it before opening the app. A cut transfer leaves nothing installed.
 - **Code:** `ble/FoggApps.java` (port of `jlufw::fapp`) and the `07F4` query queue in `BleManager` (`queryAppStore`, one query in flight, 6 s timeout).
 - **Tests:** `FoggAppsTest` checks that the Java install blob of `notas.fapp` is byte-for-byte the one the Rust tool makes (`jlufw fapp notas.fapp 0xF83000 out.bin`), which the emulator test installs and runs. It also covers CRC, header, validator and answers `[T]`.
-- **Not yet seen on a phone:** the screen is built and unit-tested, but has not been opened on a device.
+- **Seen on a phone `[H]`:** Galaxy A55 with the Thunder, 2026-12-01: memory card, store list, install and the installed list.
 
 ## Publishing: the store is this repository
 
@@ -68,7 +71,7 @@ python3 sdk/store.py out/ --key key.pem --previous https://migueldlm.github.io/F
 The last checked index and its packages are cached for use offline. The download is a plain GET of public files: nothing about the user or the watch is sent.
 
 `[T]`: `FoggStoreTest`, including an index made by `store.py` and signed by `openssl`.
-**Not yet:** published (it needs the secret and a push to `main`), nor seen with a watch that has `app-host`.
+Published 2026-12-01 (index serial 1) and used from the phone with the watch `[H]`.
 
 ## Writing an app
 

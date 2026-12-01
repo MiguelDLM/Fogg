@@ -20,9 +20,9 @@
         "app-host"
       ],
       "file": "thunder_v006/es-en.fpatch",
-      "size": 120901,
-      "sha256": "cb0e5e25176fa74e42f9ce05d01e4ece44ca3b376cf9c862f52a7de4733b292b",
-      "result_sha256": "d0c5b7b4c28726978fd4f860a09e63cce1b3901709cfedd7a38e621efc005412"
+      "size": 120924,
+      "sha256": "2d7ff4b5a1144f075e9a520b4a618f360c3597e52a60307a48fc4c21793719f5",
+      "result_sha256": "f221232f9fd5bf587f2da848ee0f5f158cbc096ae67bd4bacaa20e1e4700babf"
     },
     {
       "id": "thunder_v006/intl",
@@ -55,9 +55,9 @@
         "app-host"
       ],
       "file": "thunder_v006/intl.fpatch",
-      "size": 56573,
-      "sha256": "4bc7bbe8c783744d7549a1e6dd7d01deb42eb77036f1fd73cf9c946a2ef6098f",
-      "result_sha256": "234b41478db3d79bc1479484ba5366b374851c7739aa1474ece8da046bd4555e"
+      "size": 56596,
+      "sha256": "1de5c50cf2c5b0daf51dae18b8c6857e5811fa99e20f854c559202721684ebb1",
+      "result_sha256": "cb5e8811aee72d7adeb3140beffa14880edb6c8947555a4ea42189ea3f9cea9f"
     }
   ]
 }

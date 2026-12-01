@@ -67,7 +67,7 @@ typedef struct {
 enum { F_EXIT = 1, F_AWAKE = 2 };
 
 static u32 mode(void) { return (fw_bp_ram[0] & 0xFF000000u) == HOST_TAG ? fw_bp_ram[0] & 0xFF : 0; }
-static u32 top_row(void) { return (fw_bp_ram[0] >> 8) & 0xFFFF; }
+static u32 top_row(void) { return (fw_bp_ram[0] & 0xFF000000u) == HOST_TAG ? (fw_bp_ram[0] >> 8) & 0xFFFF : 0; }
 static void set_state(u32 m, u32 top) { fw_bp_ram[0] = HOST_TAG | (top & 0xFFFF) << 8 | m; }
 static scratch_t *scratch(void) { return (scratch_t *)fw_bp_ram[1]; }
 static void *app_ram(void) { return (u8 *)fw_bp_ram[1] + sizeof(scratch_t); }
@@ -123,7 +123,10 @@ static int in_store(u32 addr, u32 n)
 
 static u32 round_sector(u32 n) { return (n + SECTOR - 1) & ~(SECTOR - 1); }
 
-// The only ways this mod changes the flash. Callers hold fw_ext_flash_open().
+// The only ways this mod changes the flash. Callers hold fw_ext_flash_open(), and never read the flash
+// while they hold it: on the watch, an install that read headers between open and close stopped the
+// watch before its first write (2026-12-01, the store left all 0xFF) [H]; the emulator does not model
+// that state (GUI+148). Every read happens with the flash closed.
 static int store_erase(u32 addr)
 {
     if ((addr & (SECTOR - 1)) || !in_store(addr, SECTOR)) {
@@ -255,14 +258,26 @@ static int overlaps_valid_step(u32 addr, const fapp_store_hdr_t *h, void *ctx)
     return 0;
 }
 
-static int retire_pending_step(u32 addr, const fapp_store_hdr_t *h, void *ctx)
+// An install in progress lives in fw_bp_ram[0] (no RAM of its own; [1] and [2] belong to a running
+// app), under its own tag: mode() reads it as 0, so the launcher, if it is on screen, still lists the
+// installed apps (from row 0) and the install is refused only while an app runs.
+//   RESV_TAG: ALLOC reserved `sectors` sectors at sector `idx` of the store (bits 9..15, 16..22).
+//   INST_TAG: blocks 0..next-1 (1018 B each, as phones send them) are written at sector `idx`.
+#define RESV_TAG 0xFC000000u
+#define INST_TAG 0xFB000000u
+#define BLOCK 1018u
+static u32 inst_tag(void) { return fw_bp_ram[0] & 0xFF000000u; }
+static u32 inst_idx(void) { return (fw_bp_ram[0] >> 9) & 0x7F; }
+static u32 inst_next(void) { return fw_bp_ram[0] & 0x1FF; }
+static u32 resv_sectors(void) { return (fw_bp_ram[0] >> 16) & 0x7F; }
+static void inst_set(u32 tag, u32 idx, u32 low) { fw_bp_ram[0] = tag | (idx & 0x7F) << 9 | (low & 0x1FF); }
+static void resv_set(u32 idx, u32 sectors) { fw_bp_ram[0] = RESV_TAG | (sectors & 0x7F) << 16 | (idx & 0x7F) << 9; }
+
+// A header's state word (from RAM, as every write source here).
+static int set_state_word(u32 addr, u32 state)
 {
-    (void)ctx;
-    if (h->state == FAPP_STATE_PENDING) {
-        static const u32 Z = FAPP_STATE_DELETED;
-        store_write(addr, &Z, 4);
-    }
-    return 0;
+    u32 v = state;
+    return store_write(addr, &v, 4);
 }
 
 // --- The running app ---
@@ -795,9 +810,14 @@ void on_io_read(u32 key, u32 op, fw_resp_t *r)
     } else if (cmd == CMD_ALLOC && len >= 9) {
         u32 size = be32(d + 1), ram = be32(d + 5);
         memory(&m, size);
-        u32 st = ram > FAPP_RAM_MAX ? ST_TOO_MUCH_RAM
+        u32 st = mode() == MODE_RUNNING ? ST_RUNNING
+               : ram > FAPP_RAM_MAX ? ST_TOO_MUCH_RAM
                : size < FAPP_HDR_SIZE + sizeof(fapp_t) ? ST_BAD
                : !m.first_fit ? ST_NO_SPACE : ST_OK;
+        if (st == ST_OK) {
+            // The place the next 07F4 file must land on (install() reads no flash to check it).
+            resv_set((m.first_fit - STORE_START) / SECTOR, round_sector(size) / SECTOR);
+        }
         fw_resp_u8(r, st);
         fw_resp_u32(r, st == ST_OK ? m.first_fit : 0);
         fw_resp_u32(r, m.largest);
@@ -808,9 +828,8 @@ void on_io_read(u32 key, u32 op, fw_resp_t *r)
                : !in_store(addr, SECTOR) || !read_hdr(addr, &h) || h.state != FAPP_STATE_VALID ? ST_NOT_FOUND
                : mode() == MODE_RUNNING ? ST_RUNNING : ST_OK;
         if (st == ST_OK) {
-            static const u32 Z = FAPP_STATE_DELETED;
             fw_ext_flash_open();
-            st = store_write(addr, &Z, 4) ? ST_OK : ST_BAD;
+            st = set_state_word(addr, FAPP_STATE_DELETED) ? ST_OK : ST_BAD;
             fw_ext_flash_close();
         }
         fw_resp_u8(r, st);
@@ -826,68 +845,64 @@ static u32 rd_u32_le(const u8 *p)
     return (u32)p[0] | ((u32)p[1] << 8) | ((u32)p[2] << 16) | ((u32)p[3] << 24);
 }
 
-static int pending_step(u32 addr, const fapp_store_hdr_t *h, void *ctx)
+// First block, from its own bytes: a complete header for the reserved place, and an app image after it.
+static u32 check_first(u32 total, const u8 *data, u32 len)
 {
-    if (h->state == FAPP_STATE_PENDING) {
-        *(u32 *)ctx = addr;
-        return 1;
-    }
-    return 0;
-}
-
-// First block: the header must be complete, ours, and land on free sectors of the store.
-static u32 begin(u32 total, const u8 *data, u32 len)
-{
-    if (len < FAPP_HDR_SIZE) {
-        return ACK_HEADER;
-    }
     fapp_store_hdr_t h;
-    const u8 *t = (const u8 *)&h;
-    copy(&h, data, FAPP_HDR_SIZE);
-    if (h.state != FAPP_STATE_PENDING || h.magic != FAPP_HDR_MAGIC || h.abi != FAPP_ABI ||
-        h.hdr_crc != crc32_update(0, t + 4, FAPP_HDR_SIZE - 8) || h.total != total ||
-        total < FAPP_HDR_SIZE + sizeof(fapp_t) || (h.addr & (SECTOR - 1))) {
+    fapp_t f;
+    if (len < FAPP_HDR_SIZE + sizeof f) {
         return ACK_HEADER;
     }
-    if (h.ram_size > FAPP_RAM_MAX || !in_store(h.addr, round_sector(total))) {
+    copy(&h, data, FAPP_HDR_SIZE);
+    copy(&f, data + FAPP_HDR_SIZE, sizeof f);
+    if (h.state != FAPP_STATE_PENDING || h.magic != FAPP_HDR_MAGIC || h.abi != FAPP_ABI ||
+        h.hdr_crc != crc32_update(0, (const u8 *)&h + 4, FAPP_HDR_SIZE - 8) || h.total != total ||
+        total < FAPP_HDR_SIZE + sizeof f || f.magic != FAPP_MAGIC || f.abi != FAPP_ABI || f.ram_size != h.ram_size) {
+        return ACK_HEADER;
+    }
+    if (h.ram_size > FAPP_RAM_MAX || h.addr != STORE_START + inst_idx() * SECTOR ||
+        round_sector(total) > resv_sectors() * SECTOR || !in_store(h.addr, round_sector(total))) {
         return ACK_TOO_BIG;
     }
-    u32 r[3] = { h.addr, h.addr + round_sector(total), 0 };
-    walk(overlaps_valid_step, r);
-    if (r[2]) {
-        return ACK_TOO_BIG;                 // would overwrite an installed app
-    }
-    walk(retire_pending_step, 0);           // one install at a time
     return ACK_OK;
 }
 
+// A 07F4 file block. Nothing here reads the external flash: on the watch, reading it from this handler
+// (BLE writes) stopped the watch before the first write, with the flash open or not (2026-12-01, 0706
+// dumps: caller install(), a core spinning on a lock in the flash driver's RAM code) [H]. This does what
+// static-image's 07F1 handler does, which works there: open, erase, write, close. The place was
+// checked by ALLOC (a query, where reads work) and the image's CRC is checked before it ever runs.
 static u32 install(u32 total, u32 offset, const u8 *data, u32 len)
 {
     if (mode() == MODE_RUNNING) {
         return ACK_RUNNING;
     }
-    if (offset > total || len > total - offset) {
+    if (offset > total || len > total - offset || len == 0) {
+        inst_set(0, 0, 0);
         return ACK_ORDER;
     }
-    u32 base = 0;
-    fw_ext_flash_open();
     if (offset == 0) {
-        u32 st = begin(total, data, len);
+        if (inst_tag() != RESV_TAG) {
+            return ACK_ORDER;               // no ALLOC first
+        }
+        u32 st = check_first(total, data, len);
         if (st != ACK_OK) {
-            fw_ext_flash_close();
+            fw_bp_ram[0] = 0;
             return st;
         }
-        base = ((const fapp_store_hdr_t *)data)->addr;
-    } else {
-        walk(pending_step, &base);
-        fapp_store_hdr_t h;
-        if (!base || !read_hdr(base, &h) || h.total != total) {
-            fw_ext_flash_close();
-            return ACK_ORDER;
-        }
+        inst_set(INST_TAG, inst_idx(), 0);
+    } else if (inst_tag() != INST_TAG || offset != inst_next() * BLOCK) {
+        fw_bp_ram[0] = 0;
+        return ACK_ORDER;
+    }
+    u32 base = STORE_START + inst_idx() * SECTOR;
+    if (!in_store(base + offset, len)) {
+        fw_bp_ram[0] = 0;
+        return ACK_TOO_BIG;
     }
     // Each sector is erased when the transfer first reaches it.
     u32 ok = 1;
+    fw_ext_flash_open();
     for (u32 s = offset & ~(SECTOR - 1); s < offset + len; s += SECTOR) {
         if (s >= offset) {
             ok &= store_erase(base + s);
@@ -895,16 +910,14 @@ static u32 install(u32 total, u32 offset, const u8 *data, u32 len)
     }
     ok &= store_write(base + offset, data, len);
     if (ok && offset + len == total) {
-        // Last block: whole, checked, then VALID; otherwise the entry is dropped.
-        fapp_store_hdr_t h;
-        const fapp_t *a = (const fapp_t *)(CPU_WINDOW + base + FAPP_HDR_SIZE);
-        int good = read_hdr(base, &h) && crc32_flash(base + FAPP_HDR_SIZE, total - FAPP_HDR_SIZE) == h.image_crc &&
-                   a->magic == FAPP_MAGIC && a->abi == FAPP_ABI && a->ram_size == h.ram_size;
-        static const u32 V = FAPP_STATE_VALID, Z = FAPP_STATE_DELETED;
-        store_write(base, good ? &V : &Z, 4);
-        ok = good;
+        ok &= set_state_word(base, FAPP_STATE_VALID);
     }
     fw_ext_flash_close();
+    if (!ok || offset + len == total) {
+        fw_bp_ram[0] = 0;
+    } else {
+        inst_set(INST_TAG, inst_idx(), inst_next() + 1);
+    }
     return ok ? ACK_OK : ACK_FLASH;
 }
 
