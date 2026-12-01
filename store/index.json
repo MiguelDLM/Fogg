@@ -1,0 +1,18 @@
+{
+ "format": 1,
+ "serial": 1,
+ "apps": [
+  {
+   "id": 1,
+   "name": "Notas",
+   "version": 1,
+   "abi": 1,
+   "ram": 8,
+   "size": 5444,
+   "about": "Text pages you browse with the crown and by touch.",
+   "about_es": "Páginas de texto que se recorren con la corona y tocando.",
+   "file": "notas-1.fapp",
+   "sha256": "556458c97017da7d3e88278807ba1a38f69dd0df7fa153fde5cc0a885b52f572"
+  }
+ ]
+}
