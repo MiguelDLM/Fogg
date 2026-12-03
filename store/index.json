@@ -1,7 +1,19 @@
 {
  "format": 1,
- "serial": 3,
+ "serial": 4,
  "apps": [
+  {
+   "id": 3844,
+   "name": "Mascota",
+   "version": 2,
+   "abi": 4,
+   "ram": 204,
+   "size": 1496,
+   "about": "Your virtual pet, fed by your steps. The phone app raises it; the watch shows it.",
+   "about_es": "Tu mascota virtual, que crece con tus pasos. La app del teléfono la cría; el reloj la muestra.",
+   "file": "mascota-2.fapp",
+   "sha256": "327ecb84742405d0a6f07bebbc432707afafcc441b0e76c788db1d9c621020a2"
+  },
   {
    "id": 1,
    "name": "Notas",
