@@ -3,6 +3,5 @@ id       0x00000F04
 version  2
 source   main.c
 data     32768      # header + the sprite(s) of the current stage, sent by the phone (8 sectors)
-dev      1          # until the phone side ships: needs a watch whose app-host is ABI 4
 about    Your virtual pet, fed by your steps. The phone app raises it; the watch shows it.
 about_es Tu mascota virtual, que crece con tus pasos. La app del teléfono la cría; el reloj la muestra.

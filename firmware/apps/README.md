@@ -131,8 +131,9 @@ The contract is [`sdk/fapp.h`](sdk/fapp.h); [`notas/`](notas/) is the example.
 - **What it is for:** sprites that change without reinstalling the app (Mascota: only the current stage's sprite is on the watch).
 - **ABIs:** the host reports 4 and runs every older app. An app declares the lowest ABI whose functions it calls (`FAPP_ABI_DATA` 2, `FAPP_ABI_KEYS` 3, `FAPP_ABI` 4); a higher one would be refused by an older host for nothing.
 
-## Mascota (`mascota/`, `dev` until it is published)
+## Mascota (`mascota/`, in the store from version 2)
 The virtual pet that the phone app raises with the user's steps (dial-sender, package `pet`). The watch only shows it.
+It needs a watch whose `app-host` is ABI 4 (the Fogg patches since 2026-12-03): on an older one the phone refuses it and says why. Its phone screen opens with **Gestionar** in *Apps del reloj*.
 - **Data** (sent by the phone, at most once a day plus the user's changes, only when the bytes change): a 128-byte header (`pet_hdr_t`: state, name, label already translated, where the sprite is) and the current sprite, RGBA5658-RLE scaled ×3. `data 32768`.
 - **Screen:** two pages turned with the crown. The pet (name, stage, sprite, streak) and its stats (mood, weight, strength, best streak, age). Grey background so the sprite's black outline shows. Animation in code: hop, breathing, sinking when sad, still at night, the egg wobbles, a tap makes it jump.
 - **Text:** a line of the watch's font takes ~50 px (34 px of glyph); boxes under 50 px clip accents and descenders `[H]`.
