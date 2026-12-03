@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="280" viewBox="0 0 240 280">
+<!-- Veloz: corredor inclinado en plena zancada (diseño original) -->
+<circle cx="150" cy="40" r="20" fill="#000"/>
+<path d="M164,30 L226,18 L172,50 Z" fill="#000"/>
+<g fill="none" stroke="#000" stroke-linecap="round" stroke-linejoin="round">
+<path d="M140,66 L104,150" stroke-width="30"/>
+<path d="M134,78 L176,112 L214,96" stroke-width="15"/>
+<path d="M128,84 L84,104 L48,82" stroke-width="15"/>
+<path d="M104,150 L160,190 L150,262" stroke-width="18"/>
+<path d="M100,150 L60,206 L14,214" stroke-width="18"/>
+</g></svg>

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="280" viewBox="0 0 240 280">
+<!-- Cristal: figura de prismas y púas (diseño original) -->
+<g fill="#000">
+<path d="M120,8 L140,40 L120,70 L100,40 Z"/>
+<path d="M80,80 L160,80 L150,170 L90,170 Z"/>
+<path d="M84,84 L36,20 L64,92 Z"/><path d="M156,84 L204,20 L176,92 Z"/>
+<path d="M82,96 L40,150 L30,210 L52,214 L62,160 L92,124 Z"/>
+<path d="M158,96 L200,150 L210,210 L188,214 L178,160 L148,124 Z"/>
+<path d="M30,210 L20,244 L44,226 Z"/><path d="M210,210 L220,244 L196,226 Z"/>
+<path d="M92,166 L118,166 L112,272 L84,272 Z"/><path d="M122,166 L148,166 L156,272 L128,272 Z"/>
+<path d="M108,96 L120,60 L132,96 Z"/>
+</g></svg>

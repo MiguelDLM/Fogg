@@ -104,6 +104,9 @@ The contract is [`sdk/fapp.h`](sdk/fapp.h); [`notas/`](notas/) is the example.
   - keep-awake, and exit back to the launcher.
 - **State:** no writable globals; `build.py` refuses them. State lives in `ram` (`ram_size` bytes of PSRAM, zeroed on open, at most 256 KB).
 - **Images:** `image NAME file.png` in `app.txt` gives `const fapp_image_t NAME` (RGB565) in `gen_images.h`.
+  - `image NAME file.png rle` stores it as **RGBA5658-RLE** (descriptor kind `0x31`): the PNG's alpha is kept and runs are compressed. A flat 240×280 silhouette with anti-aliased edges takes 10–14 KB, against 134 KB uncompressed `[T]` (`omnitrix_app.rs`).
+  - The kind is the firmware descriptor's code: bit 5 alpha, bits 3–4 RLE (`0x01`, `0x11`, `0x21`, `0x31`) `[L]` (`draw_image_at` `0x600B150`). The UI pack container's `0x02` / `0x12` are not: `0x12` is drawn as RGB565-RLE, and the image is missing `[E]`.
+- **Drawing cost:** each `fill_rect` and `image` is one GPU job. The firmware allocates it with `malloc` (`imb_malloc` `0x60091D8`, 184 B) and **resets the watch if the allocation fails** `[L]`. Keep the calls per frame bounded: draw shapes as images, not row by row.
 - **Input:** tap, press, move and release with coordinates; crown ±1; back. Returning 0 to back leaves the app.
 
 `build.py` links the app twice, 64 KB apart. Every 32-bit word that moves by exactly that much is an absolute address: pi32v2 loads addresses as `rX = imm32` `[L]`. The package lists those offsets, and the image is stored as if linked at 0. Any other difference between the two links stops the build.
@@ -120,6 +123,25 @@ The contract is [`sdk/fapp.h`](sdk/fapp.h); [`notas/`](notas/) is the example.
   jlufw ble apps <MAC> install diag/build/diag.fapp
   ```
   Read from the watch (and write into docs/05 with `[H]`): which physical button sends which key and event (also long presses), whether the middle one reaches the app as `FAPP_KEY` or only as the crown, `mag` type and state, whether `az` follows the wrist, and what each tone does.
+
+## Omnitrix (`omnitrix/`) `[T]` in the emulator, not yet on the watch
+Green silhouettes on black, picked with the crown, with an hourglass transition and a transformation flash. No text and no vibration.
+
+- **Controls:**
+  - logo → press the crown (key 23), tap or turn it: the first silhouette opens;
+  - **crown**: the hourglass closes over the silhouette, it changes, and the hourglass opens again. Steps that come during a transition add up, so a fast turn skips several;
+  - **press or tap**: transformation (the hourglass fills the screen with green, a flash, a fade) and back to the logo;
+  - **back**: from a silhouette to the logo; from the logo, out of the app. After 20 s without input, back to the logo.
+- **Silhouettes:** SVG in `omnitrix/siluetas/`. `render.py` turns them into green PNGs with alpha (Inkscape at 4×, averaged down), and `app.txt` packs them with `rle`. The PNGs are committed, so CI needs no Inkscape. The six bundled ones are original placeholders; 240×280, centred on the screen.
+- **Drawing:** a silhouette is one image, so one GPU job. The hourglass is a black mask over it, in bands of rows sized so the edge never steps more than 8 px. At most 117 jobs per frame (closing); 2 at rest `[E]`.
+- **Size:** image 83 KB (7 RLE images of 10–14 KB). Without anti-aliasing (alpha 0 / 255) they would take about 6–8 KB each.
+- **In the store** from version 1, or `jlufw ble apps <MAC> install omnitrix/build/omnitrix.fapp`.
+- **Pending on the watch `[H]`:**
+  - the frame rate (30 ms timer; the animations are timed by `ticks_ms`, so a slow frame skips ahead rather than slowing down);
+  - whether 117 jobs per frame fit in the heap;
+  - how many events one crown detent sends;
+  - whether key 23 arrives with event 1 on a click.
+- **Test:** `tests/omnitrix_app.rs`. `OMNITRIX_FRAMES=1` saves the whole sequence every 30 ms in `$TMPDIR/omnitrix/seq/`.
 
 ## Package (`.fapp`)
 | Offset | Field |

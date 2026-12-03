@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200">
+<!-- Reloj de arena dentro de un anillo -->
+<circle cx="100" cy="100" r="88" fill="none" stroke="#000" stroke-width="12"/>
+<path d="M42,38 L158,38 L104,100 L158,162 L42,162 L96,100 Z" fill="#000"/>
+</svg>

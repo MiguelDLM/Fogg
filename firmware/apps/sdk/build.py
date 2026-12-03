@@ -11,6 +11,8 @@ app.txt:
     version  1
     source   main.c           (one or more)
     image    ICON icon.png    (optional: `const fapp_image_t ICON` in gen_images.h, RGB565)
+    image    S1 s1.png rle    (RGBA5658-RLE: alpha kept, runs compressed; for flat shapes such as
+                               silhouettes, one GPU job per draw like any image)
     about    One line for the store (optional; about_es: the same in Spanish)
     data     16384            (optional, ABI 2: bytes for the app's data, which its phone companion sends)
 
@@ -72,8 +74,12 @@ def manifest(d):
         if k == "source":
             m["sources"].append(v)
         elif k == "image":
-            n, f = v.split()
-            m["images"].append((n, f))
+            p = v.split()
+            if len(p) == 2:
+                p.append("")
+            if len(p) != 3 or p[2] not in ("", "rle"):
+                sys.exit(f"app.txt: image {v!r}: NAME file.png [rle]")
+            m["images"].append(tuple(p))
         elif k in ("name", "id", "version"):
             m[k] = v
         elif k == "data":
@@ -112,6 +118,56 @@ def rgb565_image(name, png):
             f"static const fapp_image_t {name} = {{ {name}_data, {w}, {h}, 0x01 }};\n")
 
 
+def rle_row(px, out):
+    """One row of 3-byte pixels: 0x80|n + pixel repeats it n times, n + n pixels copies them (n <= 127).
+    The encoder of jlufw::uipack (runs of 2 or 3 and more, whichever is smaller)."""
+    def best(min_run):
+        o = bytearray()
+        n, i = len(px), 0
+        def run_at(i):
+            r = 1
+            while i + r < n and r < 127 and px[i + r] == px[i]:
+                r += 1
+            return r
+        while i < n:
+            r = run_at(i)
+            if r >= min_run:
+                o.append(0x80 | r)
+                o += px[i]
+                i += r
+            else:
+                s = i
+                while i < n and i - s < 127 and run_at(i) < min_run:
+                    i += 1
+                o.append(i - s)
+                o += b"".join(px[s:i])
+        return o
+    a, b = best(3), best(2)
+    out += b if len(b) < len(a) else a
+
+
+def rgba5658_rle_image(name, png):
+    from PIL import Image
+    im = Image.open(png).convert("RGBA")
+    w, h = im.size
+    blob = bytearray(4 * h)
+    for y in range(h):
+        px = []
+        for x in range(w):
+            r, g, b, a = im.getpixel((x, y))
+            v = (r >> 3) << 11 | (g >> 2) << 5 | b >> 3
+            px.append(bytes((a, v >> 8, v & 0xFF)) if a else b"\0\0\0")
+        off = len(blob)
+        rle_row(px, blob)
+        n = len(blob) - off
+        if off >= 1 << 21 or n >= 1 << 11:
+            sys.exit(f"{png}: too big for the RLE row table")
+        blob[4 * y:4 * y + 4] = (off | n << 21).to_bytes(4, "little")
+    body = ",".join(str(b) for b in blob)
+    return (f"static const unsigned char {name}_data[] __attribute__((aligned(4))) = {{{body}}};\n"
+            f"static const fapp_image_t {name} = {{ {name}_data, {w}, {h}, {len(blob)}u << 8 | 0x31 }};\n")
+
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     if len(args) != 1:
@@ -122,7 +178,8 @@ def main():
     out.mkdir(exist_ok=True)
     tc = toolchain()
 
-    gen = "#pragma once\n#include \"fapp.h\"\n" + "".join(rgb565_image(n, d / f) for n, f in m["images"])
+    gen = "#pragma once\n#include \"fapp.h\"\n" + "".join(
+        (rgba5658_rle_image if k == "rle" else rgb565_image)(n, d / f) for n, f, k in m["images"])
     (out / "gen_images.h").write_text(gen)
 
     objs = []

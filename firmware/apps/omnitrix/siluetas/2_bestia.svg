@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="280" viewBox="0 0 240 280">
+<!-- Bestia: cuadrúpedo con púas en el lomo y cola (diseño original) -->
+<g fill="#000">
+<ellipse cx="112" cy="150" rx="78" ry="40"/>
+<path d="M60,118 L72,88 L86,114 L100,80 L114,112 L128,82 L142,114 L156,90 L166,122 Z"/>
+<path d="M176,128 L214,104 L234,120 L232,140 L208,146 L222,160 L196,166 L176,160 Z"/>
+<path d="M50,176 L74,176 L70,244 L44,244 Z"/><path d="M84,182 L106,182 L104,244 L80,244 Z"/>
+<path d="M130,182 L152,182 L156,244 L132,244 Z"/><path d="M160,174 L184,170 L192,244 L166,244 Z"/>
+</g>
+<path d="M40,150 Q6,120 18,70" fill="none" stroke="#000" stroke-width="14" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="280" viewBox="0 0 240 280">
+<!-- Pulpo: cabeza grande con ojos y tentáculos (diseño original) -->
+<path fill="#000" fill-rule="evenodd" d="M120,20 C182,20 196,72 192,112 C188,150 160,162 120,162 C80,162 52,150 48,112 C44,72 58,20 120,20 Z M92,96 m-14,0 a14,14 0 1,0 28,0 a14,14 0 1,0 -28,0 Z M148,96 m-14,0 a14,14 0 1,0 28,0 a14,14 0 1,0 -28,0 Z"/>
+<g fill="none" stroke="#000" stroke-width="15" stroke-linecap="round">
+<path d="M70,150 Q30,190 44,236 Q52,262 24,266"/>
+<path d="M98,158 Q84,210 104,240 Q114,262 92,272"/>
+<path d="M142,158 Q156,210 136,240 Q126,262 148,272"/>
+<path d="M170,150 Q210,190 196,236 Q188,262 216,266"/>
+</g></svg>
