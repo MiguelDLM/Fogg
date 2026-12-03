@@ -57,7 +57,9 @@ typedef struct {
 } fapp_time_t;
 
 // An image inside the app: RGB565 (kind 0x01, big-endian, rows padded to 4 bytes) or RGBA5658
-// (0x02), or their RLE forms (0x11 / 0x12, size in bytes << 8 | kind). `data` must be 4-byte aligned.
+// (0x21), or their RLE forms (0x11 / 0x31, size in bytes << 8 | kind). `data` must be 4-byte aligned.
+// These are the firmware descriptor's codes: bit 5 = alpha, bits 3-4 = RLE (draw_image_at 0x600B150
+// [L]). The UI pack container's 0x02 / 0x12 (docs/ui_packages) are not: 0x12 draws as RGB565-RLE.
 typedef struct {
     const void *data;
     u16 w, h;

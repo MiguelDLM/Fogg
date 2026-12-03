@@ -1,0 +1,13 @@
+name     Omnitrix
+id       0x00000F03
+version  1
+source   main.c
+image    LOGO siluetas/logo.png rle
+image    S1 siluetas/1_coloso.png rle
+image    S2 siluetas/2_bestia.png rle
+image    S3 siluetas/3_alado.png rle
+image    S4 siluetas/4_cristal.png rle
+image    S5 siluetas/5_pulpo.png rle
+image    S6 siluetas/6_veloz.png rle
+about    Green silhouettes picked with the crown, hourglass transitions and a transformation flash.
+about_es Siluetas verdes que se eligen con la corona, transiciones de reloj de arena y destello de transformación.

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="280" viewBox="0 0 240 280">
+<!-- Coloso: bruto de hombros anchos y puños grandes (diseño original) -->
+<g fill="#000">
+<circle cx="120" cy="46" r="22"/>
+<path d="M58,78 L182,78 Q212,84 206,124 L172,178 L68,178 L34,124 Q28,84 58,78 Z"/>
+<path d="M40,92 Q8,122 14,196 L42,200 Q46,148 66,118 Z"/>
+<path d="M200,92 Q232,122 226,196 L198,200 Q194,148 174,118 Z"/>
+<circle cx="28" cy="214" r="22"/><circle cx="212" cy="214" r="22"/>
+<path d="M74,172 L114,172 L108,272 L66,272 Z"/>
+<path d="M126,172 L166,172 L174,272 L132,272 Z"/>
+</g></svg>

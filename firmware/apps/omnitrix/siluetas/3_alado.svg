@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="280" viewBox="0 0 240 280">
+<!-- Alado: insecto erguido con dos pares de alas (diseño original) -->
+<g fill="#000">
+<circle cx="120" cy="62" r="20"/>
+<ellipse cx="120" cy="140" rx="22" ry="56"/>
+<path d="M106,112 L12,36 L32,104 L4,146 L46,150 L28,196 L104,160 Z"/>
+<path d="M134,112 L228,36 L208,104 L236,146 L194,150 L212,196 L136,160 Z"/>
+<path d="M110,188 L130,188 L126,234 L114,234 Z"/>
+</g>
+<g fill="none" stroke="#000" stroke-width="7" stroke-linecap="round">
+<path d="M110,46 Q96,20 82,14"/><path d="M130,46 Q144,20 158,14"/>
+<path d="M112,190 L96,270"/><path d="M128,190 L144,270"/>
+</g></svg>
