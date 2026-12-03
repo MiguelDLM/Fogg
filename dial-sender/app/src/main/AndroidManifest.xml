@@ -75,6 +75,14 @@
             android:exported="false"/>
 
         <activity
+            android:name=".NotesActivity"
+            android:exported="false"/>
+
+        <activity
+            android:name=".RadarActivity"
+            android:exported="false"/>
+
+        <activity
             android:name=".WatchImageEditorActivity"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:exported="false"/>

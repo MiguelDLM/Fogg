@@ -55,6 +55,20 @@ sym fw_clock_add       0x06006f76
 sym fw_clock_remove    0x0600280a
 sym fw_vibrate         0x060164c2
 sym fw_battery_percent 0x06004acc
+# Tonos y magnetómetro (ABI 3 de app-host) [L]: tone_play(ruta, callback, prioridad) = 0x6002CFA, el que usan
+# los tonos de encendido y apagado (devuelve distinto de 0 si falla); arranque y parada del magnetómetro
+# como los usa la ventana de la brújula al abrirse (0x605F1F6) y cerrarse (0x605F278).
+sym fw_tone_play       0x06002cfa
+sym fw_mag_start       0x0601b282
+# Parar un tono por su ruta (0x6002D12, la usa el firmware con music.*) y volumen por estado de audio
+# (0x600165E: 1 = llamada/música, GUI+9600; 3 = tonos, GUI+9602; de 0 a 16; la ganancia del DAC sale de la
+# tabla 0x60F7DC0: 16 = escala completa, 10 = -17 dB, 5 = -32 dB) [L].
+sym fw_tone_stop       0x06002d12
+sym fw_audio_volume    0x0600165e
+sym fw_sine_create     0x0615d824
+sym fw_sine_open       0x0615d8d8
+sym fw_sine_close      0x0615d718
+sym fw_mag_stop        0x06014afa
 sym fw_bp_ram          0x0015c640
 
 # --- Sustituir la app de Tensión (ventana 0x152598, app_id = 7 en los 5 estilos de menú) ---
@@ -87,6 +101,8 @@ sym fw_gpu_alloc       0x0600bbc4
 sym fw_rgb565          0x060225b0
 # Milisegundos desde el arranque (jiffies_msec, código en RAM).
 sym fw_ticks_ms        0x00171138
+# Nombre de la tarea actual (RAM: por puntero), la usa tone_play con "app_core" [L].
+sym fw_os_current_task 0x00171380
 # Último punto tocado (x, y como s16): GUI+350 / GUI+352 [L] 0x6038000 (L177).
 sym fw_touch_last      0x0015bd4e
 # Sección crítica del firmware (cuenta anidada; corta interrupciones en este núcleo) [L].

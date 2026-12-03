@@ -54,7 +54,7 @@ enum { ERR_MEMORY = 1, ERR_INVALID = 2, ERR_REFUSED = 3, ERR_LIMITS = 4, ERR_GON
 enum { ST_OK = 0, ST_UNKNOWN = 1, ST_NO_SPACE = 3, ST_TOO_MUCH_RAM = 4, ST_NOT_FOUND = 5, ST_RUNNING = 6,
        ST_BAD = 7 };
 enum { ACK_OK = 0, ACK_TOO_BIG = 0x12, ACK_ORDER = 0x13, ACK_RUNNING = 0x14, ACK_FLASH = 0x15, ACK_HEADER = 0x16 };
-enum { CMD_MEM = 1, CMD_LIST = 2, CMD_ALLOC = 3, CMD_REMOVE = 4 };
+enum { CMD_MEM = 1, CMD_LIST = 2, CMD_ALLOC = 3, CMD_REMOVE = 4, CMD_DATA = 5 };
 #define LIST_MAX 6
 #define REMOVE_CONFIRM 0xA5u
 
@@ -63,8 +63,115 @@ typedef struct {
     u32 timer;      // the app's one-shot timer
     u32 flags;
     u32 pad;
+    u32 sine_dec;
+    u32 sine_param[12];
 } scratch_t;
-enum { F_EXIT = 1, F_AWAKE = 2 };
+// F_TONE: a tone is playing; bits 8-15 and 16-23 keep the audio volumes (GUI+9600 / +9602) to give back.
+enum { F_EXIT = 1, F_AWAKE = 2, F_MAG = 4, F_TONE = 8 };
+// 16 of 16 is full scale (0 dB) on the DAC table (0x60F7DC0) [L], and no tone lasts longer than TONE_MAX_MS.
+#define TONE_VOL 16u
+#define TONE_MAX_MS 2000u
+
+
+// --- Breadcrumbs (TRACE=1 only): where the UI task was, kept in the free sector 0xFE0000 so that they
+// outlive a reset; read them with `jlufw ble mem ext 0xFE0000 4096 out.bin`. One word each: tag (8 bits),
+// not-"app_core" flag (1), display state (3), time in 16 ms units (20); the first word is the magic. Flash
+// closed when reading. Not written from BLE handlers (a read there hung the watch [H]).
+#if TRACE
+#define TRACE_BASE 0xFE0000u
+#define TRACE_WORDS 1024u
+#define TRACE_MAGIC 0x7ACE0001u
+_Static_assert(TRACE_BASE >= STORE_END && TRACE_BASE + 4 * TRACE_WORDS <= 0xFE1000u, "trace sector");
+
+static u32 trace_word(u32 i)
+{
+    u32 v;
+    fw_ext_flash_read(&v, TRACE_BASE + 4 * i, 4);
+    return v;
+}
+
+static void trace_put(u32 i, u32 v)
+{
+    fw_ext_flash_open();
+    fw_ext_flash_write(&v, TRACE_BASE + 4 * i, 4);
+    fw_ext_flash_close();
+}
+
+static void trace_put_next(u32 v);
+
+static void trace(u32 tag)
+{
+    // Bit 23 of the word: the caller is not the task named "app_core" (the check failed on the watch
+    // on its own, so it only marks the entry now) [H].
+    const char *(*volatile cur)(void) = fw_os_current_task;
+    const char *n = cur();
+    static const char ui[] = "app_core";
+    u32 other = 0;
+    for (u32 i = 0; i < 8; i++) {
+        if (!n || n[i] != ui[i]) {
+            other = 1;
+            break;
+        }
+    }
+    if (trace_word(0) != TRACE_MAGIC) {
+        fw_ext_flash_open();
+        fw_ext_flash_erase(0, TRACE_BASE);
+        fw_ext_flash_close();
+        trace_put(0, TRACE_MAGIC);
+    }
+    u32 lo = 1, hi = TRACE_WORDS;                    // first free word, by bisection
+    while (lo < hi) {
+        u32 mid = (lo + hi) / 2;
+        if (trace_word(mid) == 0xFFFFFFFFu) {
+            hi = mid;
+        } else {
+            lo = mid + 1;
+        }
+    }
+    if (lo >= TRACE_WORDS) {                         // full: start again, the end is what matters
+        fw_ext_flash_open();
+        fw_ext_flash_erase(0, TRACE_BASE);
+        fw_ext_flash_close();
+        trace_put(0, TRACE_MAGIC);
+        lo = 1;
+    }
+    u32 (*volatile t)(void) = fw_ticks_ms;
+    trace_put(lo, (tag & 0xFF) << 24 | other << 23 | (DISPLAY_STATE & 7) << 20 | ((t() >> 4) & 0xFFFFF));
+}
+
+// A tag with a 24-bit value instead of the time (tags 0xE0..0xEF).
+static void trace_val(u32 tag, u32 val)
+{
+    u32 lo = 1, hi = TRACE_WORDS;
+    while (lo < hi) {
+        u32 mid = (lo + hi) / 2;
+        if (trace_word(mid) == 0xFFFFFFFFu) {
+            hi = mid;
+        } else {
+            lo = mid + 1;
+        }
+    }
+    if (lo < TRACE_WORDS) {
+        trace_put(lo, (tag & 0xFF) << 24 | (val & 0xFFFFFF));
+    }
+}
+
+// The PSRAM heap (doc 01 §5): free now, minimum free, live blocks.
+static void trace_heap(u32 tag)
+{
+    trace_val(tag, *(volatile u32 *)(GUI + 3140));
+    trace_val(tag + 1, *(volatile u32 *)(GUI + 3144));
+    trace_val(tag + 2, *(volatile u32 *)(GUI + 3152));
+}
+// Inside the host's drawing calls, only during the first two draws after an open (a reset hit the first one).
+#define F_DRAWS 0x30u                                // flags bits 4-5: draws done, up to 2
+#define dtrace(tag) do { if (running() && !(scratch()->flags & 0x20u)) trace(tag); } while (0)
+#else
+#define trace(tag) ((void)0)
+#define trace_heap(tag) ((void)0)
+#define trace_val(tag, val) ((void)0)
+#define dtrace(tag) ((void)0)
+#endif
 
 static u32 mode(void) { return (fw_bp_ram[0] & 0xFF000000u) == HOST_TAG ? fw_bp_ram[0] & 0xFF : 0; }
 static u32 top_row(void) { return (fw_bp_ram[0] & 0xFF000000u) == HOST_TAG ? (fw_bp_ram[0] >> 8) & 0xFFFF : 0; }
@@ -144,12 +251,20 @@ static int store_write(u32 addr, const void *p, u32 n)
     return n == 0 || fw_ext_flash_write(p, addr, n) != 0;
 }
 
+// What an entry takes in the store: its image in whole sectors, then its data area.
+static u32 span(const fapp_store_hdr_t *h) { return round_sector(h->total) + h->data_size; }
+// Where its data area starts: a u32 length (0xFFFFFFFF: none), then the bytes.
+static u32 data_at(u32 addr, const fapp_store_hdr_t *h) { return addr + round_sector(h->total); }
+static int abi_ok(u32 abi) { return abi >= 1 && abi <= FAPP_ABI; }
+
 // A header that belongs where it is (whatever its state), or 0.
 static int read_hdr(u32 addr, fapp_store_hdr_t *h)
 {
     fw_ext_flash_read(h, addr, sizeof *h);
     return h->magic == FAPP_HDR_MAGIC && h->addr == addr && h->total >= FAPP_HDR_SIZE + sizeof(fapp_t) &&
-           in_store(addr, h->total) && h->hdr_crc == crc32_update(0, (const u8 *)h + 4, FAPP_HDR_SIZE - 8);
+           (h->data_size & (SECTOR - 1)) == 0 && h->data_size <= STORE_END - STORE_START &&
+           in_store(addr, round_sector(h->total)) && in_store(addr, span(h)) &&
+           h->hdr_crc == crc32_update(0, (const u8 *)h + 4, FAPP_HDR_SIZE - 8);
 }
 
 // Walks the store: every header that belongs where it is, in address order. Sectors without one are
@@ -165,7 +280,7 @@ static u32 walk(walk_fn f, void *ctx)
             if (f && f(a, &h, ctx)) {
                 break;
             }
-            a += round_sector(h.total);
+            a += span(&h);
         } else {
             a += SECTOR;
         }
@@ -194,9 +309,9 @@ static int mem_step(u32 addr, const fapp_store_hdr_t *h, void *ctx)
     if (!m->first_fit && m->need && gap >= m->need) {
         m->first_fit = m->gap_start;
     }
-    m->used += round_sector(h->total);
+    m->used += span(h);
     m->apps++;
-    m->gap_start = addr + round_sector(h->total);
+    m->gap_start = addr + span(h);
     return 0;
 }
 
@@ -251,7 +366,7 @@ static u32 nth_app(u32 i, fapp_store_hdr_t *h)
 static int overlaps_valid_step(u32 addr, const fapp_store_hdr_t *h, void *ctx)
 {
     const u32 *r = ctx;                     // [start, end, hit]
-    if (h->state == FAPP_STATE_VALID && addr < r[1] && r[0] < addr + round_sector(h->total)) {
+    if (h->state == FAPP_STATE_VALID && addr < r[1] && r[0] < addr + span(h)) {
         ((u32 *)ctx)[2] = 1;
         return 1;
     }
@@ -265,6 +380,9 @@ static int overlaps_valid_step(u32 addr, const fapp_store_hdr_t *h, void *ctx)
 //   INST_TAG: blocks 0..next-1 (1018 B each, as phones send them) are written at sector `idx`.
 #define RESV_TAG 0xFC000000u
 #define INST_TAG 0xFB000000u
+// The same for an app's data (CMD_DATA, then a 07F4 file): `idx` is its data area's first sector.
+#define DRSV_TAG 0xFD000000u
+#define DATA_TAG 0xFE000000u
 #define BLOCK 1018u
 static u32 inst_tag(void) { return fw_bp_ram[0] & 0xFF000000u; }
 static u32 inst_idx(void) { return (fw_bp_ram[0] >> 9) & 0x7F; }
@@ -272,6 +390,7 @@ static u32 inst_next(void) { return fw_bp_ram[0] & 0x1FF; }
 static u32 resv_sectors(void) { return (fw_bp_ram[0] >> 16) & 0x7F; }
 static void inst_set(u32 tag, u32 idx, u32 low) { fw_bp_ram[0] = tag | (idx & 0x7F) << 9 | (low & 0x1FF); }
 static void resv_set(u32 idx, u32 sectors) { fw_bp_ram[0] = RESV_TAG | (sectors & 0x7F) << 16 | (idx & 0x7F) << 9; }
+static void drsv_set(u32 idx, u32 sectors) { fw_bp_ram[0] = DRSV_TAG | (sectors & 0x7F) << 16 | (idx & 0x7F) << 9; }
 
 // A header's state word (from RAM, as every write source here).
 static int set_state_word(u32 addr, u32 state)
@@ -342,7 +461,9 @@ static void on_app_timer(void)
 {
     const fapp_t *a = running();
     if (a) {
+        trace(0x62);
         call(a->timer, 0, 0, 0);
+        trace(0x63);
         after_call();
     }
 }
@@ -351,30 +472,89 @@ static void on_app_timer(void)
 // firmware frees its screen buffers (500 ms after screen off).
 static void on_monitor(void)
 {
+#if TRACE
+    u32 (*volatile tk)(void) = fw_ticks_ms;
+    if ((tk() & 0x3FFu) < MONITOR_MS) {              // a heartbeat about once a second
+        trace(0x66);
+    }
+#endif
     if (running() && DISPLAY_STATE != 2) {
+        trace(0x31);
         close_app(1);
     }
 }
 
+static const char *tone_path(u32 id)
+{
+    switch (id) {
+    case FAPP_TONE_BT: return "mnt/sdfile/res/tone/bt.*";
+    case FAPP_TONE_LOW_POWER: return "mnt/sdfile/res/tone/low_power.*";
+    case FAPP_TONE_MUSIC: return "mnt/sdfile/res/tone/music.*";
+    case FAPP_TONE_POWER_ON: return "mnt/sdfile/res/tone/power_on.*";
+    default: return 0;
+    }
+}
+
+// Ends the app's tone (if any) and gives the volumes back. The timer is kept for the next tone.
+static void tone_end(u32 stop_timer)
+{
+    if (!fw_bp_ram[1]) {
+        return;
+    }
+    scratch_t *s = scratch();
+    if (stop_timer && s->pad) {
+        fw_timer_stop(&s->pad);
+        s->pad = 0;
+    }
+    if (s->flags & F_TONE) {
+        u32 f = s->flags;
+        s->flags = f & ~(F_TONE | 0xFFFF00u);
+        if (s->sine_dec) {
+            fw_sine_close(s->sine_dec);
+            s->sine_dec = 0;
+        } else {
+            for (u32 i = 0; tone_path(i); i++) {
+                fw_tone_stop(tone_path(i));
+            }
+        }
+        fw_audio_volume(1, (f >> 8) & 0xFF);
+        fw_audio_volume(3, (f >> 16) & 0xFF);
+    }
+}
+
+static void on_tone_timer(void) { tone_end(0); }
+
 static void close_app(u32 call_close)
 {
+    trace(0x20 | call_close);
     const fapp_t *a = running();
     if (a && call_close) {
         call(a->close, 0, 0, 0);
     }
+    trace(0x22);
     if (fw_bp_ram[1]) {
         fw_timer_stop(&scratch()->timer);
+        tone_end(1);
     }
+    trace(0x23);
+    if (fw_bp_ram[1] && (scratch()->flags & F_MAG)) {
+        fw_mag_stop();
+    }
+    trace(0x24);
     fw_timer_stop((u32 *)&fw_bp_ram[2]);
     fw_bp_ram[2] = 0;
     u32 p = fw_bp_ram[1];
     fw_bp_ram[1] = 0;
+    trace(0x25);
     if (p) {
         fw_psram_free((void *)p);
     }
+    trace(0x26);
     if (mode() == MODE_RUNNING) {
         set_state(MODE_LAUNCHER, 0);
     }
+    trace(0x27);
+    trace_heap(0xE4);
 }
 
 static void fail(u32 err)
@@ -386,12 +566,12 @@ static void fail(u32 err)
 static const fapp_t *check_app(u32 addr, const fapp_store_hdr_t *h)
 {
     u32 img = addr + FAPP_HDR_SIZE, len = h->total - FAPP_HDR_SIZE;
-    if (h->state != FAPP_STATE_VALID || h->abi != FAPP_ABI || h->ram_size > FAPP_RAM_MAX ||
+    if (h->state != FAPP_STATE_VALID || !abi_ok(h->abi) || h->ram_size > FAPP_RAM_MAX ||
         crc32_flash(img, len) != h->image_crc) {
         return 0;
     }
     const fapp_t *a = (const fapp_t *)(CPU_WINDOW + img);
-    if (a->magic != FAPP_MAGIC || a->abi != FAPP_ABI || a->ram_size != h->ram_size || !a->draw) {
+    if (a->magic != FAPP_MAGIC || a->abi != h->abi || a->ram_size != h->ram_size || !a->draw) {
         return 0;
     }
     const u32 lo = CPU_WINDOW + img, hi = lo + len;
@@ -417,8 +597,11 @@ static void open_app(u32 index)
         fail(ERR_INVALID);
         return;
     }
+    trace(0x01);
+    trace_heap(0xE0);
     u32 n = sizeof(scratch_t) + h.ram_size;
     u32 p = (u32)fw_psram_alloc(n);
+    trace_val(0xE3, p);
     if (!p) {
         fail(ERR_MEMORY);
         return;
@@ -429,7 +612,9 @@ static void open_app(u32 index)
     set_state(MODE_RUNNING, 0);
     fw_bp_ram[2] = 0;
     fw_timer_start((u32 *)&fw_bp_ram[2], "fapp_mon", 0, MONITOR_MS, 1, on_monitor);
+    trace(0x02);
     u32 r = call(a->open, 0, 0, 0);
+    trace(0x03);
     if (r == 0xFFFFFFFFu) {
         close_app(0);
         fail(ERR_LIMITS);
@@ -442,12 +627,25 @@ static void open_app(u32 index)
 }
 
 // --- What the app may call (fapp_host_t) ---
-static void h_fill_rect(int x0, int y0, int x1, int y1, u32 rgb) { fw_fill_rect(x0, y0, x1, y1, rgb); }
+static void h_fill_rect(int x0, int y0, int x1, int y1, u32 rgb)
+{
+    dtrace(0xA2);
+    fw_fill_rect(x0, y0, x1, y1, rgb);
+    dtrace(0xA3);
+}
 
 static void h_text(int x0, int y0, int x1, int y1, int align, const u16 *s, u32 rgb)
 {
     if (s) {
+        dtrace(0xA0);
+#if TRACE
+        if (running() && !(scratch()->flags & 0x20u)) {
+            volatile u32 here;                       // its address: how deep the stack is
+            trace_val(0xE9, (u32)&here);
+        }
+#endif
         fw_draw_text(x0, y0, x1, y1, align, 0, s, rgb, 0);
+        dtrace(0xA1);
     }
 }
 
@@ -456,7 +654,9 @@ static void h_number(int x, int y, int anchor, int value, int digits)
     u32 kind = (u32)digits & 0xFF, min = ((u32)digits >> 8) & 0xFF;
     const fw_image_t *set = kind == FAPP_DIGITS_44x66 ? fw_digits_44x66
                           : kind == FAPP_DIGITS_12x24 ? fw_digits_12x24 : fw_digits_18x28;
+    dtrace(0xA4);
     fw_draw_number(x, y, anchor, value, value < 0 ? -1 : 0, min ? (int)min : 1, set, FW_UI_BASE);
+    dtrace(0xA5);
 }
 
 // An image of the running app: the GPU reads it from the external flash, relative to the image.
@@ -527,14 +727,162 @@ static void h_keep_awake(u32 on)
 
 static void h_exit(void)
 {
+    trace(0x60);
     if (running()) {
         scratch()->flags |= F_EXIT;
     }
 }
 
+// The running app's data (ABI 2), read in the UI task, where flash reads work [H].
+static u32 h_data_size(void)
+{
+    fapp_store_hdr_t h;
+    if (!running() || !read_hdr(scratch()->app, &h) || h.data_size < 4) {
+        return 0;
+    }
+    u32 n;
+    fw_ext_flash_read(&n, data_at(scratch()->app, &h), 4);
+    return n == 0xFFFFFFFFu || n > h.data_size - 4 ? 0 : n;
+}
+
+static u32 h_data_read(u32 offset, void *dst, u32 n)
+{
+    u32 size = h_data_size();
+    if (!size || offset >= size || !dst) {
+        return 0;
+    }
+    if (n > size - offset) {
+        n = size - offset;
+    }
+    fapp_store_hdr_t h;
+    read_hdr(scratch()->app, &h);
+    fw_ext_flash_read(dst, data_at(scratch()->app, &h) + 4 + offset, n);
+    return n;
+}
+
+// ABI 3. The magnetometer is started and stopped as the compass window does (0x605F1F6 / 0x605F278) [L];
+// it stays under this app's flag so that closing the app always stops it.
+static void h_mag(u32 on)
+{
+    if (!running()) {
+        return;
+    }
+    u32 f = scratch()->flags;
+    trace(0x78 | (on ? 1 : 0));
+    if (on && !(f & F_MAG)) {
+        scratch()->flags = f | F_MAG;
+        fw_mag_start();
+    } else if (!on && (f & F_MAG)) {
+        scratch()->flags = f & ~F_MAG;
+        fw_mag_stop();
+    }
+}
+
+#define GUI_U8(o) (*(volatile u8 *)(GUI + (o)))
+#define GUI_U32(o) (*(volatile u32 *)(GUI + (o)))
+#define GUI_S16(o) (*(volatile short *)(GUI + (o)))
+
+static void h_sensors(fapp_sensors_t *s)
+{
+    if (!s) {
+        return;
+    }
+    trace(0x90);
+    s->mag_kind = GUI_U8(151);
+    s->mag_state = GUI_U8(60);
+    s->fusion = GUI_U8(5444);
+    for (u32 i = 0; i < 3; i++) {
+        s->out[i] = GUI_U32(5432 + 4 * i);
+        s->field[i] = GUI_U32(5196 + 4 * i);
+        s->acc[i] = GUI_S16(426 + 2 * i);
+    }
+}
+
+// The firmware's own tones or sine beeps; one at a time, at TONE_VOL, for at most TONE_MAX_MS:
+// the host stops it and gives the volumes back (also when the app closes).
+static u32 h_tone(u32 id)
+{
+    if (!running()) {
+        return 0xFFFFFFFFu;
+    }
+    u32 is_sine = (id & 0x80000000u) != 0;
+    const char *path = is_sine ? 0 : tone_path(id);
+    if (!is_sine && !path) {
+        return 0xFFFFFFFFu;
+    }
+    scratch_t *s = scratch();
+    trace(0x70 | (is_sine ? 0x0Fu : id));
+    tone_end(0);
+    u32 vol = TONE_VOL;
+    if ((id & 0xFFFF0000u) == 0xC0000000u) {
+        u32 req_vol = (id >> 8) & 0xFFu;
+        if (req_vol >= 1u && req_vol <= 16u) {
+            vol = req_vol;
+        }
+    }
+    u32 v1 = GUI_U8(9600), v3 = GUI_U8(9602);
+    fw_audio_volume(1, vol);
+    fw_audio_volume(3, vol);
+    u32 dur = TONE_MAX_MS;
+    if (is_sine) {
+        u32 cnt = 1;
+        u32 radar_op = id & 0xFFFF00FFu;
+        if (radar_op == 0xC0000001u) {
+            // Radar button chirp (2875 Hz 60 ms -> 2050 Hz 120 ms -> 2975 Hz until timer stops at 380 ms; freq in Hz * 512 [L]).
+            // Last segment uses pts=0x7FFFFFFF so audio_dec_sine_app_close is only called once by tone_end().
+            cnt = 3;
+            s->sine_param[0]  = 2875u * 512u; s->sine_param[1]  = 60u * 16u;   s->sine_param[2]  = 0; s->sine_param[3]  = 80u;
+            s->sine_param[4]  = 2050u * 512u; s->sine_param[5]  = 120u * 16u;  s->sine_param[6]  = 0; s->sine_param[7]  = 100u;
+            s->sine_param[8]  = 2975u * 512u; s->sine_param[9]  = 0x7FFFFFFFu; s->sine_param[10] = 0; s->sine_param[11] = 90u;
+            dur = 380u;
+        } else if (radar_op == 0xC0000002u) {
+            // Radar constant ping (2125 Hz 150 ms -> 4275 Hz until timer stops at 420 ms; freq in Hz * 512 [L]).
+            cnt = 2;
+            s->sine_param[0] = 2125u * 512u; s->sine_param[1] = 150u * 16u; s->sine_param[2] = 0; s->sine_param[3] = 100u;
+            s->sine_param[4] = 4275u * 512u; s->sine_param[5] = 0x7FFFFFFFu; s->sine_param[6] = 0; s->sine_param[7] = 100u;
+            dur = 420u;
+        } else {
+            u32 freq = (id >> 12) & 0x3FFFu;
+            u32 ms = id & 0xFFFu;
+            if (freq < 200u) freq = 200u;
+            if (freq > 6000u) freq = 6000u;
+            if (ms < 20u) ms = 20u;
+            if (ms > TONE_MAX_MS) ms = TONE_MAX_MS;
+            s->sine_param[0] = freq * 512u;
+            s->sine_param[1] = 0x7FFFFFFFu;
+            s->sine_param[2] = 0;
+            s->sine_param[3] = 100u;
+            dur = ms + 150u;
+            if (dur > TONE_MAX_MS) dur = TONE_MAX_MS;
+        }
+        u32 dec = fw_sine_create(s->sine_param, cnt, 1);
+        if (!dec) {
+            fw_audio_volume(1, v1);
+            fw_audio_volume(3, v3);
+            return 1;
+        }
+        s->sine_dec = dec;
+        fw_sine_open(dec);
+    } else {
+        u32 rc = fw_tone_play(path, 0, 0);
+        if (rc) {
+            fw_audio_volume(1, v1);
+            fw_audio_volume(3, v3);
+            return rc;
+        }
+    }
+    s->flags = (s->flags & ~0xFFFF00u) | F_TONE | (v1 << 8) | (v3 << 16);
+    if (!s->pad) {
+        fw_timer_start(&s->pad, "fapptone", 0, dur, 0, on_tone_timer);
+    } else {
+        fw_timer_restart(&s->pad, dur);
+    }
+    return 0;
+}
+
 static const fapp_host_t HOST = {
     FAPP_ABI, h_fill_rect, h_text, h_number, h_image, h_repaint, h_timer, h_ticks_ms, h_now,
-    h_battery, h_vibrate, h_keep_awake, h_exit,
+    h_battery, h_vibrate, h_keep_awake, h_exit, h_data_size, h_data_read, h_mag, h_sensors, h_tone,
 };
 
 // --- The launcher ---
@@ -611,11 +959,24 @@ void on_draw_widget(fw_widget_t *w)
     fw_fill_rect(0, 0, 465, 465, 0x000000);
     const fapp_t *a = running();
     if (a) {
+        trace(0x53);
+#if TRACE
+        volatile u32 here;
+        trace_val(0xE8, (u32)&here);
+#endif
         call(a->draw, 0, 0, 0);
+        trace(0x54);
+#if TRACE
+        if (!(scratch()->flags & 0x20u)) {           // count the draws: 0 -> 1 -> 2 (flags bits 4-5)
+            scratch()->flags += 0x10u;
+        }
+#endif
         after_call();
     } else if (mode() == MODE_ERROR) {
+        trace(0x52);
         draw_error(top_row());
     } else {
+        trace(0x51);
         draw_launcher();
     }
 }
@@ -628,8 +989,10 @@ u32 on_click(u32 ev, fw_widget_t *w)
     }
     int x = fw_touch_last[0], y = fw_touch_last[1];
     const fapp_t *a = running();
+    trace(0x10);
     if (a) {
         call(a->input, FAPP_TAP, (u32)x, (u32)y);
+        trace(0x11);
         after_call();
     } else if (mode() == MODE_ERROR) {
         set_state(MODE_LAUNCHER, 0);
@@ -648,6 +1011,7 @@ u32 on_click(u32 ev, fw_widget_t *w)
 
 u32 on_open(void)
 {
+    trace(0x40);
     // The window's only widget (in RAM, used by no other window): full screen, our draw and click.
     for (u32 i = 0; i < 32; i++) {
         WIDGET[i] = 0;
@@ -664,6 +1028,7 @@ u32 on_open(void)
 
 void on_close(void)
 {
+    trace(0x30);
     close_app(1);
     fw_bp_ram[0] = 0;
 }
@@ -672,6 +1037,17 @@ void on_close(void)
 u32 on_event(u32 key, u32 ev)
 {
     const fapp_t *a = running();
+    trace(0x80 | (key & 0x1F));
+    // ABI 3 apps see every key the window gets, before the crown and back are translated for them.
+    if (a && a->abi >= 3) {
+        u32 used = call(a->input, FAPP_KEY, key, ev);
+        after_call();
+        if (used || !running()) {
+            fw_repaint();
+            return 1;
+        }
+        a = running();
+    }
     if (key == 26 || key == 27) {
         if (a) {
             call(a->input, FAPP_CROWN, key == 27 ? 1u : (u32)-1, 0);
@@ -834,6 +1210,19 @@ void on_io_read(u32 key, u32 op, fw_resp_t *r)
         }
         fw_resp_u8(r, st);
         fw_resp_u32(r, addr);
+    } else if (cmd == CMD_DATA && len >= 9) {
+        // An app's data comes next as a 07F4 file of `size` bytes (u32 length + content): check the
+        // app and its data area here, where reads work, and reserve it for the file.
+        u32 addr = be32(d + 1), size = be32(d + 5);
+        fapp_store_hdr_t h;
+        u32 st = !in_store(addr, SECTOR) || !read_hdr(addr, &h) || h.state != FAPP_STATE_VALID ? ST_NOT_FOUND
+               : mode() == MODE_RUNNING ? ST_RUNNING
+               : size < 4 || size > h.data_size ? ST_NO_SPACE : ST_OK;
+        if (st == ST_OK) {
+            drsv_set((data_at(addr, &h) - STORE_START) / SECTOR, round_sector(size) / SECTOR);
+        }
+        fw_resp_u8(r, st);
+        fw_resp_u32(r, st == ST_OK || st == ST_NO_SPACE ? h.data_size : 0);
     } else {
         fw_resp_u8(r, ST_UNKNOWN);
     }
@@ -855,13 +1244,14 @@ static u32 check_first(u32 total, const u8 *data, u32 len)
     }
     copy(&h, data, FAPP_HDR_SIZE);
     copy(&f, data + FAPP_HDR_SIZE, sizeof f);
-    if (h.state != FAPP_STATE_PENDING || h.magic != FAPP_HDR_MAGIC || h.abi != FAPP_ABI ||
+    if (h.state != FAPP_STATE_PENDING || h.magic != FAPP_HDR_MAGIC || !abi_ok(h.abi) ||
         h.hdr_crc != crc32_update(0, (const u8 *)&h + 4, FAPP_HDR_SIZE - 8) || h.total != total ||
-        total < FAPP_HDR_SIZE + sizeof f || f.magic != FAPP_MAGIC || f.abi != FAPP_ABI || f.ram_size != h.ram_size) {
+        total < FAPP_HDR_SIZE + sizeof f || f.magic != FAPP_MAGIC || f.abi != h.abi || f.ram_size != h.ram_size ||
+        (h.data_size & (SECTOR - 1))) {
         return ACK_HEADER;
     }
     if (h.ram_size > FAPP_RAM_MAX || h.addr != STORE_START + inst_idx() * SECTOR ||
-        round_sector(total) > resv_sectors() * SECTOR || !in_store(h.addr, round_sector(total))) {
+        h.data_size > resv_sectors() * SECTOR || span(&h) > resv_sectors() * SECTOR || !in_store(h.addr, span(&h))) {
         return ACK_TOO_BIG;
     }
     return ACK_OK;
@@ -881,9 +1271,16 @@ static u32 install(u32 total, u32 offset, const u8 *data, u32 len)
         inst_set(0, 0, 0);
         return ACK_ORDER;
     }
-    if (offset == 0) {
+    if (offset == 0 && inst_tag() == DRSV_TAG) {
+        // An app's data: its length first, and it must fit the area CMD_DATA checked.
+        if (len < 4 || total > resv_sectors() * SECTOR || rd_u32_le(data) != total - 4) {
+            fw_bp_ram[0] = 0;
+            return ACK_TOO_BIG;
+        }
+        inst_set(DATA_TAG, inst_idx(), 0);
+    } else if (offset == 0) {
         if (inst_tag() != RESV_TAG) {
-            return ACK_ORDER;               // no ALLOC first
+            return ACK_ORDER;               // no ALLOC (or CMD_DATA) first
         }
         u32 st = check_first(total, data, len);
         if (st != ACK_OK) {
@@ -891,10 +1288,11 @@ static u32 install(u32 total, u32 offset, const u8 *data, u32 len)
             return st;
         }
         inst_set(INST_TAG, inst_idx(), 0);
-    } else if (inst_tag() != INST_TAG || offset != inst_next() * BLOCK) {
+    } else if ((inst_tag() != INST_TAG && inst_tag() != DATA_TAG) || offset != inst_next() * BLOCK) {
         fw_bp_ram[0] = 0;
         return ACK_ORDER;
     }
+    u32 tag = inst_tag();
     u32 base = STORE_START + inst_idx() * SECTOR;
     if (!in_store(base + offset, len)) {
         fw_bp_ram[0] = 0;
@@ -909,14 +1307,14 @@ static u32 install(u32 total, u32 offset, const u8 *data, u32 len)
         }
     }
     ok &= store_write(base + offset, data, len);
-    if (ok && offset + len == total) {
+    if (ok && offset + len == total && tag == INST_TAG) {
         ok &= set_state_word(base, FAPP_STATE_VALID);
     }
     fw_ext_flash_close();
     if (!ok || offset + len == total) {
         fw_bp_ram[0] = 0;
     } else {
-        inst_set(INST_TAG, inst_idx(), inst_next() + 1);
+        inst_set(tag, inst_idx(), inst_next() + 1);
     }
     return ok ? ACK_OK : ACK_FLASH;
 }

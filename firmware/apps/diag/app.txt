@@ -1,0 +1,5 @@
+name     Diagnostico
+id       0x00000F01
+version  2
+source   main.c
+dev      1          # development: installed with `jlufw ble apps`, not published in the store

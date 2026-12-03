@@ -82,6 +82,8 @@ def main():
 
     apps = []
     for d in sorted(p.parent for p in APPS.glob("*/app.txt")):
+        if any(ln.split("#", 1)[0].split()[:1] == ["dev"] for ln in (d / "app.txt").read_text().splitlines()):
+            continue  # a development app (e.g. diag): installed from the PC, never published
         r = subprocess.run([sys.executable, str(HERE / "build.py"), str(d)], capture_output=True, text=True)
         if r.returncode:
             fail(f"{d.name}: {r.stdout}{r.stderr}")

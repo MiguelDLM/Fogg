@@ -76,7 +76,7 @@ public class FoggAppsTest {
         byte[] cut = java.util.Arrays.copyOf(d, d.length - 1);
         assertThrows(IllegalArgumentException.class, () -> FoggApps.Package.parse(cut));
         byte[] abi = d.clone();
-        abi[4] = 2;
+        abi[4] = (byte) (FoggApps.ABI + 1); // newer than this app knows
         assertThrows(IllegalArgumentException.class, () -> FoggApps.Package.parse(abi));
     }
 

@@ -926,6 +926,8 @@ impl<T> Cpu<T> {
             Op::Goto(t) => {
                 if !self.probe_tail(at, *t) {
                     self.jump(*t);
+                    // A tail call (the compiler's `goto` to a function) may land on a hooked function.
+                    self.hook_or_stay()?;
                 }
                 return Ok(());
             }

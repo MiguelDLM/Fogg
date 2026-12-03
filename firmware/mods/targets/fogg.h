@@ -83,6 +83,19 @@ extern void fw_clock_add(u32 id);
 extern void fw_clock_remove(u32 id);
 // Motor de vibración (ms, intensidad 1..100).
 extern void fw_vibrate(u32 ms, u32 strength);
+// Reproduce un tono del firmware por su ruta ("mnt/sdfile/res/tone/bt.*"); cb puede ser 0. Devuelve
+// distinto de 0 si no pudo empezar [L]: el apagado lo trata así (0x6043B3C). Desde la tarea de la UI.
+extern u32 fw_tone_play(const char *path, void *cb, u32 prio);
+// Magnetómetro: lo que hace la brújula al abrirse y cerrarse. No hacen nada si el estado (GUI+60) no encaja.
+extern void fw_tone_stop(const char *path);
+// Volumen (0..16) de un estado de audio: 1 = llamada y música (GUI+9600), 3 = tonos (GUI+9602) [L].
+extern void fw_audio_volume(u32 state, u32 vol);
+// Generador de tonos senoidales [L]: sin_param = { freq_hz, points_16khz, win=0, amp_0_100 }.
+extern u32  fw_sine_create(const void *params, u32 count, u32 flag);
+extern void fw_sine_open(u32 dec);
+extern void fw_sine_close(u32 dec);
+extern void fw_mag_start(void);
+extern void fw_mag_stop(void);
 // Porcentaje de batería (0..100).
 extern u32 fw_battery_percent(void);
 // RAM exclusiva de la app de Tensión (0x15c640, 12 B = 3 u32; [2] es el slot de temporizador).
@@ -109,6 +122,8 @@ extern void *fw_gpu_alloc(u32 n);
 extern u32 fw_rgb565(u32 rgb);
 // Milisegundos desde el arranque. Está en RAM (0x171138): desde un mod, solo por puntero.
 extern u32 fw_ticks_ms(void);
+// Nombre de la tarea que llama ("app_core" es la de la UI) [L]. Está en RAM: solo por puntero.
+extern const char *fw_os_current_task(void);
 // Último punto tocado: [0] = x, [1] = y.
 extern const volatile short fw_touch_last[2];
 // Tipos del manejador táctil crudo de la ventana (slot bp_touch_raw): (ventana, tipo, x, y).
