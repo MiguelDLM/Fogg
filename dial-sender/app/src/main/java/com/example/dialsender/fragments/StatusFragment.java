@@ -476,6 +476,12 @@ public class StatusFragment extends Fragment {
         gauge.setValueText(String.valueOf(steps));
         gauge.setLabel(getString(R.string.metric_steps));
         gauge.setSubText(getString(R.string.status_goal, stepGoal));
+        // Fogg watches with the Mascota app: the pet stands inside the arc, as it looks today.
+        if (com.example.dialsender.pet.PetAccess.isAllowed(requireContext())) {
+            com.example.dialsender.pet.PetWatch.Snapshot pet = com.example.dialsender.pet.PetWatch.snapshot(requireContext());
+            if (pet != null)
+                gauge.setCenterImage(pet.species.preview(requireContext(), pet.sprite));
+        }
         LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, (int) (220 * density));
         gauge.setLayoutParams(glp);

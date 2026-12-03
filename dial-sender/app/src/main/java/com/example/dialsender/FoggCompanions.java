@@ -12,6 +12,7 @@ public final class FoggCompanions {
         switch (appId) {
             case com.example.dialsender.ble.FoggNotes.APP_ID: return NotesActivity.class;
             case com.example.dialsender.ble.FoggRadar.APP_ID: return RadarActivity.class;
+            case com.example.dialsender.pet.PetAccess.APP_ID: return PetActivity.class;
             default: return null;
         }
     }

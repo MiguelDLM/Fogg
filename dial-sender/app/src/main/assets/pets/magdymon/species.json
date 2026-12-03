@@ -1,0 +1,62 @@
+{
+ "id": "magdymon",
+ "name": "Magdymon",
+ "scale": 3,
+ "sprites": {
+  "egg": {
+   "w": 90,
+   "h": 99,
+   "size": 7560
+  },
+  "baby": {
+   "w": 159,
+   "h": 78,
+   "size": 6564
+  },
+  "baby_chubby": {
+   "w": 138,
+   "h": 87,
+   "size": 7020
+  },
+  "child": {
+   "w": 237,
+   "h": 129,
+   "size": 14340
+  },
+  "child_chubby": {
+   "w": 234,
+   "h": 132,
+   "size": 16872
+  },
+  "teen_athletic": {
+   "w": 222,
+   "h": 198,
+   "size": 19272
+  },
+  "teen_balanced": {
+   "w": 258,
+   "h": 204,
+   "size": 20892
+  },
+  "teen_chubby": {
+   "w": 225,
+   "h": 183,
+   "size": 21636
+  },
+  "adult_athletic": {
+   "w": 252,
+   "h": 207,
+   "size": 25968
+  },
+  "adult_balanced": {
+   "w": 249,
+   "h": 207,
+   "size": 21888
+  },
+  "adult_chubby": {
+   "w": 258,
+   "h": 207,
+   "size": 25740
+  }
+ }
+}
