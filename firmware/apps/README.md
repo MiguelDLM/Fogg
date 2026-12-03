@@ -106,6 +106,7 @@ The contract is [`sdk/fapp.h`](sdk/fapp.h); [`notas/`](notas/) is the example.
 - **Images:** `image NAME file.png` in `app.txt` gives `const fapp_image_t NAME` (RGB565) in `gen_images.h`.
   - `image NAME file.png rle` stores it as **RGBA5658-RLE** (descriptor kind `0x31`): the PNG's alpha is kept and runs are compressed. A flat 240×280 silhouette with anti-aliased edges takes 10–14 KB, against 134 KB uncompressed `[T]` (`omnitrix_app.rs`).
   - The kind is the firmware descriptor's code: bit 5 alpha, bits 3–4 RLE (`0x01`, `0x11`, `0x21`, `0x31`) `[L]` (`draw_image_at` `0x600B150`). The UI pack container's `0x02` / `0x12` are not: `0x12` is drawn as RGB565-RLE, and the image is missing `[E]`.
+- **RLE rows are read in sequence `[H]`:** the watch's GPU decodes an RLE image row after row from the first stream; it does not follow the row table. Rows cannot share a stream (tried 2026-12-03: the image came out squashed to the number of distinct rows). The emulator follows the table, so it cannot catch this.
 - **Drawing cost:** each `fill_rect` and `image` is one GPU job. The firmware allocates it with `malloc` (`imb_malloc` `0x60091D8`, 184 B) and **resets the watch if the allocation fails** `[L]`. Keep the calls per frame bounded: draw shapes as images, not row by row.
 - **Input:** tap, press, move and release with coordinates; crown ±1; back. Returning 0 to back leaves the app.
 
@@ -123,6 +124,20 @@ The contract is [`sdk/fapp.h`](sdk/fapp.h); [`notas/`](notas/) is the example.
   jlufw ble apps <MAC> install diag/build/diag.fapp
   ```
   Read from the watch (and write into docs/05 with `[H]`): which physical button sends which key and event (also long presses), whether the middle one reaches the app as `FAPP_KEY` or only as the crown, `mag` type and state, whether `az` follows the wrist, and what each tone does.
+
+## ABI 4: images in the app's data `[T]` in the emulator, `[H]` on the watch (2026-12-03)
+- **`data_image(x, y, anchor, &img)`**: draws an image that the phone sent in the app's data. `img.data` is not a pointer but the image's offset in the data (as `data_read` counts it, 4-byte aligned). The GPU reads it from the external flash like the app's own images.
+- **Bounds:** nothing is drawn unless the whole image lies in the data that was sent (RLE: `kind_size >> 8` bytes; raw: rows padded to 4 bytes). The GPU never reads into the next app.
+- **What it is for:** sprites that change without reinstalling the app (Mascota: only the current stage's sprite is on the watch).
+- **ABIs:** the host reports 4 and runs every older app. An app declares the lowest ABI whose functions it calls (`FAPP_ABI_DATA` 2, `FAPP_ABI_KEYS` 3, `FAPP_ABI` 4); a higher one would be refused by an older host for nothing.
+
+## Mascota (`mascota/`, `dev` until it is published)
+The virtual pet that the phone app raises with the user's steps (dial-sender, package `pet`). The watch only shows it.
+- **Data** (sent by the phone, at most once a day plus the user's changes, only when the bytes change): a 128-byte header (`pet_hdr_t`: state, name, label already translated, where the sprite is) and the current sprite, RGBA5658-RLE scaled ×3. `data 32768`.
+- **Screen:** two pages turned with the crown. The pet (name, stage, sprite, streak) and its stats (mood, weight, strength, best streak, age). Grey background so the sprite's black outline shows. Animation in code: hop, breathing, sinking when sad, still at night, the egg wobbles, a tap makes it jump.
+- **Text:** a line of the watch's font takes ~50 px (34 px of glyph); boxes under 50 px clip accents and descenders `[H]`.
+- **Art:** `art/extract_sheet.py` extracts a species' sprites from its evolution sheet pixel for pixel (grid fitted per sprite, phase by the most uniform cells); `art/pack_species.py` packs them for the phone (`assets/pets/<species>/`). First species: Magdymon (11 sprites).
+- **Test:** `tests/mascota_app.rs`: no data (message), the sprite drawn from the data area pixel for pixel, the stats page, an image that does not fit refused, and data sent with the launcher open.
 
 ## Omnitrix (`omnitrix/`) `[T]` in the emulator, not yet on the watch
 Green silhouettes on black, picked with the crown, with an hourglass transition and a transformation flash. No text and no vibration.
