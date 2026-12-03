@@ -23,9 +23,14 @@ typedef unsigned int u32;
 // ABI 2 adds the app's data (data_size / data_read): bytes the phone app sends for it (its companion,
 // e.g. the notes of Notas). The host runs ABI 1 apps too.
 // ABI 3 adds the watch's keys (FAPP_KEY), the magnetometer and accelerometer (mag, sensors) and the
-// watch's stock tones (tone). An app declares the ABI it needs in its descriptor; the host runs all.
-#define FAPP_ABI 3u
+// watch's stock tones (tone). ABI 4 adds data_image: images the phone sends in the app's data (sprites
+// that change without reinstalling the app). An app declares the ABI it needs in its descriptor; the
+// host runs all.
+#define FAPP_ABI 4u
 #define FAPP_ABI_DATA 2u              // what Notas declares: runs on a watch whose host is ABI 2
+#define FAPP_ABI_KEYS 3u              // keys, sensors, tones (Diag, Omnitrix, Radar): runs on an ABI 3 host
+// An app declares the lowest ABI whose functions it calls, not FAPP_ABI: a higher one is refused by a
+// watch whose host is older, for nothing.
 #define FAPP_MAGIC 0x50504146u        // "FAPP": the image's first word
 #define FAPP_HDR_MAGIC 0x31444846u    // "FHD1": the store header
 #define FAPP_STATE_PENDING 0xFFFFFFFFu // written, not yet checked (as erased)
@@ -121,6 +126,12 @@ struct fapp_host {
     void (*mag)(u32 on);                                          // starts / stops the magnetometer task (stopped when the app closes)
     void (*sensors)(fapp_sensors_t *s);
     u32 (*tone)(u32 id);                                          // FAPP_TONE_*; 0: started, else the firmware's error
+    // ABI 4: an image stored in the app's data. `img->data` is not a pointer: it is the image's offset in
+    // the data, as data_read counts it (4-byte aligned). The GPU reads it from the external flash like the
+    // app's own images. Nothing is drawn unless the whole image (RLE: kind_size >> 8 bytes; raw: rows
+    // padded to 4 bytes) lies inside the data. The GPU reads RLE rows one after another and ignores the
+    // row table [H]: every row needs its own stream, in order.
+    void (*data_image)(int x, int y, int anchor, const fapp_image_t *img);
 };
 enum { FAPP_TONE_BT = 0, FAPP_TONE_LOW_POWER = 1, FAPP_TONE_MUSIC = 2, FAPP_TONE_POWER_ON = 3 };
 #define FAPP_TONE_SINE(freq_hz, ms) (0x80000000u | (((u32)(freq_hz) & 0x3FFFu) << 12) | ((u32)(ms) & 0xFFFu))

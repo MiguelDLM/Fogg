@@ -17,7 +17,7 @@ import java.util.List;
 public final class FoggApps {
     public static final byte KEY = (byte) 0xF4;
     /** The newest app interface; the watch also runs older ones (1: no app data). */
-    public static final int ABI = 3;
+    public static final int ABI = 4;
     public static final int HDR_SIZE = 64;
     public static final int NAME_LEN = 12;
     public static final int STATE_PENDING = 0xFFFFFFFF;

@@ -336,4 +336,4 @@ static u32 input(const fapp_host_t *h, void *ram, u32 ev, int a, int b)
     return 0;
 }
 
-FAPP_DESCRIPTOR = { FAPP_MAGIC, FAPP_ABI, 0, sizeof(state_t), open, 0, draw, input, timer };
+FAPP_DESCRIPTOR = { FAPP_MAGIC, FAPP_ABI_KEYS, 0, sizeof(state_t), open, 0, draw, input, timer };

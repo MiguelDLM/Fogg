@@ -40,7 +40,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 FW = HERE.parent.parent
-ABI = 3                      # the newest the SDK knows; an app declares its own in its descriptor
+ABI = 4                      # the newest the SDK knows; an app declares its own in its descriptor
 NAME_LEN = 12
 FAPP_MAGIC = 0x50504146
 RAM_MAX = 0x40000
@@ -146,7 +146,9 @@ def rle_row(px, out):
     out += b if len(b) < len(a) else a
 
 
-def rgba5658_rle_image(name, png):
+def rgba5658_rle_blob(png):
+    """The RLE image as the GPU reads it: h row entries {off_lo:16, off_hi:5, len:11} (little-endian),
+    then one stream per row, in order (the watch's GPU reads them in sequence [H]). (w, h, blob)."""
     from PIL import Image
     im = Image.open(png).convert("RGBA")
     w, h = im.size
@@ -163,6 +165,11 @@ def rgba5658_rle_image(name, png):
         if off >= 1 << 21 or n >= 1 << 11:
             sys.exit(f"{png}: too big for the RLE row table")
         blob[4 * y:4 * y + 4] = (off | n << 21).to_bytes(4, "little")
+    return w, h, blob
+
+
+def rgba5658_rle_image(name, png):
+    w, h, blob = rgba5658_rle_blob(png)
     body = ",".join(str(b) for b in blob)
     return (f"static const unsigned char {name}_data[] __attribute__((aligned(4))) = {{{body}}};\n"
             f"static const fapp_image_t {name} = {{ {name}_data, {w}, {h}, {len(blob)}u << 8 | 0x31 }};\n")
