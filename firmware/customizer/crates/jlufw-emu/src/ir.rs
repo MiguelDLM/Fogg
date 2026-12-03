@@ -50,7 +50,8 @@ pub enum Bin {
     Shl,
     Shr,
     Sar,
-    Rol,
+    /// `<>`: rotate right. The vendor compiler writes `(x >> 24) | (x << 8)` as `r0 = r0 <> 24` [L].
+    Ror,
     /// Variable shift: left when positive, right when negative (`><`).
     Shift,
     FAdd,
@@ -441,7 +442,7 @@ impl<'a> P<'a> {
             (">>", "s") => Bin::Sar,
             (">>", _) => Bin::Shr,
             (">>>", _) => Bin::Sar,
-            ("<>", _) => Bin::Rol,
+            ("<>", _) => Bin::Ror,
             ("><", _) => Bin::Shift,
             _ => return None,
         };
@@ -715,5 +716,9 @@ mod tests {
         assert!(matches!(p("r0 <= insert(r1, p:24, l:8)"), Op::Insert(0, ..)));
         assert!(matches!(p("r5 = ftoi(r3) (trunc)"), Op::Assign(_, Expr::Func("ftoi", _, "trunc"), _)));
         assert!(matches!(p("tbb [r10]"), Op::TableB(10)));
+        // `<>` rotates right: the vendor clang writes (x >> 24) | (x << 8) as `r0 = r0 <> 24` and
+        // (x << 24) | (x >> 8) as `r0 = r0 <> 8` [L]. It was taken as a left rotation until 2026-12-03,
+        // which broke app-host's in_transfer() in the emulator only.
+        assert!(matches!(p("r1 = r0 <> 24"), Op::Assign(Dst::Reg(1), Expr::Bin(Bin::Ror, ..), _)));
     }
 }

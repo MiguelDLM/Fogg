@@ -22,7 +22,7 @@ pub fn eval(op: Op, a: u32, b: u32) -> Option<u32> {
         Op::Shl => if sh(b) { 0 } else { a << b },
         Op::Shr => if sh(b) { 0 } else { a >> b },
         Op::Sar => (x >> b.min(31)) as u32,
-        Op::Rol => a.rotate_left(b & 31),
+        Op::Ror => a.rotate_right(b & 31),
         Op::DivU if b != 0 => a / b,
         Op::DivS if b != 0 => x.wrapping_div(y) as u32,
         Op::Eq => (a == b) as u32,

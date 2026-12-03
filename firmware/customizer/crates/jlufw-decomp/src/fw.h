@@ -53,7 +53,7 @@ u64 ROM64(u32 target, int n, ...);
 u32 SHL(u32 a, u32 n);
 u32 SHR(u32 a, u32 n);
 u32 SAR(u32 a, u32 n);
-u32 ROL(u32 a, u32 n);
+u32 ROR(u32 a, u32 n);
 /* Left when positive, right when negative. */
 u32 SHIFT(u32 a, u32 n);
 u32 DIVU(u32 a, u32 b);

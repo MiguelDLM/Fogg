@@ -66,7 +66,7 @@ template <class... T> u64 CALL64(u32 t, int, T... a) { stub(t, {(u32)a...}); ret
 inline u32 SHL(u32 a, u32 n) { return n > 31 ? 0 : a << n; }
 inline u32 SHR(u32 a, u32 n) { return n > 31 ? 0 : a >> n; }
 inline u32 SAR(u32 a, u32 n) { return (u32)((s32)a >> (n > 31 ? 31 : n)); }
-inline u32 ROL(u32 a, u32 n) { n &= 31; return n ? a << n | a >> (32 - n) : a; }
+inline u32 ROR(u32 a, u32 n) { n &= 31; return n ? a >> n | a << (32 - n) : a; }
 inline u32 SHIFT(u32 a, u32 n) { return (s32)n < 0 ? SHR(a, 0u - n) : SHL(a, n); }
 inline u32 DIVU(u32 a, u32 b) { return b ? a / b : 0; }
 inline u32 DIVS(u32 a, u32 b) { return !b ? 0 : b == ~0u ? 0u - a : (u32)((s32)a / (s32)b); }
