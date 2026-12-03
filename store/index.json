@@ -1,18 +1,30 @@
 {
  "format": 1,
- "serial": 1,
+ "serial": 2,
  "apps": [
   {
    "id": 1,
    "name": "Notas",
-   "version": 1,
-   "abi": 1,
-   "ram": 8,
-   "size": 5444,
-   "about": "Text pages you browse with the crown and by touch.",
-   "about_es": "Páginas de texto que se recorren con la corona y tocando.",
-   "file": "notas-1.fapp",
-   "sha256": "556458c97017da7d3e88278807ba1a38f69dd0df7fa153fde5cc0a885b52f572"
+   "version": 2,
+   "abi": 2,
+   "ram": 1104,
+   "size": 5712,
+   "about": "Your notes from the Fogg app, one per page (Manage: write, edit and delete them).",
+   "about_es": "Tus notas de la app Fogg, una por página (Gestionar: escribirlas, editarlas y borrarlas).",
+   "file": "notas-2.fapp",
+   "sha256": "def851220a84a7e2472f9bd5f3cc06702257b611d9e54da5394403b064474ebe"
+  },
+  {
+   "id": 3842,
+   "name": "Radar Dragon",
+   "version": 2,
+   "abi": 3,
+   "ram": 56,
+   "size": 1468,
+   "about": "Dragon Radar with configurable speed, volume, zoom levels and Dragon Balls per level.",
+   "about_es": "Radar del Dragón con velocidad, volumen, niveles de zoom y esferas por nivel configurables.",
+   "file": "radar-2.fapp",
+   "sha256": "8c2a214d607f4b9220d7f8ce90a1a3d699d6f807bdeee338eadccf3e2b86f954"
   }
  ]
 }
