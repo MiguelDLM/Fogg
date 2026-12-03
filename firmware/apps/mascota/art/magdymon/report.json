@@ -1,0 +1,200 @@
+{
+ "egg": {
+  "w": 30,
+  "h": 33,
+  "period": [
+   7.412,
+   7.438
+  ],
+  "phase": [
+   0.5,
+   0.25
+  ],
+  "grid_score": [
+   0.69,
+   0.71
+  ],
+  "cell_residual_mean": 1.5,
+  "cell_residual_p95": 3.1
+ },
+ "baby": {
+  "w": 53,
+  "h": 26,
+  "period": [
+   7.42,
+   7.452
+  ],
+  "phase": [
+   0.75,
+   1.0
+  ],
+  "grid_score": [
+   0.65,
+   0.7
+  ],
+  "cell_residual_mean": 1.3,
+  "cell_residual_p95": 3.1
+ },
+ "baby_chubby": {
+  "w": 46,
+  "h": 29,
+  "period": [
+   7.452,
+   7.442
+  ],
+  "phase": [
+   0.75,
+   0.0
+  ],
+  "grid_score": [
+   0.64,
+   0.67
+  ],
+  "cell_residual_mean": 1.0,
+  "cell_residual_p95": 2.7
+ },
+ "child": {
+  "w": 79,
+  "h": 43,
+  "period": [
+   7.436,
+   7.452
+  ],
+  "phase": [
+   7.25,
+   0.0
+  ],
+  "grid_score": [
+   0.49,
+   0.58
+  ],
+  "cell_residual_mean": 1.3,
+  "cell_residual_p95": 3.3
+ },
+ "child_chubby": {
+  "w": 78,
+  "h": 44,
+  "period": [
+   7.45,
+   7.446
+  ],
+  "phase": [
+   7.25,
+   1.0
+  ],
+  "grid_score": [
+   0.64,
+   0.66
+  ],
+  "cell_residual_mean": 1.2,
+  "cell_residual_p95": 3.2
+ },
+ "teen_athletic": {
+  "w": 74,
+  "h": 66,
+  "period": [
+   7.436,
+   7.432
+  ],
+  "phase": [
+   0.25,
+   0.5
+  ],
+  "grid_score": [
+   0.51,
+   0.56
+  ],
+  "cell_residual_mean": 1.4,
+  "cell_residual_p95": 3.2
+ },
+ "teen_balanced": {
+  "w": 86,
+  "h": 68,
+  "period": [
+   7.442,
+   7.432
+  ],
+  "phase": [
+   7.0,
+   5.75
+  ],
+  "grid_score": [
+   0.64,
+   0.64
+  ],
+  "cell_residual_mean": 1.3,
+  "cell_residual_p95": 3.1
+ },
+ "teen_chubby": {
+  "w": 75,
+  "h": 61,
+  "period": [
+   7.458,
+   7.43
+  ],
+  "phase": [
+   0.75,
+   5.0
+  ],
+  "grid_score": [
+   0.62,
+   0.63
+  ],
+  "cell_residual_mean": 1.3,
+  "cell_residual_p95": 3.0
+ },
+ "adult_athletic": {
+  "w": 84,
+  "h": 69,
+  "period": [
+   7.434,
+   7.416
+  ],
+  "phase": [
+   0.25,
+   2.75
+  ],
+  "grid_score": [
+   0.51,
+   0.49
+  ],
+  "cell_residual_mean": 1.5,
+  "cell_residual_p95": 3.6
+ },
+ "adult_balanced": {
+  "w": 83,
+  "h": 69,
+  "period": [
+   7.442,
+   7.422
+  ],
+  "phase": [
+   0.0,
+   2.5
+  ],
+  "grid_score": [
+   0.64,
+   0.59
+  ],
+  "cell_residual_mean": 1.3,
+  "cell_residual_p95": 3.1
+ },
+ "adult_chubby": {
+  "w": 86,
+  "h": 69,
+  "period": [
+   7.458,
+   7.416
+  ],
+  "phase": [
+   0.75,
+   1.0
+  ],
+  "grid_score": [
+   0.65,
+   0.58
+  ],
+  "cell_residual_mean": 1.2,
+  "cell_residual_p95": 3.0
+ }
+}
