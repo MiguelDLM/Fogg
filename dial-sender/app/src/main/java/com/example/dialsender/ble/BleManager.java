@@ -3033,8 +3033,11 @@ public class BleManager {
             }
             handler.removeCallbacks(appsTimeoutRunnable);
             appsPending = null;
-            // Keep the memory current for whoever shows it.
-            FoggApps.Memory m = key == FoggApps.KEY ? FoggApps.Memory.parse(payload) : null;
+            // Keep the memory current for whoever shows it: only from a CMD_MEM answer (a LIST or DATA
+            // answer parsed as one gave "151040 apps" [H]).
+            byte[] q = appsPendingQuery;
+            boolean memAnswer = key == FoggApps.KEY && q != null && q.length > 0 && q[0] == FoggApps.CMD_MEM;
+            FoggApps.Memory m = memAnswer ? FoggApps.Memory.parse(payload) : null;
             if (m != null) appStoreMemory = m;
             cb.onReply(payload);
             sendNextAppsQuery();

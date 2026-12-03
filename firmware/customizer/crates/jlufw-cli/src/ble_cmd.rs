@@ -20,6 +20,7 @@ pub const USAGE: &str = "\
 \x20 jlufw ble apps     <MAC> mem|list             (tienda de apps Fogg; mod app-host)\n\
 \x20 jlufw ble apps     <MAC> install <app.fapp>    (comprueba memoria, coloca, reubica y envía por 07F4)\n\
 \x20 jlufw ble apps     <MAC> remove <dirección> --yes\n\
+\x20 jlufw ble apps     <MAC> data <dirección> <fichero>  (los datos de una app de interfaz 2, p. ej. las notas)\n\
 \x20 jlufw ble backup   <MAC> <carpeta>               (copia completa: flash int 2 MB + ext 16 MB + extracción UI/brand/GPS)\n\
 \x20 jlufw ble update   <MAC> <fw.ufw> --yes           (instala un firmware por RCSP)\n\
 \x20 jlufw ble repair   <fw.ufw> --yes                 (un reloj que se quedó en su cargador)\n\
@@ -435,7 +436,12 @@ pub fn run(args: &[String]) {
                             ops::apps_remove(&mut w, num(arg(3))).await?;
                             println!("quitada");
                         }
-                        o => return Err(format!("{o}: mem, list, install o remove")),
+                        "data" => {
+                            let d = std::fs::read(arg(4)).map_err(|e| format!("{}: {e}", arg(4)))?;
+                            ops::apps_data(&mut w, num(arg(3)), &d, bar).await?;
+                            println!("\ndatos enviados ({} B)", d.len());
+                        }
+                        o => return Err(format!("{o}: mem, list, install, remove o data")),
                     }
                     Ok(())
                 }

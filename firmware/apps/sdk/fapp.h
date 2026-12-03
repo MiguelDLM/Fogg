@@ -9,7 +9,8 @@
 //     open, given back on close or when the screen turns off).
 //
 // Store layout (shared with the host and `jlufw::fapp`): each app is a 64-byte `fapp_store_hdr_t` at a
-// 4 KB-aligned address of the store, then the image. Integers are little-endian.
+// 4 KB-aligned address of the store, then the image, then (from the next sector) `data_size` bytes for
+// the app's data: a u32 length (0xFFFFFFFF: none yet) and that many bytes. Integers are little-endian.
 #pragma once
 
 #ifndef FOGG_TYPES
@@ -19,7 +20,12 @@ typedef unsigned short u16;
 typedef unsigned int u32;
 #endif
 
-#define FAPP_ABI 1u
+// ABI 2 adds the app's data (data_size / data_read): bytes the phone app sends for it (its companion,
+// e.g. the notes of Notas). The host runs ABI 1 apps too.
+// ABI 3 adds the watch's keys (FAPP_KEY), the magnetometer and accelerometer (mag, sensors) and the
+// watch's stock tones (tone). An app declares the ABI it needs in its descriptor; the host runs all.
+#define FAPP_ABI 3u
+#define FAPP_ABI_DATA 2u              // what Notas declares: runs on a watch whose host is ABI 2
 #define FAPP_MAGIC 0x50504146u        // "FAPP": the image's first word
 #define FAPP_HDR_MAGIC 0x31444846u    // "FHD1": the store header
 #define FAPP_STATE_PENDING 0xFFFFFFFFu // written, not yet checked (as erased)
@@ -40,7 +46,7 @@ typedef struct {
     u16 version;
     u16 abi;        // FAPP_ABI
     u16 name[FAPP_NAME_LEN];
-    u32 reserved;   // 0
+    u32 data_size;  // bytes reserved after the image for the app's data (whole 4 KB sectors; 0: none)
     u32 hdr_crc;    // CRC-32 of bytes 4..60
 } fapp_store_hdr_t;
 _Static_assert(sizeof(fapp_store_hdr_t) == FAPP_HDR_SIZE, "fapp_store_hdr_t");
@@ -74,7 +80,22 @@ enum {
     FAPP_UP = 4,     // a, b = x, y (only when the touch was not a tap)
     FAPP_CROWN = 5,  // a = +1 / -1
     FAPP_BACK = 6,   // return 1 to stay; 0 (or not handled) leaves the app
+    FAPP_KEY = 7,    // ABI 3: a = the firmware's key code, b = its event (1 = click). Return 1 to consume it
+                     // (no FAPP_BACK / FAPP_CROWN for it); 0: handled as before. Only keys the firmware
+                     // sends to the open window reach it. Holding the top button still powers off.
 };
+
+// ABI 3: what the watch's sensors last gave (docs/05). Floats are IEEE-754 bits: the host has no
+// floating point. `out` is the fusion of the magnetometer and the accelerometer (azimuth, pitch, roll
+// by its position; not yet checked on the watch), `field` the calibrated field.
+typedef struct {
+    u32 mag_kind;    // 0: no magnetometer, 1: MMC5603, 3: QMC6309 (GUI+151)
+    u32 mag_state;   // GUI+60: 1 present and stopped, 3 running
+    u32 fusion;      // GUI+5444, as the compass window reads it (1 once the fusion settles)
+    u32 out[3];      // GUI+5432
+    u32 field[3];    // GUI+5196
+    int acc[3];      // GUI+426: 1024 = 1 g
+} fapp_sensors_t;
 
 typedef struct fapp_host fapp_host_t;
 struct fapp_host {
@@ -91,7 +112,20 @@ struct fapp_host {
     void (*vibrate)(u32 ms, u32 strength);                        // strength 1..100
     void (*keep_awake)(u32 on);                                   // 1: the screen does not time out
     void (*exit)(void);                                           // back to the launcher after this call
+    // ABI 2: the app's data, as the phone last sent it (CMD_DATA + a 07F4 file). Read-only here.
+    u32 (*data_size)(void);                                       // bytes; 0 when none was sent
+    u32 (*data_read)(u32 offset, void *dst, u32 n);               // bytes copied (fewer at the end)
+    // ABI 3.
+    void (*mag)(u32 on);                                          // starts / stops the magnetometer task (stopped when the app closes)
+    void (*sensors)(fapp_sensors_t *s);
+    u32 (*tone)(u32 id);                                          // FAPP_TONE_*; 0: started, else the firmware's error
 };
+enum { FAPP_TONE_BT = 0, FAPP_TONE_LOW_POWER = 1, FAPP_TONE_MUSIC = 2, FAPP_TONE_POWER_ON = 3 };
+#define FAPP_TONE_SINE(freq_hz, ms) (0x80000000u | (((u32)(freq_hz) & 0x3FFFu) << 12) | ((u32)(ms) & 0xFFFu))
+#define FAPP_TONE_RADAR_BTN  0xC0000001u
+#define FAPP_TONE_RADAR_PING 0xC0000002u
+#define FAPP_TONE_RADAR_BTN_V(vol)  (0xC0000001u | (((u32)(vol) & 0x1Fu) << 8))
+#define FAPP_TONE_RADAR_PING_V(vol) (0xC0000002u | (((u32)(vol) & 0x1Fu) << 8))
 
 typedef struct {
     u32 magic;      // FAPP_MAGIC

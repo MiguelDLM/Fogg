@@ -302,14 +302,11 @@ pub async fn apps_list(w: &mut Watch) -> Res<Vec<fapp::Entry>> {
 /// relocated there and sent. Returns the address.
 pub async fn apps_install(w: &mut Watch, p: &fapp::Package, progress: impl FnMut(u64, u64)) -> Res<u32> {
     let m = apps_memory(w).await?;
-    if m.abi as u16 != p.abi {
-        return Err(format!("el reloj usa la interfaz {}; la app es de la {}", m.abi, p.abi));
-    }
     if let Some(why) = m.refuse(p) {
         return Err(format!("no se instala: {why}"));
     }
     let mut q = vec![fapp::CMD_ALLOC];
-    q.extend(p.total().to_be_bytes());
+    q.extend(p.footprint().to_be_bytes());
     q.extend(p.ram_size.to_be_bytes());
     let d = apps_query(w, &q).await?;
     if d.len() < 5 || d[0] != 0 {
@@ -321,6 +318,17 @@ pub async fn apps_install(w: &mut Watch, p: &fapp::Package, progress: impl FnMut
         return Err("el envío terminó pero la app no aparece instalada".into());
     }
     Ok(addr)
+}
+
+/// Send an app its data (ABI 2): what the app reads with data_read(), replacing what it had.
+pub async fn apps_data(w: &mut Watch, addr: u32, data: &[u8], progress: impl FnMut(u64, u64)) -> Res<()> {
+    let blob = fapp::data_blob(data);
+    let d = apps_query(w, &fapp::data_query(addr, blob.len() as u32)).await?;
+    if d.is_empty() || d[0] != 0 {
+        let room = if d.len() >= 5 { u32::from_be_bytes(d[1..5].try_into().unwrap()) } else { 0 };
+        return Err(format!("el reloj no acepta los datos: {} (espacio de datos: {room} B)", fapp::status(d.first().copied().unwrap_or(0xEE))));
+    }
+    w.send_file(fapp::KEY, &blob, progress).await
 }
 
 /// Remove the app at `addr`.

@@ -1,7 +1,8 @@
 name     Notas
 id       0x00000001
-version  1
+version  2
 source   main.c
+data     16384
 image    ICON icon.png
-about    Text pages you browse with the crown and by touch.
-about_es Páginas de texto que se recorren con la corona y tocando.
+about    Your notes from the Fogg app, one per page (Manage: write, edit and delete them).
+about_es Tus notas de la app Fogg, una por página (Gestionar: escribirlas, editarlas y borrarlas).

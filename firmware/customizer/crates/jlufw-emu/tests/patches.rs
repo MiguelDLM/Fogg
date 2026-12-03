@@ -173,7 +173,7 @@ fn published_patches_rebuild_boot_and_answer() {
         let notas = std::fs::read(NOTAS).map(|d| jlufw::fapp::Package::parse(&d).unwrap());
         if let Ok(notas) = notas {
             let mut q = vec![3u8];
-            q.extend(notas.total().to_be_bytes());
+            q.extend(notas.footprint().to_be_bytes());
             q.extend(notas.ram_size.to_be_bytes());
             let r = query(&mut w, 0x07F4, &q);
             assert_eq!(r[0], 0, "ALLOC: {r:02x?}");

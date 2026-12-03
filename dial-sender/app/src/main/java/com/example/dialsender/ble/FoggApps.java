@@ -16,7 +16,8 @@ import java.util.List;
  */
 public final class FoggApps {
     public static final byte KEY = (byte) 0xF4;
-    public static final int ABI = 1;
+    /** The newest app interface; the watch also runs older ones (1: no app data). */
+    public static final int ABI = 3;
     public static final int HDR_SIZE = 64;
     public static final int NAME_LEN = 12;
     public static final int STATE_PENDING = 0xFFFFFFFF;
@@ -30,6 +31,8 @@ public final class FoggApps {
     public static final byte CMD_LIST = 2;
     public static final byte CMD_ALLOC = 3;
     public static final byte CMD_REMOVE = 4;
+    /** ABI 2: the app's data follows as a 07F4 file ({@link #dataBlob}). */
+    public static final byte CMD_DATA = 5;
     public static final byte REMOVE_CONFIRM = (byte) 0xA5;
     public static final int ENTRY_LEN = 18 + 2 * NAME_LEN;
 
@@ -73,8 +76,12 @@ public final class FoggApps {
         /** Linked at 0. */
         public final byte[] image;
 
-        Package(int abi, int version, int appId, int ramSize, char[] name, int[] relocs, byte[] image) {
+        /** Bytes reserved after the image for the app's data (ABI 2; whole sectors, 0: none). */
+        public final int dataSize;
+
+        Package(int abi, int version, int appId, int ramSize, char[] name, int[] relocs, byte[] image, int dataSize) {
             this.abi = abi;
+            this.dataSize = dataSize;
             this.version = version;
             this.appId = appId;
             this.ramSize = ramSize;
@@ -103,8 +110,12 @@ public final class FoggApps {
             if (start + len != d.length) {
                 throw new IllegalArgumentException("truncated package: " + d.length + " B, expected " + (start + len));
             }
-            if (abi != ABI) {
-                throw new IllegalArgumentException("app interface " + abi + "; the watch uses " + ABI);
+            int dataSize = b.getInt(48);
+            if (abi < 1 || abi > ABI) {
+                throw new IllegalArgumentException("app interface " + abi + "; this app knows up to " + ABI);
+            }
+            if (dataSize < 0 || dataSize % SECTOR != 0 || (abi < 2 && dataSize != 0)) {
+                throw new IllegalArgumentException("invalid data area: " + dataSize + " B");
             }
             if (ram < 0 || ram > RAM_MAX) {
                 throw new IllegalArgumentException("asks for " + (ram & 0xFFFFFFFFL) + " B of RAM; the limit is " + RAM_MAX);
@@ -124,7 +135,7 @@ public final class FoggApps {
                     throw new IllegalArgumentException("relocation outside the image");
                 }
             }
-            return new Package(abi, version, appId, ram, name, relocs, image);
+            return new Package(abi, version, appId, ram, name, relocs, image, dataSize);
         }
 
         public String name() {
@@ -136,9 +147,9 @@ public final class FoggApps {
             return HDR_SIZE + image.length;
         }
 
-        /** Whole sectors it takes. */
+        /** What it takes in the store: whole sectors for header + image, then its data area (the ALLOC size). */
         public int footprint() {
-            return roundSector(total());
+            return roundSector(total()) + dataSize;
         }
 
         /**
@@ -165,7 +176,7 @@ public final class FoggApps {
             for (char c : name) {
                 h.putShort((short) c);
             }
-            h.putInt(0);
+            h.putInt(dataSize);
             byte[] out = h.array();
             h.putInt(crc32(out, 4, 56));
             h.put(img);
@@ -217,7 +228,7 @@ public final class FoggApps {
         /** The validator: the same checks the watch makes, before anything is sent. */
         public Refusal refuse(Package p) {
             if (running) return Refusal.RUNNING;
-            if (p.abi != abi) return Refusal.ABI;
+            if (p.abi > abi) return Refusal.ABI;
             if ((p.ramSize & 0xFFFFFFFFL) > ramMax) return Refusal.RAM;
             if (p.footprint() > largest) return Refusal.SPACE;
             return Refusal.NONE;
@@ -280,11 +291,23 @@ public final class FoggApps {
     }
 
     public static byte[] allocQuery(Package p) {
-        return ByteBuffer.allocate(9).order(ByteOrder.BIG_ENDIAN).put(CMD_ALLOC).putInt(p.total()).putInt(p.ramSize).array();
+        return ByteBuffer.allocate(9).order(ByteOrder.BIG_ENDIAN).put(CMD_ALLOC).putInt(p.footprint()).putInt(p.ramSize).array();
     }
 
     public static byte[] removeQuery(int addr) {
         return ByteBuffer.allocate(6).order(ByteOrder.BIG_ENDIAN).put(CMD_REMOVE).putInt(addr).put(REMOVE_CONFIRM).array();
+    }
+
+    /** {@code CMD_DATA}: the app at {@code addr} will receive a 07F4 file of {@code blobLen} bytes. */
+    public static byte[] dataQuery(int addr, int blobLen) {
+        return ByteBuffer.allocate(9).order(ByteOrder.BIG_ENDIAN).put(CMD_DATA).putInt(addr).putInt(blobLen).array();
+    }
+
+    /** The 07F4 file with an app's data: its length (u32 LE), then the bytes. */
+    public static byte[] dataBlob(byte[] data) {
+        ByteBuffer b = ByteBuffer.allocate(4 + data.length).order(ByteOrder.LITTLE_ENDIAN);
+        b.putInt(data.length).put(data);
+        return b.array();
     }
 
     /** {@code CMD_ALLOC} answer: {status, address}; {@code null} if malformed. */

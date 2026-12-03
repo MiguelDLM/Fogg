@@ -6,7 +6,8 @@
 //! first block, writes the image, and on the last block checks the CRC before marking it installed.
 
 pub const KEY: u16 = 0x07F4;
-pub const ABI: u16 = 1;
+/// The newest app interface the host runs; it also runs older ones (1: no app data).
+pub const ABI: u16 = 3;
 pub const HDR_SIZE: usize = 64;
 pub const NAME_LEN: usize = 12;
 pub const STATE_PENDING: u32 = 0xFFFF_FFFF;
@@ -21,6 +22,8 @@ pub const CMD_MEM: u8 = 1;
 pub const CMD_LIST: u8 = 2;
 pub const CMD_ALLOC: u8 = 3;
 pub const CMD_REMOVE: u8 = 4;
+/// ABI 2: the app's data follows as a 07F4 file (u32 length + bytes), see [`data_blob`].
+pub const CMD_DATA: u8 = 5;
 pub const REMOVE_CONFIRM: u8 = 0xA5;
 
 /// CRC-32 (IEEE, zlib), as the host computes it.
@@ -59,6 +62,8 @@ pub struct Package {
     pub relocs: Vec<u32>,
     /// Linked at 0.
     pub image: Vec<u8>,
+    /// Bytes reserved after the image for the app's data (ABI 2; whole sectors, 0: none).
+    pub data_size: u32,
 }
 
 impl Package {
@@ -78,8 +83,12 @@ impl Package {
         }
         let relocs: Vec<u32> = (0..n).map(|i| u32le(d, 64 + 4 * i)).collect();
         let image = d[start..].to_vec();
-        if abi != ABI {
-            return Err(format!("la app es de la interfaz {abi}; el reloj usa la {ABI}"));
+        let data_size = u32le(d, 48);
+        if abi == 0 || abi > ABI {
+            return Err(format!("la app es de la interfaz {abi}; se admiten hasta la {ABI}"));
+        }
+        if data_size % SECTOR != 0 || (abi < 2 && data_size != 0) {
+            return Err(format!("espacio de datos no válido: {data_size} B"));
         }
         if ram_size > RAM_MAX {
             return Err(format!("pide {ram_size} B de RAM; el máximo es {RAM_MAX}"));
@@ -90,16 +99,22 @@ impl Package {
         if relocs.iter().any(|&r| r as usize + 4 > image.len() || r % 2 != 0) {
             return Err("reubicación fuera de la imagen".into());
         }
-        Ok(Package { abi, version, app_id, ram_size, name, relocs, image })
+        Ok(Package { abi, version, app_id, ram_size, name, relocs, image, data_size })
     }
 
     pub fn name(&self) -> String {
         name_of(&self.name)
     }
 
-    /// Bytes the app takes in the store: header + image.
+    /// Bytes of the header + image (the store header's `total`).
     pub fn total(&self) -> u32 {
         (HDR_SIZE + self.image.len()) as u32
+    }
+
+    /// What the app takes in the store: header + image in whole sectors, then its data area. This is
+    /// the size to ask `CMD_ALLOC` for.
+    pub fn footprint(&self) -> u32 {
+        ((self.total() + SECTOR - 1) & !(SECTOR - 1)) + self.data_size
     }
 
     /// What goes over `07F4` to install at `addr` (external flash): the store header in state
@@ -125,7 +140,7 @@ impl Package {
         for c in self.name {
             h.extend(c.to_le_bytes());
         }
-        h.extend(0u32.to_le_bytes());
+        h.extend(self.data_size.to_le_bytes());
         let crc = crc32(&h[4..60]);
         h.extend(crc.to_le_bytes());
         h.extend(img);
@@ -175,8 +190,10 @@ impl Memory {
     }
     /// Why `p` cannot be installed now, as the watch would refuse it.
     pub fn refuse(&self, p: &Package) -> Option<String> {
-        let need = (p.total() + SECTOR - 1) & !(SECTOR - 1);
-        if self.running {
+        let need = p.footprint();
+        if p.abi as u8 > self.abi {
+            Some(format!("la app es de la interfaz {}; este reloj solo admite hasta la {}", p.abi, self.abi))
+        } else if self.running {
             Some("hay una app abierta en el reloj: ciérrala antes".into())
         } else if p.ram_size > self.ram_max {
             Some(format!("pide {} KB de RAM; el máximo es {} KB", p.ram_size / 1024, self.ram_max / 1024))
@@ -241,6 +258,21 @@ pub fn status(code: u8) -> &'static str {
     }
 }
 
+/// `CMD_DATA` query: the app installed at `addr` will receive `blob.len()` bytes of data.
+pub fn data_query(addr: u32, blob_len: u32) -> Vec<u8> {
+    let mut q = vec![CMD_DATA];
+    q.extend(addr.to_be_bytes());
+    q.extend(blob_len.to_be_bytes());
+    q
+}
+
+/// The 07F4 file with an app's data: its length (u32 LE), then the bytes.
+pub fn data_blob(data: &[u8]) -> Vec<u8> {
+    let mut b = (data.len() as u32).to_le_bytes().to_vec();
+    b.extend_from_slice(data);
+    b
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -255,7 +287,7 @@ mod tests {
         for (i, c) in "Prueba".encode_utf16().enumerate() {
             name[i] = c;
         }
-        Package { abi: ABI, version: 2, app_id: 7, ram_size: 16, name, relocs: vec![12], image }
+        Package { abi: ABI, version: 2, app_id: 7, ram_size: 16, name, relocs: vec![12], image, data_size: 0 }
     }
 
     #[test]
@@ -294,7 +326,7 @@ mod tests {
     #[test]
     fn memory_refuses_what_does_not_fit() {
         let m = Memory {
-            abi: 1, store_start: 0xF8_1000, store_end: 0xFE_0000, used: 0, largest: 0x1000, apps: 0,
+            abi: ABI as u8, store_start: 0xF8_1000, store_end: 0xFE_0000, used: 0, largest: 0x1000, apps: 0,
             psram_free: 300_000, psram_min: 200_000, ram_max: RAM_MAX, running: false,
         };
         let p = pkg();
@@ -303,5 +335,12 @@ mod tests {
         assert!(m.refuse(&big).unwrap().contains("mayor hueco"));
         let busy = Memory { running: true, ..m };
         assert!(busy.refuse(&p).is_some());
+        // A watch whose app-host is older than the app's interface.
+        let old = Memory { abi: 1, ..m };
+        assert!(old.refuse(&p).unwrap().contains("interfaz"));
+        // The data area counts: whole sectors of image, then the data.
+        let with_data = Package { data_size: 0x1000, ..p.clone() };
+        assert_eq!(with_data.footprint(), 0x2000);
+        assert!(m.refuse(&with_data).unwrap().contains("mayor hueco"));
     }
 }

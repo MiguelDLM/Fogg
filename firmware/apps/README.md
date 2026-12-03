@@ -36,6 +36,26 @@ jlufw ble apps <MAC> remove 0xf81000 --yes
 - **Tests:** `FoggAppsTest` checks that the Java install blob of `notas.fapp` is byte-for-byte the one the Rust tool makes (`jlufw fapp notas.fapp 0xF83000 out.bin`), which the emulator test installs and runs. It also covers CRC, header, validator and answers `[T]`.
 - **Seen on a phone `[H]`:** Galaxy A55 with the Thunder, 2026-12-01: memory card, store list, install and the installed list.
 
+## Apps with a phone side (companions)
+
+An app whose content comes from the phone (Notas: the notes) has two halves, shipped together:
+- **on the watch**, the app (ABI 2) with a data area: `data 16384` in `app.txt`, whole 4 KB sectors;
+- **in the phone app**, its companion screen, registered by app id in `FoggCompanions.java`. The store shows **Gestionar** on the installed app.
+
+How the data gets there:
+1. The companion encodes the data in the app's own format; Notas' is in `notas/main.c`.
+2. It sends it with `FoggAppData`:
+   - it finds the app in the store (`CMD_LIST`);
+   - `CMD_DATA` (5) checks the app and its data area, and reserves it;
+   - the bytes go as a `07F4` file: a u32 length, then the data.
+3. On the watch, `app-host` only erases and writes them, as with an install.
+4. The app reads them with `data_size()` / `data_read()` (`sdk/fapp.h`) from the UI task, where flash reads work.
+
+- **The phone is the source:** each change sends all of the app's data again. The watch keeps the last copy, so the app works without the phone.
+- **From the PC:** `jlufw ble apps <MAC> data <address> <file>`.
+- **Compatibility:** an ABI 1 app still runs (no data). An ABI 2 app needs a watch whose `app-host` reports ABI 2 (`CMD_MEM`); the phone refuses it otherwise.
+- `[T]`: `app_host.rs` sends Notas two notes, opens it, and checks that it read them. `FoggNotesTest` checks the bytes.
+
 ## Publishing: the store is this repository
 
 Adding an app, or a new version of one, is a change under `firmware/apps/` merged into `main`:
@@ -87,6 +107,19 @@ The contract is [`sdk/fapp.h`](sdk/fapp.h); [`notas/`](notas/) is the example.
 - **Input:** tap, press, move and release with coordinates; crown ±1; back. Returning 0 to back leaves the app.
 
 `build.py` links the app twice, 64 KB apart. Every 32-bit word that moves by exactly that much is an absolute address: pi32v2 loads addresses as `rX = imm32` `[L]`. The package lists those offsets, and the image is stored as if linked at 0. Any other difference between the two links stops the build.
+
+## ABI 3: keys, sensors and tones `[T]` in the emulator, not yet on the watch
+- **`FAPP_KEY`** (`input(ev = 7, a = key, b = event)`): every key event the firmware sends to the open window, before the crown (26/27) and back (21) are turned into `FAPP_CROWN` / `FAPP_BACK`. Returning 1 consumes it. An app declares the ABI it needs (`FAPP_ABI`; Notas declares `FAPP_ABI_DATA` = 2 and still runs on a watch whose host is ABI 2). The phone and `jlufw` refuse an app newer than the watch's host.
+- **`mag(on)` / `sensors(&s)`**: starts and stops the magnetometer as the compass window does, and reads `fapp_sensors_t` (docs/05). The host stops it when the app closes or the screen goes off.
+- **`tone(id)`**: one of the firmware's own tones (`FAPP_TONE_*`); it returns the firmware's error code (0: started).
+- **Diagnostico** (`diag/`, `dev` in `app.txt`: `store.py` never publishes it): shows each key event the window gets (key, event, count), crown and touch, the magnetometer (`kind/state/fusion`), the fusion output, the field and the accelerometer, and plays tones and the vibration. All keys are consumed: leave with the **SALIR** button or after 3 minutes without input.
+  ```bash
+  jlufw mod build <oem.ufw> kronos_thunder_v006_fogg_diag.ufw mem-read static-image app-host --keep EN,ES
+  # flash it (needs a recovery path), then:
+  python3 sdk/build.py diag
+  jlufw ble apps <MAC> install diag/build/diag.fapp
+  ```
+  Read from the watch (and write into docs/05 with `[H]`): which physical button sends which key and event (also long presses), whether the middle one reaches the app as `FAPP_KEY` or only as the crown, `mag` type and state, whether `az` follows the wrist, and what each tone does.
 
 ## Package (`.fapp`)
 | Offset | Field |

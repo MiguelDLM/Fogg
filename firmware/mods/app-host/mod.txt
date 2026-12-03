@@ -6,6 +6,8 @@ source      main.c
 define      APPS_KEY 0x07F4
 define      STORE_START 0xF81000
 define      STORE_END 0xFE0000
+# 1: migas de pan en el sector libre 0xFE0000 (jlufw ble mem ext 0xFE0000 4096), para buscar un reinicio.
+define      TRACE 0
 menu_icon   cycle_icon icon.png rgba5658 0xFE1000
 menu_title  cycle_title EN Apps
 menu_title  cycle_title ES Apps

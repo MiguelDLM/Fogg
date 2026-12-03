@@ -256,6 +256,13 @@ public class AppStoreActivity extends AppCompatActivity implements BleManager.Bl
             b.setText(R.string.apps_remove);
             b.setEnabled(memory != null && !memory.running && !busy);
             b.setOnClickListener(v -> confirmRemove(e));
+            Class<?> companion = FoggCompanions.forApp(e.appId);
+            if (companion != null) {
+                Button m = row.findViewById(R.id.btnAppSecond);
+                m.setVisibility(View.VISIBLE);
+                m.setText(R.string.apps_manage);
+                m.setOnClickListener(v -> startActivity(new android.content.Intent(this, companion)));
+            }
         }
         listInstalled.setVisibility(installed.isEmpty() ? View.GONE : View.VISIBLE);
         txtNoneInstalled.setVisibility(memory != null && installed.isEmpty() ? View.VISIBLE : View.GONE);

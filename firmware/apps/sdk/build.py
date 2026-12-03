@@ -12,6 +12,7 @@ app.txt:
     source   main.c           (one or more)
     image    ICON icon.png    (optional: `const fapp_image_t ICON` in gen_images.h, RGB565)
     about    One line for the store (optional; about_es: the same in Spanish)
+    data     16384            (optional, ABI 2: bytes for the app's data, which its phone companion sends)
 
 The app is linked twice, at two addresses 64 KB apart. Every 32-bit word whose value moves by exactly
 that much is an absolute address (pi32v2 loads them as `rX = imm32`, 2-byte aligned): the package lists
@@ -26,7 +27,7 @@ Anything else that differs between the two links stops the build.
     16  u32 image_len
     20  u32 reloc_count
     24  u16 name[12]
-    48  16 bytes 0
+    48  u32 data_size (ABI 2: bytes reserved for the app's data, whole 4 KB sectors), 12 bytes 0
     64  u32 reloc[reloc_count]   (offsets into the image)
     ..  image (linked at 0)
 """
@@ -37,7 +38,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 FW = HERE.parent.parent
-ABI = 1
+ABI = 3                      # the newest the SDK knows; an app declares its own in its descriptor
 NAME_LEN = 12
 FAPP_MAGIC = 0x50504146
 RAM_MAX = 0x40000
@@ -75,6 +76,10 @@ def manifest(d):
             m["images"].append((n, f))
         elif k in ("name", "id", "version"):
             m[k] = v
+        elif k == "data":
+            m["data"] = int(v, 0)
+        elif k == "dev":
+            pass  # a development app: store.py does not publish it
         elif k in ("about", "about_es"):
             pass  # the store's description (store.py)
         else:
@@ -169,13 +174,16 @@ def main():
         struct.pack_into("<I", img, i, struct.unpack_from("<I", img, i)[0] - BASE_A)
 
     magic, abi, _, ram = struct.unpack_from("<IHHI", img, 0)
-    if magic != FAPP_MAGIC or abi != ABI:
-        sys.exit("the image does not start with a fapp_t of this ABI")
+    if magic != FAPP_MAGIC or not 1 <= abi <= ABI:
+        sys.exit("the image does not start with a fapp_t of a known ABI")
     if ram > RAM_MAX:
         sys.exit(f"ram_size {ram} > {RAM_MAX}")
     name = m["name"].encode("utf-16-le").ljust(NAME_LEN * 2, b"\0")
-    hdr = struct.pack("<4sHHIIII", b"FPK1", ABI, int(m["version"], 0), int(m["id"], 0), ram, len(img), len(rel))
-    hdr += name + bytes(16)
+    hdr = struct.pack("<4sHHIIII", b"FPK1", abi, int(m["version"], 0), int(m["id"], 0), ram, len(img), len(rel))
+    data = m.get("data", 0)
+    if data % 4096 or data < 0:
+        sys.exit("app.txt: data must be whole 4096-byte sectors")
+    hdr += name + struct.pack("<I", data) + bytes(12)
     assert len(hdr) == 64
     pkg = hdr + b"".join(struct.pack("<I", i) for i in rel) + bytes(img)
     dst = out / (d.name + ".fapp")

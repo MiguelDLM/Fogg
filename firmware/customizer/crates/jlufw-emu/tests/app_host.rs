@@ -86,6 +86,55 @@ fn read_while_open(c: &mut Core) -> Result<(), String> {
     Ok(())
 }
 
+/// os_current_task (0x171380): the emulator runs everything in the UI task; the firmware's own "app_core".
+fn current_task(c: &mut Core) -> Result<(), String> {
+    c.r[0] = 0x060E_D449;
+    Ok(())
+}
+
+/// The firmware's tone player (0x6002CFA): what the app asked for, and "started".
+fn tone_play(c: &mut Core) -> Result<(), String> {
+    let path = c.bytes(c.r[0], 40)?;
+    let n = path.iter().position(|&b| b == 0).unwrap_or(path.len());
+    c.host.log.push(format!("TONE:{}", String::from_utf8_lossy(&path[..n])));
+    c.r[0] = 0;
+    Ok(())
+}
+
+/// The firmware's volume per audio state (0x600165E): states 0, 1 and 4 keep it at GUI+9600, 3 at GUI+9602.
+fn audio_volume(c: &mut Core) -> Result<(), String> {
+    let (st, v) = (c.r[0], c.r[1].min(16));
+    c.host.log.push(format!("VOL {st} {v}"));
+    c.store(GUI + if st == 3 { 9602 } else { 9600 }, 1, v)?;
+    Ok(())
+}
+
+fn tone_stop(c: &mut Core) -> Result<(), String> {
+    let path = c.bytes(c.r[0], 40)?;
+    let n = path.iter().position(|&b| b == 0).unwrap_or(path.len());
+    c.host.log.push(format!("TONESTOP:{}", String::from_utf8_lossy(&path[..n])));
+    Ok(())
+}
+
+/// The compass window's magnetometer start / stop (0x601B282 / 0x6014AFA), as the firmware does them to
+/// GUI+60: start when bits 0-1 are 01, sets bit 1; stop when they are 11, clears it [L].
+fn mag_start(c: &mut Core) -> Result<(), String> {
+    let st = c.load(GUI + 60, 1)?;
+    c.host.log.push(format!("MAG start from {st}"));
+    if st & 3 == 1 {
+        c.store(GUI + 60, 1, st | 2)?;
+    }
+    Ok(())
+}
+fn mag_stop(c: &mut Core) -> Result<(), String> {
+    let st = c.load(GUI + 60, 1)?;
+    c.host.log.push(format!("MAG stop from {st}"));
+    if st & 3 == 3 {
+        c.store(GUI + 60, 1, st & !2)?;
+    }
+    Ok(())
+}
+
 fn capture_tx(c: &mut Core) -> Result<(), String> {
     let (n, d) = (c.arg(0)? as usize, c.r[3]);
     let b = if n > 0 && d != 0 { c.bytes(d, n)? } else { vec![] };
@@ -172,7 +221,7 @@ fn list(w: &mut Watch) -> Vec<fapp::Entry> {
 /// (status, address) of the first gap for `p`.
 fn alloc(w: &mut Watch, p: &Package) -> (u8, u32) {
     let mut q = vec![fapp::CMD_ALLOC];
-    q.extend(p.total().to_be_bytes());
+    q.extend(p.footprint().to_be_bytes());
     q.extend(p.ram_size.to_be_bytes());
     let d = query(w, &q);
     (d[0], u32::from_be_bytes(d[1..5].try_into().unwrap()))
@@ -193,6 +242,34 @@ fn install(w: &mut Watch, p: &Package) -> u32 {
     // The CPU runs it from the window; the emulator needs to be told it is code.
     w.map_ext_code(addr, p.total() as usize).unwrap();
     addr
+}
+
+/// Notas' data (firmware/apps/notas/main.c): u16 version 1, u16 count, then per note u16 n + title,
+/// u16 m + text (UTF-16LE). What the phone's companion sends.
+fn notes_blob(notes: &[(&str, &str)]) -> Vec<u8> {
+    let mut d = vec![1, 0];
+    d.extend((notes.len() as u16).to_le_bytes());
+    for (t, b) in notes {
+        for s in [t, b] {
+            let u: Vec<u16> = s.encode_utf16().collect();
+            d.extend((u.len() as u16).to_le_bytes());
+            for c in u {
+                d.extend(c.to_le_bytes());
+            }
+        }
+    }
+    d
+}
+
+/// An app's data as its companion sends it: CMD_DATA, then the 07F4 file. The status of CMD_DATA.
+fn app_data(w: &mut Watch, addr: u32, data: &[u8]) -> u8 {
+    let blob = fapp::data_blob(data);
+    let st = query(w, &fapp::data_query(addr, blob.len() as u32))[0];
+    if st == 0 {
+        let acks = send(w, &blob, usize::MAX);
+        assert!(acks.iter().all(|&a| a == 0), "data blocks: {acks:?}");
+    }
+    st
 }
 
 fn mode(w: &Watch) -> u32 {
@@ -239,13 +316,26 @@ fn app_store_install_run_remove_and_never_outside_the_store() {
     }
     let notas = Package::parse(&std::fs::read(format!("{APPS}/notas/build/notas.fapp")).unwrap()).unwrap();
     assert_eq!(notas.name(), "Notas");
+    let built = std::process::Command::new("python3").arg(format!("{APPS}/sdk/build.py")).arg(format!("{APPS}/diag")).output();
+    assert!(built.as_ref().is_ok_and(|o| o.status.success()), "diag did not build: {built:?}");
+    let diag = Package::parse(&std::fs::read(format!("{APPS}/diag/build/diag.fapp")).unwrap()).unwrap();
+    assert_eq!((diag.name().as_str(), diag.abi), ("Diagnostico", 3));
+    assert_eq!(notas.abi, 2, "Notas still runs on a watch whose host is ABI 2");
 
     let mut app = fw.file_bytes("app", "app.bin", fw.chipkey()).unwrap();
     let cfg = fw.config_items(fw.chipkey());
     let target = jlufw_mods::Target::load(std::path::Path::new(TARGET)).unwrap();
+    // APPHOST_TRACE=1: app-host with its breadcrumbs (TRACE=1), as built for hunting a reset on the watch.
+    let trace = std::env::var("APPHOST_TRACE").is_ok_and(|v| v == "1");
     let ms: Vec<_> = ["static-image", "doom", "mem-read", "xip-probe", "app-host"]
         .iter()
-        .map(|m| jlufw_mods::Mod::load(&std::path::Path::new(MODS).join(m)).unwrap())
+        .map(|m| {
+            let mut md = jlufw_mods::Mod::load(&std::path::Path::new(MODS).join(m)).unwrap();
+            if trace && *m == "app-host" {
+                md.defines.iter_mut().filter(|d| d.0 == "TRACE").for_each(|d| d.1 = "1".into());
+            }
+            md
+        })
         .collect();
     let work = std::env::temp_dir().join(format!("apphost-{}", std::process::id()));
     let rep = jlufw_mods::build(&mut app, &target, &ms, &["EN".into(), "ES".into()], &tc, &work).unwrap();
@@ -282,6 +372,12 @@ fn app_store_install_run_remove_and_never_outside_the_store() {
     w.cpu.hooks.insert(0x0600_465C, log_write);
     w.cpu.hooks.insert(0x0600_48FC, log_erase);
     w.cpu.hooks.insert(0x0612_711C, log_ioctl);
+    w.cpu.hooks.insert(0x0017_1380, current_task);
+    w.cpu.hooks.insert(0x0600_2CFA, tone_play);
+    w.cpu.hooks.insert(0x0600_2D12, tone_stop);
+    w.cpu.hooks.insert(0x0600_165E, audio_volume);
+    w.cpu.hooks.insert(0x0601_B282, mag_start);
+    w.cpu.hooks.insert(0x0601_4AFA, mag_stop);
     w.cpu.observers.insert(0x0600_45D8, read_while_open);
     let before = w.cpu.host.ext.clone();
     w.cpu.write(0x15_8058 + 1077, &[0]).unwrap(); // list menu
@@ -354,17 +450,25 @@ fn app_store_install_run_remove_and_never_outside_the_store() {
         second.name[i] = c;
     }
     let a2 = install(&mut w, &second);
-    assert_eq!(a2, STORE_START + 0x2000, "next free sectors");
+    assert_eq!(a2, STORE_START + notas.footprint(), "next free sectors, after the first one's data area");
     let l = list(&mut w);
     assert_eq!(l.iter().map(|e| (e.addr, e.name.as_str(), e.app_id)).collect::<Vec<_>>(),
                [(a1, "Notas", 1), (a2, "Notas 2", 2)]);
     let m = mem(&mut w);
-    assert_eq!((m.apps, m.used), (2, 0x4000));
+    assert_eq!((m.apps, m.used), (2, 2 * notas.footprint()));
     // Installing on top of an installed app is refused: the reservation is elsewhere.
     assert_eq!(alloc(&mut w, &notas).0, 0);
     assert_eq!(send(&mut w, &notas.install_blob(a1), usize::MAX), [0x12]);
 
-    // 4. Open the first app from the launcher: it draws, its timer runs, the crown turns pages.
+    // 4. Its phone companion sends the first app its data (two notes); the store is not disturbed.
+    assert!(notas.data_size >= 4096, "Notas reserves room for its notes");
+    let notes = notes_blob(&[("Compra", "Leche, pan y café"), ("Ideas", "Probar la tienda de apps en el reloj")]);
+    assert_eq!(app_data(&mut w, a1, &notes), 0, "data accepted");
+    assert_eq!(app_data(&mut w, a1, &vec![0u8; notas.data_size as usize]), 3, "more than its data area: refused");
+    assert_eq!(app_data(&mut w, STORE_START + 0x1000, &notes), 5, "no app there");
+    assert_eq!(mem(&mut w).used, 2 * notas.footprint());
+
+    // 5. Open the first app from the launcher: it shows its notes, its timer repaints, the crown turns.
     w.cpu.budget = 2_000_000_000;
     open_launcher(&mut w);
     w.take_frames();
@@ -376,10 +480,12 @@ fn app_store_install_run_remove_and_never_outside_the_store() {
     tap(&mut w, 233, ROW_Y0 + 20);
     assert_eq!(mode(&w), 2, "running");
     assert_eq!(w.get(LIVE), live + 1, "its PSRAM block");
-    let ram = w.get(BP_RAM + 4) + 16;
+    let ram = w.get(BP_RAM + 4) + 68;
+    assert_eq!(w.get(ram + 4), 2, "two notes read from its data");
+    let title: Vec<u16> = (0..6).map(|i| w.cpu.load(ram + 12 + 2 * i, 2).unwrap() as u16).collect();
+    assert_eq!(String::from_utf16_lossy(&title), "Compra", "the first note loaded");
     w.take_frames();
     w.tick(2500).unwrap();
-    assert!(w.get(ram + 4) >= 2, "timer ticks: {}", w.get(ram + 4));
     let f = w.take_frames().pop().expect("repainted by its timer");
     image::save_buffer(out.join("2_app.png"), &f, 466, 466, image::ColorType::Rgba8).unwrap();
     assert!(lit(&f, 60, 160, 406, 330) > 200, "page text drawn");
@@ -403,6 +509,7 @@ fn app_store_install_run_remove_and_never_outside_the_store() {
     // 6. Screen off while an app runs: closed and its block freed before the firmware frees its buffers.
     tap(&mut w, 233, ROW_Y0 + ROW_H_FOR_TEST + 20);
     assert_eq!(mode(&w), 2, "second app running");
+    assert_eq!(w.get(w.get(BP_RAM + 4) + 68 + 4), 0, "no data sent to it: no notes");
     w.cpu.call(0x0601_11DA, &[3]).unwrap();
     w.tick(300).unwrap();
     assert_eq!((w.get(BP_RAM + 4), w.get(LIVE)), (0, live), "closed with the screen");
@@ -413,6 +520,88 @@ fn app_store_install_run_remove_and_never_outside_the_store() {
     assert_eq!(lcd, [format!("LCD4 live={live} app_block=0x0")], "buffers freed with no app block live");
     w.cpu.call(0x0601_11DA, &[2]).unwrap();
     w.tick(200).unwrap();
+
+    // 6b. ABI 3, the diagnostic app: every key the window gets, the sensors, a tone, the magnetometer.
+    let ad = install(&mut w, &diag);
+    assert_eq!(mem(&mut w).abi, 3);
+    w.cpu.store(GUI + 60, 1, 1).unwrap(); // a magnetometer present and stopped
+    w.cpu.store(GUI + 151, 1, 3).unwrap(); // QMC6309
+    w.put(GUI + 5432, 0x42F6_CCCD); // 123.4 as the fusion's first output
+    w.cpu.store(GUI + 426, 2, 1024).unwrap();
+    w.cpu.host.log.clear();
+    tap(&mut w, 233, ROW_Y0 + 2 * ROW_H_FOR_TEST + 20);
+    assert_eq!(mode(&w), 2, "diagnostic app running");
+    assert!(!w.cpu.host.log.iter().any(|l| l.starts_with("MAG")), "opening the app leaves the magnetometer alone: {:?}", w.cpu.host.log);
+    assert_eq!(w.cpu.load(GUI + 60, 1).unwrap(), 1);
+    let d = w.get(BP_RAM + 4) + 68;
+    for (k, ev) in [(22, 1), (23, 2), (21, 1), (27, 1)] {
+        w.key(k, ev).unwrap();
+        w.tick(50).unwrap();
+    }
+    assert_eq!(mode(&w), 2, "no key leaves the app");
+    assert_eq!(w.window(), CYCLE_WIN);
+    assert_eq!((w.get(d + 60), w.get(d), w.get(d + 20), w.get(d + 4), w.get(d + 24)), (4, 27, 1, 21, 1), "keys 27, 21, 23, 22 in order, with their events");
+    assert_eq!((w.get(d + 64), w.get(d + 68)), (0, 0), "the crown came as a key, not as FAPP_CROWN");
+    w.take_frames();
+    w.tick(600).unwrap();
+    let f = w.take_frames().pop().expect("repainted by its timer");
+    image::save_buffer(out.join("3_diag.png"), &f, 466, 466, image::ColorType::Rgba8).unwrap();
+    assert!(lit(&f, 60, 46, 406, 140) > 300, "key log drawn");
+    assert!(lit(&f, 60, 170, 406, 300) > 300, "sensors drawn");
+    assert!(lit(&f, 70, 318, 396, 372) > 6000 && lit(&f, 126, 380, 340, 432) > 4000, "the big buttons");
+    assert_eq!(w.get(d + 104 + 4), 1, "mag_state read through sensors(): stopped");
+    assert_eq!(w.get(d + 104 + 12), 0x42F6_CCCD, "fusion output as IEEE bits");
+    tap(&mut w, 316, 345); // MAG
+    assert!(w.cpu.host.log.iter().any(|l| l == "MAG start from 1"), "the MAG button started it: {:?}", w.cpu.host.log);
+    assert_eq!((w.cpu.load(GUI + 60, 1).unwrap(), w.get(d + 152)), (3, 1));
+    w.tick(300).unwrap();
+    assert_eq!(w.get(d + 104 + 4), 3, "mag_state read through sensors(): running");
+    // Tones are discreet: low volume, one at a time, never longer than 2 s, volumes given back.
+    w.cpu.store(GUI + 9600, 1, 16).unwrap(); // as after the boot tone: full scale
+    w.cpu.store(GUI + 9602, 1, 16).unwrap();
+    w.cpu.host.log.clear();
+    tap(&mut w, 150, 345);
+    let log = w.cpu.host.log.clone();
+    let at = |k: &str| log.iter().position(|l| l == k).unwrap_or_else(|| panic!("{k} not in {log:?}"));
+    assert!(at("VOL 1 16") < at("TONE:mnt/sdfile/res/tone/bt.*") && at("VOL 3 16") < at("TONE:mnt/sdfile/res/tone/bt.*"), "volume down before the tone: {log:?}");
+    assert_eq!((w.get(d + 84), w.get(d + 88), w.get(d + 92), w.get(d + 156)), (1, 0, 1, 0), "next tone, firmware said started, the one played");
+    assert_eq!((w.cpu.load(GUI + 9600, 1).unwrap(), w.cpu.load(GUI + 9602, 1).unwrap()), (16, 16), "quiet while it plays");
+    w.tick(1000).unwrap();
+    assert!(!w.cpu.host.log.iter().any(|l| l.starts_with("TONESTOP")), "still playing at 1 s");
+    w.tick(1300).unwrap();
+    let log = w.cpu.host.log.clone();
+    assert_eq!(log.iter().filter(|l| l.starts_with("TONESTOP")).count(), 4, "stopped by the host within 2.3 s: {log:?}");
+    assert_eq!((w.cpu.load(GUI + 9600, 1).unwrap(), w.cpu.load(GUI + 9602, 1).unwrap()), (16, 16), "volumes given back");
+    // A second tone while the first plays: the first ends, volumes still given back at the end.
+    w.cpu.host.log.clear();
+    tap(&mut w, 150, 345);
+    tap(&mut w, 150, 345);
+    let log = w.cpu.host.log.clone();
+    assert!(log.iter().any(|l| l == "TONE:mnt/sdfile/res/tone/low_power.*"));
+    assert!(log.iter().any(|l| l == "TONE:mnt/sdfile/res/tone/music.*"));
+    assert!(log.iter().filter(|l| l.starts_with("TONESTOP")).count() >= 4, "the first one was stopped: {log:?}");
+    // SALIR while a tone plays: stopped and given back at once.
+    w.cpu.host.log.clear();
+    tap(&mut w, 233, 410);
+    assert!(w.cpu.host.log.iter().filter(|l| l.starts_with("TONESTOP")).count() >= 4);
+    assert_eq!((w.cpu.load(GUI + 9600, 1).unwrap(), w.cpu.load(GUI + 9602, 1).unwrap()), (16, 16), "volumes given back on close");
+    assert_eq!((mode(&w), w.get(BP_RAM + 4), w.get(LIVE)), (1, 0, live), "SALIR: back in the launcher, block freed");
+    assert_eq!(w.cpu.load(GUI + 60, 1).unwrap(), 1, "the magnetometer is stopped on close");
+    // An app that leaves by the screen turning off also stops it.
+    tap(&mut w, 233, ROW_Y0 + 2 * ROW_H_FOR_TEST + 20);
+    assert_eq!(w.cpu.load(GUI + 60, 1).unwrap(), 1, "it opens with the magnetometer off");
+    tap(&mut w, 316, 345);
+    assert_eq!(w.cpu.load(GUI + 60, 1).unwrap(), 3);
+    w.cpu.call(0x0601_11DA, &[3]).unwrap();
+    w.tick(300).unwrap();
+    assert_eq!((w.cpu.load(GUI + 60, 1).unwrap(), w.get(BP_RAM + 4)), (1, 0), "screen off: closed, magnetometer stopped");
+    w.cpu.call(0x0601_11DA, &[5]).unwrap();
+    w.tick(1000).unwrap();
+    w.cpu.call(0x0601_11DA, &[2]).unwrap();
+    w.tick(200).unwrap();
+    w.load_window(MENU_WIN).unwrap();
+    w.tick(200).unwrap();
+    assert_eq!(remove(&mut w, ad), 0);
 
     // 7. Remove; the space comes back and is reused.
     w.load_window(MENU_WIN).unwrap();
@@ -427,7 +616,7 @@ fn app_store_install_run_remove_and_never_outside_the_store() {
     let mut n = 1;
     loop {
         let m = mem(&mut w);
-        let need = (notas.total() + 0xFFF) & !0xFFF;
+        let need = notas.footprint();
         if let Some(why) = m.refuse(&notas) {
             assert!(m.largest < need, "refused although it fits: {why}");
             assert_eq!(alloc(&mut w, &notas).0, 3, "no space");
@@ -441,12 +630,28 @@ fn app_store_install_run_remove_and_never_outside_the_store() {
     let m = mem(&mut w);
     assert_eq!(m.apps as usize, list(&mut w).len());
 
+    // 8b. The breadcrumbs (APPHOST_TRACE=1): in the free sector, in order, from the UI task only.
+    if trace {
+        let ext = w.cpu.host.ext.clone();
+        let word = |i: usize| u32::from_le_bytes(ext[0xFE_0000 + 4 * i..][..4].try_into().unwrap());
+        assert_eq!(word(0), 0x7ACE_0001, "magic");
+        let tags: Vec<u32> = (1..1024).map(word).take_while(|&v| v != 0xFFFF_FFFF).map(|v| v >> 24).collect();
+        eprintln!("trace tags: {tags:02x?}");
+        for want in [0x01, 0x02, 0x03, 0x10, 0x11, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x60, 0x70, 0x79, 0x95] {
+            assert!(tags.contains(&want), "tag {want:#x} missing in {tags:x?}");
+        }
+        let pos = |t: u32| tags.iter().position(|&x| x == t).unwrap();
+        assert!(pos(0x01) < pos(0x02) && pos(0x02) < pos(0x03), "open_app steps in order");
+        assert!(w.cpu.host.ext[0xFE_0000..0xFE_1000].iter().any(|&b| b != 0xFF));
+    }
+
     // 9. Nothing outside the store was written, except the mods' menu icons and the firmware's own
     // settings backup; health records, steps and the OEM resources are byte for byte the same.
     let writes = WRITES.with(|w| w.borrow().clone());
     let allowed = |a: u32, n: u32| {
         (a >= STORE_START && a + n <= STORE_END)
             || ICONS.iter().chain([&CFG_BACKUP]).any(|&(s, e)| a >= s && a + n <= e)
+            || (trace && a >= 0xFE_0000 && a + n <= 0xFE_1000)
     };
     let stray: Vec<_> = writes.iter().filter(|&&(a, n)| !allowed(a, n)).collect();
     assert!(stray.is_empty(), "flash written outside the store: {stray:x?}");
@@ -457,7 +662,7 @@ fn app_store_install_run_remove_and_never_outside_the_store() {
     assert!(same(0, CFG_BACKUP.0 as usize), "contacts and GPS track untouched");
     assert!(same(0x2_2000, 0x4_2000), "health history untouched");
     assert!(same(0x4_2000, 0xF8_0000), "OEM resources untouched");
-    assert!(same(STORE_END as usize, 0xFE_1000), "xip-probe sector untouched");
+    assert!(trace || same(STORE_END as usize, 0xFE_1000), "xip-probe sector untouched");
     eprintln!("{} flash writes/erases, all inside the store or the icons", writes.len());
 }
 

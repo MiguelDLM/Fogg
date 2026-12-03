@@ -1,0 +1,157 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="?attr/foggBgPrimary">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="?attr/actionBarSize"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:background="?attr/foggBgSurface">
+
+        <ImageView
+            android:id="@+id/btnBack"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:padding="6dp"
+            android:src="@drawable/ic_back"
+            app:tint="?attr/foggTextPrimary"
+            android:contentDescription="@string/fogg_back"/>
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="16dp"
+            android:text="@string/radar_title"
+            android:textColor="?attr/foggTextPrimary"
+            android:textSize="20sp"
+            android:textStyle="bold"/>
+    </LinearLayout>
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+
+        <LinearLayout style="@style/Fogg.ScreenContent">
+
+            <LinearLayout style="?attr/foggCardStyle">
+                <TextView style="@style/Fogg.CardTitle" android:text="@string/radar_watch"/>
+                <TextView android:id="@+id/txtSync" style="@style/Fogg.Caption" android:text=""/>
+                <Button
+                    android:id="@+id/btnSync"
+                    style="?attr/foggButtonPrimaryStyle"
+                    android:layout_marginTop="8dp"
+                    android:text="@string/radar_send"/>
+            </LinearLayout>
+
+            <LinearLayout style="?attr/foggCardStyle">
+                <TextView style="@style/Fogg.CardTitle" android:text="@string/radar_settings"/>
+
+                <TextView
+                    android:id="@+id/txtSpeed"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:textColor="?attr/foggTextPrimary"
+                    android:textSize="14sp"/>
+                <SeekBar
+                    android:id="@+id/seekSpeed"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:max="1250"/>
+
+                <TextView
+                    android:id="@+id/txtVolume"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:textColor="?attr/foggTextPrimary"
+                    android:textSize="14sp"/>
+                <SeekBar
+                    android:id="@+id/seekVolume"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:max="16"/>
+
+                <TextView
+                    android:id="@+id/txtZoomLevels"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:textColor="?attr/foggTextPrimary"
+                    android:textSize="14sp"/>
+                <SeekBar
+                    android:id="@+id/seekZoomLevels"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:max="2"/>
+
+                <LinearLayout
+                    android:id="@+id/rowBall0"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:orientation="vertical">
+                    <TextView
+                        android:id="@+id/txtBall0"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:textColor="?attr/foggTextPrimary"
+                        android:textSize="14sp"/>
+                    <SeekBar
+                        android:id="@+id/seekBall0"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:max="2"/>
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/rowBall1"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:orientation="vertical">
+                    <TextView
+                        android:id="@+id/txtBall1"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:textColor="?attr/foggTextPrimary"
+                        android:textSize="14sp"/>
+                    <SeekBar
+                        android:id="@+id/seekBall1"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:max="2"/>
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/rowBall2"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:orientation="vertical">
+                    <TextView
+                        android:id="@+id/txtBall2"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:textColor="?attr/foggTextPrimary"
+                        android:textSize="14sp"/>
+                    <SeekBar
+                        android:id="@+id/seekBall2"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:max="2"/>
+                </LinearLayout>
+            </LinearLayout>
+
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

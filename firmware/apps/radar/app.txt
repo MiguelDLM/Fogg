@@ -1,0 +1,8 @@
+name     Radar Dragon
+id       0x00000F02
+version  2
+source   main.c
+image    ICON icon.png
+data     4096
+about    Dragon Radar with configurable speed, volume, zoom levels and Dragon Balls per level.
+about_es Radar del Dragón con velocidad, volumen, niveles de zoom y esferas por nivel configurables.
