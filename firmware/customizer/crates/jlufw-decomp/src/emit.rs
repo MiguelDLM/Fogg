@@ -279,7 +279,7 @@ impl P<'_> {
                 E::C(c) if *c < 32 => (format!("(u32)((s32){} >> {c})", self.x(a, 13)), 13),
                 _ => (format!("SAR({}, {})", self.x(a, 0), self.x(b, 0)), 15),
             },
-            Op::Rol => (format!("ROL({}, {})", self.x(a, 0), self.x(b, 0)), 15),
+            Op::Ror => (format!("ROR({}, {})", self.x(a, 0), self.x(b, 0)), 15),
             Op::Shift => (format!("SHIFT({}, {})", self.x(a, 0), self.x(b, 0)), 15),
             Op::FAdd | Op::FSub | Op::FMul | Op::FDiv => {
                 let n = match op {

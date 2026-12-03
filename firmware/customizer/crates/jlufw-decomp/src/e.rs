@@ -30,7 +30,8 @@ pub enum Op {
     Shl,
     Shr,
     Sar,
-    Rol,
+    /// `<>`: rotate right (see jlufw_emu::ir::Bin::Ror).
+    Ror,
     Shift,
     FAdd,
     FSub,

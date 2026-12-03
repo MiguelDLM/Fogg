@@ -777,7 +777,7 @@ impl<T> Cpu<T> {
             Bin::Shl => sh(a, b, shl),
             Bin::Shr => sh(a, b, shr),
             Bin::Sar => sh(a, b, sar),
-            Bin::Rol => a.rotate_left(b & 31),
+            Bin::Ror => a.rotate_right(b & 31),
             Bin::Shift if (b as i32) < 0 => shr(a, (b as i32).unsigned_abs()),
             Bin::Shift => shl(a, b),
             Bin::FAdd => canon(f + g),

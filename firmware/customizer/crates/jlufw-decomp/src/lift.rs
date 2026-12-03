@@ -508,7 +508,7 @@ fn binop(b: Bin) -> Result<Op, String> {
         Bin::Shl => Op::Shl,
         Bin::Shr => Op::Shr,
         Bin::Sar => Op::Sar,
-        Bin::Rol => Op::Rol,
+        Bin::Ror => Op::Ror,
         Bin::Shift => Op::Shift,
         Bin::FAdd => Op::FAdd,
         Bin::FSub => Op::FSub,
