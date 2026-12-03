@@ -2,6 +2,7 @@ package com.example.dialsender.views;
 
 import android.content.Context;
 import android.content.res.TypedArray;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
@@ -34,6 +35,10 @@ public class GaugeView extends View {
     private float valueTextSizeMultiplier = 1.0f;
 
     private final RectF oval = new RectF();
+    /** Optional pixel art inside the arc, standing on the value (the pet, for Fogg watches with it). */
+    private Bitmap centerImage;
+    private final Paint imagePaint = new Paint();
+    private final RectF imageRect = new RectF();
     private static final float STROKE_WIDTH_NORMAL = 18f;
     private static final float STROKE_WIDTH_THIN = 8f;
 
@@ -141,6 +146,12 @@ public class GaugeView extends View {
         invalidate();
     }
 
+    /** Pixel art drawn in the free space of the arc, just above the value; null removes it. */
+    public void setCenterImage(Bitmap image) {
+        this.centerImage = image;
+        invalidate();
+    }
+
     public void setValueTextSizeMultiplier(float multiplier) {
         this.valueTextSizeMultiplier = multiplier;
         invalidate();
@@ -154,30 +165,17 @@ public class GaugeView extends View {
         if (w == 0 || h == 0)
             return;
 
-        float stroke = STYLE_C.equals(gaugeStyle) ? STROKE_WIDTH_THIN : STROKE_WIDTH_NORMAL;
+        Geometry geo = Geometry.of(w, h, gaugeStyle);
+        float stroke = geo.stroke;
         trackPaint.setStrokeWidth(stroke);
         arcPaint.setStrokeWidth(stroke);
 
-        float margin = stroke / 2f + 2f;
-        float textAreaHeight = h * 0.35f;
-
-        boolean isSemi = STYLE_A.equals(gaugeStyle);
+        float margin = geo.margin;
+        boolean isSemi = geo.isSemi;
         float startAngle = isSemi ? 180f : 135f;
         float sweepTotal = isSemi ? 180f : 270f;
-
-        float arcDiameter;
-        float left, top;
-        if (isSemi) {
-            arcDiameter = Math.min(w - 2 * margin, (h - textAreaHeight) * 2);
-            left = (w - arcDiameter) / 2f;
-            top = h - textAreaHeight - arcDiameter / 2f;
-        } else {
-            arcDiameter = Math.min(w - 2 * margin, h - 2 * margin);
-            left = (w - arcDiameter) / 2f;
-            top = (h - arcDiameter) / 2f;
-        }
-
-        oval.set(left + margin, top + margin, left + arcDiameter - margin, top + arcDiameter - margin);
+        float arcDiameter = geo.arcDiameter;
+        oval.set(geo.oval);
 
         canvas.drawArc(oval, startAngle, sweepTotal, false, trackPaint);
 
@@ -193,12 +191,7 @@ public class GaugeView extends View {
         float valueSp = arcDiameter * 0.20f;
         float labelSp = arcDiameter * 0.085f;
         float subSp = arcDiameter * 0.07f;
-        float textY;
-        if (isSemi) {
-            textY = top + arcDiameter / 2f + stroke;
-        } else {
-            textY = oval.centerY() - (w * 0.06f);
-        }
+        float textY = geo.textY;
 
         // Second guard: shrink the whole stack to whatever room is actually
         // left below textY, so no combination of card width and height clips it.
@@ -211,6 +204,15 @@ public class GaugeView extends View {
             subSp *= scale;
         }
 
+        if (centerImage != null) {
+            imageRect.set(imageRect(geo, centerImage.getWidth(), centerImage.getHeight()));
+            if (imageRect.height() > 0) {
+                imagePaint.setFilterBitmap(false);
+                imagePaint.setAntiAlias(false);
+                canvas.drawBitmap(centerImage, null, imageRect, imagePaint);
+            }
+        }
+
         textPaint.setTextSize(valueSp);
         canvas.drawText(valueText, w / 2f, textY + valueSp * 0.8f, textPaint);
 
@@ -219,5 +221,58 @@ public class GaugeView extends View {
 
         subPaint.setTextSize(subSp);
         canvas.drawText(subText, w / 2f, textY + valueSp * 0.8f + labelSp * 1.2f + subSp * 1.3f, subPaint);
+    }
+
+    /** Where the arc and the value go for a view of w×h in a style (shared by onDraw and the tests). */
+    static final class Geometry {
+        final boolean isSemi;
+        final float stroke, margin, arcDiameter, top, textY;
+        final RectF oval = new RectF();
+
+        private Geometry(int w, int h, String style) {
+            isSemi = STYLE_A.equals(style);
+            stroke = STYLE_C.equals(style) ? STROKE_WIDTH_THIN : STROKE_WIDTH_NORMAL;
+            margin = stroke / 2f + 2f;
+            float textAreaHeight = h * 0.35f;
+            float left;
+            if (isSemi) {
+                arcDiameter = Math.min(w - 2 * margin, (h - textAreaHeight) * 2);
+                left = (w - arcDiameter) / 2f;
+                top = h - textAreaHeight - arcDiameter / 2f;
+            } else {
+                arcDiameter = Math.min(w - 2 * margin, h - 2 * margin);
+                left = (w - arcDiameter) / 2f;
+                top = (h - arcDiameter) / 2f;
+            }
+            oval.set(left + margin, top + margin, left + arcDiameter - margin, top + arcDiameter - margin);
+            textY = isSemi ? top + arcDiameter / 2f + stroke : oval.centerY() - (w * 0.06f);
+        }
+
+        static Geometry of(int w, int h, String style) {
+            return new Geometry(w, h, style);
+        }
+    }
+
+    /**
+     * Where an iw×ih image goes: in the box between the inside of the arc and the value, centred, its
+     * bottom just above the digits, as large as fits, by a whole factor once it is at least 2x (even
+     * pixels). The box is narrower than the arc's inner circle so its corners stay clear of the ring.
+     * Empty if there is no room.
+     */
+    static RectF imageRect(Geometry g, int iw, int ih) {
+        float r = g.oval.width() / 2f - g.stroke / 2f;      // inner radius
+        float cx = g.oval.centerX(), cy = g.oval.centerY();
+        float pad = g.stroke * 0.5f + 4f;
+        float bottom = g.textY - pad * 0.5f;
+        float top = cy - r * (g.isSemi ? 0.62f : 0.72f);
+        float boxW = r * (g.isSemi ? 1.35f : 1.25f);
+        float boxH = bottom - top;
+        if (boxH <= 0 || iw <= 0 || ih <= 0)
+            return new RectF();
+        float scale = Math.min(boxW / iw, boxH / ih);
+        if (scale >= 2f)
+            scale = (float) Math.floor(scale);
+        float dw = iw * scale, dh = ih * scale;
+        return new RectF(cx - dw / 2f, bottom - dh, cx + dw / 2f, bottom);
     }
 }

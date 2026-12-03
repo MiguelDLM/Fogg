@@ -39,6 +39,8 @@
     <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS"/>
     <uses-permission android:name="android.permission.SEND_SMS"/>
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
+    <!-- Keeps the CPU up through a checkpoint health sync (HealthSyncScheduler, at most 90 s). -->
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
 
     <application
         android:allowBackup="true"
@@ -80,6 +82,10 @@
 
         <activity
             android:name=".RadarActivity"
+            android:exported="false"/>
+
+        <activity
+            android:name=".PetActivity"
             android:exported="false"/>
 
         <activity
@@ -170,6 +176,11 @@
         <service
             android:name=".ble.BleForegroundService"
             android:foregroundServiceType="connectedDevice"
+            android:exported="false"/>
+
+        <!-- Health sync checkpoints (inexact alarms, Doze-safe). -->
+        <receiver
+            android:name=".ble.HealthSyncScheduler$Receiver"
             android:exported="false"/>
 
         <receiver

@@ -51,22 +51,15 @@ public class MainActivity extends AppCompatActivity {
             requestBatteryOptimizationExemptionOnce();
         }
 
-        // Auto-sync when the session becomes ready. Kept for the whole life of
-        // the activity — it used to be dropped as soon as any fragment
-        // registered its own listener.
+        // Time, battery and the health sync on connect now belong to
+        // HealthSyncScheduler, so they also run with the app in the background.
+        // Installed here too in case the foreground service could not start.
+        com.example.dialsender.ble.HealthSyncScheduler.install(this);
+
+        // Find-phone dialog while the activity is alive.
         autoSyncListener = new BleManager.BleStateListener() {
             @Override
             public void onConnectionStateChange(boolean connected, boolean sessionReady) {
-                if (sessionReady) {
-                    ble.syncTime();
-                    ble.readBattery();
-                    // onSessionReady() already has device info, firmware, battery
-                    // and the time/settings push queued for the next second. A
-                    // health READ fired into that burst goes unanswered, so let
-                    // the watch finish the post-connect routine first.
-                    new android.os.Handler(android.os.Looper.getMainLooper())
-                            .postDelayed(ble::syncHealth, 4000);
-                }
             }
 
             @Override

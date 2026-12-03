@@ -1,0 +1,172 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="?attr/foggBgPrimary">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="?attr/actionBarSize"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:background="?attr/foggBgSurface">
+
+        <ImageView
+            android:id="@+id/btnBack"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:padding="6dp"
+            android:src="@drawable/ic_back"
+            app:tint="?attr/foggTextPrimary"
+            android:contentDescription="@string/fogg_back"/>
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="16dp"
+            android:text="@string/pet_title"
+            android:textColor="?attr/foggTextPrimary"
+            android:textSize="20sp"
+            android:textStyle="bold"/>
+    </LinearLayout>
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+
+        <LinearLayout style="@style/Fogg.ScreenContent">
+
+            <!-- Only Fogg watches with the Mascota app installed. -->
+            <LinearLayout android:id="@+id/cardGate" style="?attr/foggCardStyle" android:visibility="gone">
+                <TextView style="@style/Fogg.CardTitle" android:text="@string/pet_gate_title"/>
+                <TextView android:id="@+id/txtGate" style="@style/Fogg.Caption" android:text=""/>
+            </LinearLayout>
+
+            <!-- No pet yet. -->
+            <LinearLayout android:id="@+id/cardCreate" style="?attr/foggCardStyle" android:visibility="gone">
+                <TextView style="@style/Fogg.CardTitle" android:text="@string/pet_create_title"/>
+                <ImageView
+                    android:id="@+id/imgCreate"
+                    android:layout_width="match_parent"
+                    android:layout_height="140dp"
+                    android:layout_marginTop="8dp"
+                    android:scaleType="fitCenter"
+                    android:contentDescription="@string/pet_title"/>
+                <TextView
+                    android:id="@+id/txtSpecies"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:textColor="?attr/foggTextPrimary"
+                    android:textSize="16sp"
+                    android:textStyle="bold"/>
+                <EditText
+                    android:id="@+id/edtName"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:hint="@string/pet_name_hint"
+                    android:inputType="textCapWords"
+                    android:maxLength="11"
+                    android:textColor="?attr/foggTextPrimary"
+                    android:textColorHint="?attr/foggTextMuted"/>
+                <TextView style="@style/Fogg.Caption" android:layout_marginTop="12dp" android:text="@string/pet_mode_title"/>
+                <RadioGroup android:id="@+id/rgCreateMode" android:layout_width="match_parent" android:layout_height="wrap_content">
+                    <RadioButton android:id="@+id/rbCreateStrict" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="?attr/foggTextPrimary" android:text="@string/pet_mode_strict"/>
+                    <RadioButton android:id="@+id/rbCreateProgressive" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="?attr/foggTextPrimary" android:text="@string/pet_mode_progressive"/>
+                    <RadioButton android:id="@+id/rbCreateAdaptive" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="?attr/foggTextPrimary" android:text="@string/pet_mode_adaptive"/>
+                </RadioGroup>
+                <TextView android:id="@+id/txtCreateModeDesc" style="@style/Fogg.Caption" android:text=""/>
+                <Button
+                    android:id="@+id/btnHatch"
+                    style="?attr/foggButtonPrimaryStyle"
+                    android:layout_marginTop="12dp"
+                    android:text="@string/pet_hatch"/>
+            </LinearLayout>
+
+            <!-- The pet. -->
+            <LinearLayout android:id="@+id/cardPet" style="?attr/foggCardStyle" android:visibility="gone">
+                <ImageView
+                    android:id="@+id/imgPet"
+                    android:layout_width="match_parent"
+                    android:layout_height="180dp"
+                    android:scaleType="fitCenter"
+                    android:contentDescription="@string/pet_title"/>
+                <TextView
+                    android:id="@+id/txtName"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:textColor="?attr/foggTextPrimary"
+                    android:textSize="22sp"
+                    android:textStyle="bold"/>
+                <TextView android:id="@+id/txtLabel" style="@style/Fogg.Caption" android:gravity="center"/>
+                <TextView
+                    android:id="@+id/txtToday"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:textColor="?attr/foggTextPrimary"
+                    android:textSize="14sp"/>
+                <ProgressBar android:id="@+id/progToday" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="100"/>
+                <TextView android:id="@+id/txtTodayHint" style="@style/Fogg.Caption"/>
+            </LinearLayout>
+
+            <LinearLayout android:id="@+id/cardStats" style="?attr/foggCardStyle" android:visibility="gone">
+                <TextView style="@style/Fogg.CardTitle" android:text="@string/pet_stats_title"/>
+                <TextView android:id="@+id/txtMood" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:textColor="?attr/foggTextPrimary"/>
+                <ProgressBar android:id="@+id/progMood" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="100"/>
+                <TextView android:id="@+id/txtWeight" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:textColor="?attr/foggTextPrimary"/>
+                <ProgressBar android:id="@+id/progWeight" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="100"/>
+                <TextView android:id="@+id/txtStrength" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:textColor="?attr/foggTextPrimary"/>
+                <ProgressBar android:id="@+id/progStrength" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="100"/>
+                <TextView android:id="@+id/txtProgress" style="@style/Fogg.Caption" android:layout_marginTop="8dp"/>
+                <TextView android:id="@+id/txtCounts" style="@style/Fogg.Caption"/>
+            </LinearLayout>
+
+            <LinearLayout android:id="@+id/cardMode" style="?attr/foggCardStyle" android:visibility="gone">
+                <TextView style="@style/Fogg.CardTitle" android:text="@string/pet_mode_title"/>
+                <RadioGroup android:id="@+id/rgMode" android:layout_width="match_parent" android:layout_height="wrap_content">
+                    <RadioButton android:id="@+id/rbStrict" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="?attr/foggTextPrimary" android:text="@string/pet_mode_strict"/>
+                    <RadioButton android:id="@+id/rbProgressive" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="?attr/foggTextPrimary" android:text="@string/pet_mode_progressive"/>
+                    <RadioButton android:id="@+id/rbAdaptive" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="?attr/foggTextPrimary" android:text="@string/pet_mode_adaptive"/>
+                </RadioGroup>
+                <TextView android:id="@+id/txtModeDesc" style="@style/Fogg.Caption"/>
+                <TextView style="@style/Fogg.Caption" android:layout_marginTop="4dp" android:text="@string/pet_mode_from_today"/>
+            </LinearLayout>
+
+            <LinearLayout android:id="@+id/cardWatch" style="?attr/foggCardStyle" android:visibility="gone">
+                <TextView style="@style/Fogg.CardTitle" android:text="@string/pet_watch_title"/>
+                <TextView android:id="@+id/txtWatch" style="@style/Fogg.Caption"/>
+                <Button
+                    android:id="@+id/btnSend"
+                    style="?attr/foggButtonPrimaryStyle"
+                    android:layout_marginTop="8dp"
+                    android:text="@string/pet_send"/>
+            </LinearLayout>
+
+            <LinearLayout android:id="@+id/cardHistory" style="?attr/foggCardStyle" android:visibility="gone">
+                <TextView style="@style/Fogg.CardTitle" android:text="@string/pet_history_title"/>
+                <LinearLayout
+                    android:id="@+id/historyList"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:orientation="vertical"/>
+            </LinearLayout>
+
+            <Button
+                android:id="@+id/btnRelease"
+                style="?attr/foggButtonGhostStyle"
+                android:layout_marginTop="8dp"
+                android:visibility="gone"
+                android:text="@string/pet_release"/>
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

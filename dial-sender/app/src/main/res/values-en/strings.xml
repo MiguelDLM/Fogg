@@ -1377,4 +1377,64 @@ The dial is saved either way. To bring it down, shrink the animation\'s area or 
     <string name="radar_err_old">Update Radar Dragon and the Fogg firmware to receive settings.</string>
     <string name="radar_err_running">Close Radar Dragon on the watch before sending settings.</string>
     <string name="radar_err_other">The watch did not take them: %1$s</string>
+
+    <!-- Mascota (pet): companion of the watch's Mascota app -->
+    <string name="pet_title">Pet</string>
+    <string name="pet_gate_title">Fogg firmware only</string>
+    <string name="pet_gate_firmware">The pet needs the Fogg firmware on the watch. Install it from Device → Fogg firmware.</string>
+    <string name="pet_gate_app">Install the Mascota app on the watch from Device → Watch apps.</string>
+    <string name="pet_gate_connect">Connect the watch to check that it has the Fogg firmware and the Mascota app.</string>
+    <string name="pet_create_title">New pet</string>
+    <string name="pet_name_hint">Name (optional)</string>
+    <string name="pet_hatch">Hatch the egg</string>
+    <string-array name="pet_stages">
+        <item>Egg</item>
+        <item>Baby</item>
+        <item>Child</item>
+        <item>Teen</item>
+        <item>Adult</item>
+    </string-array>
+    <string name="pet_variant_chubby">chubby</string>
+    <string name="pet_variant_athletic">athletic</string>
+    <string name="pet_variant_balanced">balanced</string>
+    <string name="pet_label_fmt">%1$s · %2$s</string>
+    <string name="pet_label_age">%1$s · %2$d days</string>
+    <string name="pet_today">Today: %1$d of %2$d steps</string>
+    <string name="pet_today_hint">Today counts when the day ends. Whatever you walk until midnight adds up.</string>
+    <string name="pet_today_met">Today\'s goal met! Your pet will feel it tomorrow.</string>
+    <string name="pet_stats_title">State</string>
+    <string name="pet_mood">Mood: %1$d</string>
+    <string name="pet_weight">Weight: %1$d (50 is healthy)</string>
+    <string name="pet_weight_chubby">Weight: %1$d · it is chubby</string>
+    <string name="pet_strength">Strength: %1$d</string>
+    <string name="pet_progress">Experience %1$d · streak %2$d · best streak %3$d</string>
+    <string name="pet_counts">Days: %1$d met · %2$d close · %3$d halfway · %4$d far · %5$d no data</string>
+    <string name="pet_mode_title">Difficulty</string>
+    <string name="pet_mode_strict">Strict</string>
+    <string name="pet_mode_progressive">Progressive</string>
+    <string name="pet_mode_adaptive">Adaptive</string>
+    <string name="pet_mode_strict_desc">Only meeting the goal keeps it fit: any day below it adds weight.</string>
+    <string name="pet_mode_progressive_desc">From 80 % of the goal it loses nothing, and meeting it gets it fit faster.</string>
+    <string name="pet_mode_adaptive_desc">Its goal is your average of the last two weeks plus 10 %, and it rises with you up to your goal.</string>
+    <string name="pet_mode_from_today">A change counts from today: past days keep the difficulty they had.</string>
+    <string name="pet_watch_title">On the watch</string>
+    <string name="pet_watch_auto">It updates itself after each sync, only if something changed.</string>
+    <string name="pet_watch_offline">Watch not connected: it will be sent when it connects.</string>
+    <string name="pet_watch_sending">Sending to the watch…</string>
+    <string name="pet_watch_sent">The watch is up to date.</string>
+    <string name="pet_send">Send to watch</string>
+    <string name="pet_err_running">Close the Mascota app on the watch and try again.</string>
+    <string name="pet_err_other">Could not send: %1$s</string>
+    <string name="pet_err_save">Could not save the pet: %1$s</string>
+    <string name="pet_history_title">Last days</string>
+    <string name="pet_history_day">%1$s: %2$d / %3$d · %4$s</string>
+    <string name="pet_history_none">%1$s: %2$s</string>
+    <string name="pet_history_empty">No full day has passed yet.</string>
+    <string name="pet_day_met">met</string>
+    <string name="pet_day_close">close</string>
+    <string name="pet_day_partial">halfway</string>
+    <string name="pet_day_missed">far</string>
+    <string name="pet_day_nodata">no data</string>
+    <string name="pet_release">Release pet</string>
+    <string name="pet_release_confirm">It will be deleted with all its history. You can hatch another one.</string>
 </resources>

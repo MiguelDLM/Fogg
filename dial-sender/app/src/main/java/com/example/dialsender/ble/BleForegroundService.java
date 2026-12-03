@@ -76,6 +76,7 @@ public class BleForegroundService extends Service implements BleManager.Connecti
         super.onCreate();
         handler = new Handler(Looper.getMainLooper());
         bleManager = BleManager.getInstance(this);
+        HealthSyncScheduler.install(this);
         createNotificationChannel();
     }
 
@@ -85,6 +86,7 @@ public class BleForegroundService extends Service implements BleManager.Connecti
             bleManager.disconnect();
             bleManager.removeConnectionObserver(this);
             handler.removeCallbacks(watchdogRunnable);
+            HealthSyncScheduler.cancel(this);
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N)
                 stopForeground(STOP_FOREGROUND_REMOVE);
             else
@@ -104,6 +106,7 @@ public class BleForegroundService extends Service implements BleManager.Connecti
 
         handler.removeCallbacks(watchdogRunnable);
         handler.postDelayed(watchdogRunnable, WATCHDOG_INTERVAL_MS);
+        HealthSyncScheduler.arm(this);
         return START_STICKY;
     }
 

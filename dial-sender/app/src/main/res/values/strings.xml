@@ -1377,4 +1377,64 @@ El dial queda guardado. Para bajarlo, reduce el área o los fotogramas de la ani
     <string name="radar_err_old">Actualiza Radar Dragon y el firmware Fogg para recibir ajustes.</string>
     <string name="radar_err_running">Cierra Radar Dragon en el reloj antes de enviar los ajustes.</string>
     <string name="radar_err_other">El reloj no los aceptó: %1$s</string>
+
+    <!-- Mascota (pet): companion of the watch's Mascota app -->
+    <string name="pet_title">Mascota</string>
+    <string name="pet_gate_title">Solo con firmware Fogg</string>
+    <string name="pet_gate_firmware">La mascota necesita el firmware Fogg en el reloj. Instálalo desde Dispositivo → Firmware Fogg.</string>
+    <string name="pet_gate_app">Instala la app Mascota en el reloj desde Dispositivo → Apps del reloj.</string>
+    <string name="pet_gate_connect">Conecta el reloj para comprobar que tiene el firmware Fogg y la app Mascota.</string>
+    <string name="pet_create_title">Nueva mascota</string>
+    <string name="pet_name_hint">Nombre (opcional)</string>
+    <string name="pet_hatch">Incubar el huevo</string>
+    <string-array name="pet_stages">
+        <item>Huevo</item>
+        <item>Cría</item>
+        <item>Niño</item>
+        <item>Joven</item>
+        <item>Adulto</item>
+    </string-array>
+    <string name="pet_variant_chubby">gordita</string>
+    <string name="pet_variant_athletic">atlética</string>
+    <string name="pet_variant_balanced">equilibrada</string>
+    <string name="pet_label_fmt">%1$s · %2$s</string>
+    <string name="pet_label_age">%1$s · %2$d días</string>
+    <string name="pet_today">Hoy: %1$d de %2$d pasos</string>
+    <string name="pet_today_hint">Hoy cuenta al terminar el día. Lo que camines hasta medianoche suma.</string>
+    <string name="pet_today_met">¡Meta de hoy cumplida! Tu mascota lo notará mañana.</string>
+    <string name="pet_stats_title">Estado</string>
+    <string name="pet_mood">Ánimo: %1$d</string>
+    <string name="pet_weight">Peso: %1$d (50 es sano)</string>
+    <string name="pet_weight_chubby">Peso: %1$d · está gordita</string>
+    <string name="pet_strength">Fuerza: %1$d</string>
+    <string name="pet_progress">Experiencia %1$d · racha %2$d · mejor racha %3$d</string>
+    <string name="pet_counts">Días: %1$d cumplidos · %2$d casi · %3$d a medias · %4$d lejos · %5$d sin datos</string>
+    <string name="pet_mode_title">Dificultad</string>
+    <string name="pet_mode_strict">Exigente</string>
+    <string name="pet_mode_progressive">Progresiva</string>
+    <string name="pet_mode_adaptive">Adaptativa</string>
+    <string name="pet_mode_strict_desc">Solo cumplir la meta la mantiene en forma: cualquier día por debajo engorda.</string>
+    <string name="pet_mode_progressive_desc">Desde el 80 % de la meta no pierde nada, y cumplirla la pone en forma más rápido.</string>
+    <string name="pet_mode_adaptive_desc">Su meta es tu media de las últimas dos semanas más un 10 %, y sube contigo hasta tu meta.</string>
+    <string name="pet_mode_from_today">Un cambio cuenta desde hoy: los días pasados conservan la dificultad que tenían.</string>
+    <string name="pet_watch_title">En el reloj</string>
+    <string name="pet_watch_auto">Se actualiza sola tras cada sincronización, solo si algo cambió.</string>
+    <string name="pet_watch_offline">Reloj sin conectar: se enviará al conectarse.</string>
+    <string name="pet_watch_sending">Enviando al reloj…</string>
+    <string name="pet_watch_sent">El reloj la tiene al día.</string>
+    <string name="pet_send">Enviar al reloj</string>
+    <string name="pet_err_running">Cierra la app Mascota en el reloj y vuelve a intentarlo.</string>
+    <string name="pet_err_other">No se pudo enviar: %1$s</string>
+    <string name="pet_err_save">No se pudo guardar la mascota: %1$s</string>
+    <string name="pet_history_title">Últimos días</string>
+    <string name="pet_history_day">%1$s: %2$d / %3$d · %4$s</string>
+    <string name="pet_history_none">%1$s: %2$s</string>
+    <string name="pet_history_empty">Aún no ha pasado ningún día completo.</string>
+    <string name="pet_day_met">cumplida</string>
+    <string name="pet_day_close">casi</string>
+    <string name="pet_day_partial">a medias</string>
+    <string name="pet_day_missed">lejos</string>
+    <string name="pet_day_nodata">sin datos</string>
+    <string name="pet_release">Liberar mascota</string>
+    <string name="pet_release_confirm">Se borrará con toda su historia. Podrás incubar otra.</string>
 </resources>
