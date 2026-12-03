@@ -1,6 +1,6 @@
 {
  "format": 1,
- "serial": 2,
+ "serial": 3,
  "apps": [
   {
    "id": 1,
@@ -13,6 +13,18 @@
    "about_es": "Tus notas de la app Fogg, una por página (Gestionar: escribirlas, editarlas y borrarlas).",
    "file": "notas-2.fapp",
    "sha256": "def851220a84a7e2472f9bd5f3cc06702257b611d9e54da5394403b064474ebe"
+  },
+  {
+   "id": 3843,
+   "name": "Omnitrix",
+   "version": 1,
+   "abi": 3,
+   "ram": 40,
+   "size": 83568,
+   "about": "Green silhouettes picked with the crown, hourglass transitions and a transformation flash.",
+   "about_es": "Siluetas verdes que se eligen con la corona, transiciones de reloj de arena y destello de transformación.",
+   "file": "omnitrix-1.fapp",
+   "sha256": "fe8353344f7edc10ef5a9688dfc8fdba4b97f457bb3556ae645de41c014a54cf"
   },
   {
    "id": 3842,
