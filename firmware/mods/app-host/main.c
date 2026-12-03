@@ -13,7 +13,8 @@
 //   - Installs and removals are refused while an app is running, so the flash under it never changes.
 //
 // RAM: fw_bp_ram (Blood Pressure's 12 B; static-image does not use it, doom only while it is open).
-//   [0] = HOST_TAG | top row << 8 | mode, 0 when the window is closed
+//   [0] = HOST_TAG | top row << 8 | mode, 0 when the window is closed; during a transfer, its state
+//         (below), with bit 23 set while the launcher is on screen
 //   [1] = PSRAM block while an app runs: scratch_t, then the app's state
 //   [2] = the monitor timer while an app runs
 #include "gen.h"
@@ -376,6 +377,10 @@ static int overlaps_valid_step(u32 addr, const fapp_store_hdr_t *h, void *ctx)
 // An install in progress lives in fw_bp_ram[0] (no RAM of its own; [1] and [2] belong to a running
 // app), under its own tag: mode() reads it as 0, so the launcher, if it is on screen, still lists the
 // installed apps (from row 0) and the install is refused only while an app runs.
+// Bit 23 (W_OPEN) says the launcher is on screen: the transfer keeps it when the window opens or
+// closes, and gives the launcher its state back when it ends (transfer_end). Before, the end wrote 0 and
+// the open launcher lost its state (the crown stopped scrolling it), and opening or closing the window
+// cut the transfer: the pet's phone side sends its data at any time [E].
 //   RESV_TAG: ALLOC reserved `sectors` sectors at sector `idx` of the store (bits 9..15, 16..22).
 //   INST_TAG: blocks 0..next-1 (1018 B each, as phones send them) are written at sector `idx`.
 #define RESV_TAG 0xFC000000u
@@ -384,13 +389,38 @@ static int overlaps_valid_step(u32 addr, const fapp_store_hdr_t *h, void *ctx)
 #define DRSV_TAG 0xFD000000u
 #define DATA_TAG 0xFE000000u
 #define BLOCK 1018u
+#define W_OPEN (1u << 23)
 static u32 inst_tag(void) { return fw_bp_ram[0] & 0xFF000000u; }
+static int in_transfer(void)
+{
+    u32 t = inst_tag();
+    return t == RESV_TAG || t == INST_TAG || t == DRSV_TAG || t == DATA_TAG;
+}
+// Is the launcher window on screen (with or without a transfer)?
+static int window_open(void)
+{
+    return in_transfer() ? (fw_bp_ram[0] & W_OPEN) != 0 : (fw_bp_ram[0] & 0xFF000000u) == HOST_TAG;
+}
+// The transfer is over (done, cut or refused): the launcher's state if it is on screen, else nothing.
+static void transfer_end(void) { fw_bp_ram[0] = window_open() ? HOST_TAG | MODE_LAUNCHER : 0; }
 static u32 inst_idx(void) { return (fw_bp_ram[0] >> 9) & 0x7F; }
 static u32 inst_next(void) { return fw_bp_ram[0] & 0x1FF; }
 static u32 resv_sectors(void) { return (fw_bp_ram[0] >> 16) & 0x7F; }
-static void inst_set(u32 tag, u32 idx, u32 low) { fw_bp_ram[0] = tag | (idx & 0x7F) << 9 | (low & 0x1FF); }
-static void resv_set(u32 idx, u32 sectors) { fw_bp_ram[0] = RESV_TAG | (sectors & 0x7F) << 16 | (idx & 0x7F) << 9; }
-static void drsv_set(u32 idx, u32 sectors) { fw_bp_ram[0] = DRSV_TAG | (sectors & 0x7F) << 16 | (idx & 0x7F) << 9; }
+static void inst_set(u32 tag, u32 idx, u32 low)
+{
+    u32 open = window_open() ? W_OPEN : 0;
+    fw_bp_ram[0] = tag | open | (idx & 0x7F) << 9 | (low & 0x1FF);
+}
+static void resv_set(u32 idx, u32 sectors)
+{
+    u32 open = window_open() ? W_OPEN : 0;
+    fw_bp_ram[0] = RESV_TAG | open | (sectors & 0x7F) << 16 | (idx & 0x7F) << 9;
+}
+static void drsv_set(u32 idx, u32 sectors)
+{
+    u32 open = window_open() ? W_OPEN : 0;
+    fw_bp_ram[0] = DRSV_TAG | open | (sectors & 0x7F) << 16 | (idx & 0x7F) << 9;
+}
 
 // A header's state word (from RAM, as every write source here).
 static int set_state_word(u32 addr, u32 state)
@@ -681,6 +711,46 @@ static void h_image(int x, int y, int anchor, const fapp_image_t *img)
     fw_draw_image_at(x, y, anchor, &f, base);
 }
 
+static u32 h_data_size(void);
+
+// Bytes an image takes: RLE ones say it (kind_size >> 8), raw rows are padded to 4 bytes. 0: a kind the
+// firmware draws differently, or a size that cannot be right.
+static u32 image_bytes(const fapp_image_t *img)
+{
+    u32 kind = img->kind_size & 0xFFu;
+    if (kind == 0x11u || kind == 0x31u) {
+        return img->kind_size >> 8;
+    }
+    u32 bpp = kind == 0x01u ? 2 : kind == 0x21u ? 3 : 0;
+    if (!bpp || !img->w || !img->h || img->w > 466u || img->h > 466u) {
+        return 0;
+    }
+    return ((img->w * bpp + 3u) & ~3u) * img->h;
+}
+
+// ABI 4: an image inside the running app's data; `img->data` is its offset there. Drawn only if all of it
+// lies in the data the phone sent, so the GPU never reads past it into the next app.
+static void h_data_image(int x, int y, int anchor, const fapp_image_t *img)
+{
+    if (!running() || !img || !img->w || !img->h) {
+        return;
+    }
+    u32 off = (u32)img->data, size = image_bytes(img), n = h_data_size();
+    if (!size || (off & 3) || off >= n || size > n - off) {
+        return;
+    }
+    fapp_store_hdr_t h;
+    read_hdr(scratch()->app, &h);
+    u32 base = scratch()->app + FAPP_HDR_SIZE;
+    fw_image_t f;
+    f.loc = 0xFFFFFFFFu;
+    f.off = data_at(scratch()->app, &h) + 4 + off - base;
+    f.w = img->w;
+    f.h = img->h;
+    f.kind_size = img->kind_size;
+    fw_draw_image_at(x, y, anchor, &f, base);
+}
+
 static void h_repaint(void) { fw_repaint(); }
 
 static void h_timer(u32 ms)
@@ -883,6 +953,7 @@ static u32 h_tone(u32 id)
 static const fapp_host_t HOST = {
     FAPP_ABI, h_fill_rect, h_text, h_number, h_image, h_repaint, h_timer, h_ticks_ms, h_now,
     h_battery, h_vibrate, h_keep_awake, h_exit, h_data_size, h_data_read, h_mag, h_sensors, h_tone,
+    h_data_image,
 };
 
 // --- The launcher ---
@@ -1022,7 +1093,11 @@ u32 on_open(void)
     ((volatile u32 *)WIDGET)[6] = (u32)on_click;
     fw_bp_ram[1] = 0;
     fw_bp_ram[2] = 0;
-    set_state(MODE_LAUNCHER, 0);
+    if (in_transfer()) {
+        fw_bp_ram[0] |= W_OPEN;          // a transfer goes on; the launcher comes back when it ends
+    } else {
+        set_state(MODE_LAUNCHER, 0);
+    }
     return 0;
 }
 
@@ -1030,7 +1105,11 @@ void on_close(void)
 {
     trace(0x30);
     close_app(1);
-    fw_bp_ram[0] = 0;
+    if (in_transfer()) {
+        fw_bp_ram[0] &= ~W_OPEN;         // the transfer goes on, with no window to give back
+    } else {
+        fw_bp_ram[0] = 0;
+    }
 }
 
 // +32: keys. Crown 26 / 27, back 21.
@@ -1268,13 +1347,13 @@ static u32 install(u32 total, u32 offset, const u8 *data, u32 len)
         return ACK_RUNNING;
     }
     if (offset > total || len > total - offset || len == 0) {
-        inst_set(0, 0, 0);
+        transfer_end();
         return ACK_ORDER;
     }
     if (offset == 0 && inst_tag() == DRSV_TAG) {
         // An app's data: its length first, and it must fit the area CMD_DATA checked.
         if (len < 4 || total > resv_sectors() * SECTOR || rd_u32_le(data) != total - 4) {
-            fw_bp_ram[0] = 0;
+            transfer_end();
             return ACK_TOO_BIG;
         }
         inst_set(DATA_TAG, inst_idx(), 0);
@@ -1284,18 +1363,18 @@ static u32 install(u32 total, u32 offset, const u8 *data, u32 len)
         }
         u32 st = check_first(total, data, len);
         if (st != ACK_OK) {
-            fw_bp_ram[0] = 0;
+            transfer_end();
             return st;
         }
         inst_set(INST_TAG, inst_idx(), 0);
     } else if ((inst_tag() != INST_TAG && inst_tag() != DATA_TAG) || offset != inst_next() * BLOCK) {
-        fw_bp_ram[0] = 0;
+        transfer_end();
         return ACK_ORDER;
     }
     u32 tag = inst_tag();
     u32 base = STORE_START + inst_idx() * SECTOR;
     if (!in_store(base + offset, len)) {
-        fw_bp_ram[0] = 0;
+        transfer_end();
         return ACK_TOO_BIG;
     }
     // Each sector is erased when the transfer first reaches it.
@@ -1312,7 +1391,7 @@ static u32 install(u32 total, u32 offset, const u8 *data, u32 len)
     }
     fw_ext_flash_close();
     if (!ok || offset + len == total) {
-        fw_bp_ram[0] = 0;
+        transfer_end();
     } else {
         inst_set(tag, inst_idx(), inst_next() + 1);
     }

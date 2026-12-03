@@ -7,7 +7,7 @@
 
 pub const KEY: u16 = 0x07F4;
 /// The newest app interface the host runs; it also runs older ones (1: no app data).
-pub const ABI: u16 = 3;
+pub const ABI: u16 = 4;
 pub const HDR_SIZE: usize = 64;
 pub const NAME_LEN: usize = 12;
 pub const STATE_PENDING: u32 = 0xFFFF_FFFF;

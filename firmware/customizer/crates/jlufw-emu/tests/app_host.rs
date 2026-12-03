@@ -523,7 +523,7 @@ fn app_store_install_run_remove_and_never_outside_the_store() {
 
     // 6b. ABI 3, the diagnostic app: every key the window gets, the sensors, a tone, the magnetometer.
     let ad = install(&mut w, &diag);
-    assert_eq!(mem(&mut w).abi, 3);
+    assert_eq!(mem(&mut w).abi, 4, "the host reports ABI 4 (data_image); it still runs this ABI 3 app");
     w.cpu.store(GUI + 60, 1, 1).unwrap(); // a magnetometer present and stopped
     w.cpu.store(GUI + 151, 1, 3).unwrap(); // QMC6309
     w.put(GUI + 5432, 0x42F6_CCCD); // 123.4 as the fusion's first output
