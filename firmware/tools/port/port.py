@@ -224,6 +224,36 @@ def match(A, B, log=print):
     return m
 
 
+def by_fingerprint(A, B, m, oem):
+    """Counterpart of the reference function `oem` found by the company it keeps, not its body.
+
+    The dispatch handlers (io_read/io_write/dial_draw) change body across the G6 generations, so a
+    direct body match or a neighbour search can miss them. But they still call the same helpers and
+    load the same RAM objects, and those are resolved first. So fingerprint `oem` by the B addresses
+    of the callees already matched (`m`) and of the RAM immediates it loads (voted through `m`), and
+    keep the one B function whose own callees and immediates cover that whole set. Returns the single
+    match or None; deliberately silent on ambiguity, since a wrong handler would aim the hook wrong.
+    """
+    fa = A.funcs.get(oem)
+    if not fa:
+        return None
+    want_calls = {m[c] for c in fa['calls'] if c in m}
+    want_imms = set()
+    for _, vs in fa['imms']:
+        for v in vs:
+            if 0x100000 <= v < 0x200000:               # a RAM object (e.g. fw_rx_frame)
+                b, _ = verdict(witnesses(A, B, m, v))
+                if b is not None:
+                    want_imms.add(b)
+    if len(want_calls) + len(want_imms) < 3:            # too weak to be unique
+        return None
+    cands = []
+    for y, fb in B.funcs.items():
+        if want_calls <= set(fb['calls']) and want_imms <= {x for _, vs in fb['imms'] for x in vs}:
+            cands.append(y)
+    return cands[0] if len(cands) == 1 else None
+
+
 def between(A, B, m, x, min_sim=0.55):
     """Link order is kept: look for x between the counterparts of its nearest found neighbours."""
     keys = sorted(m)
@@ -339,6 +369,10 @@ def port(A, B, entries, log=print):
                 r = between(A, B, m, oem)
                 if r:
                     target, why = r[1], f'function most similar between found neighbours ({r[0]:.2f})'
+            if val is None and oem and target is None:
+                t = by_fingerprint(A, B, m, oem)
+                if t is not None:
+                    target, why = t, 'function by its matched callees and RAM loads'
             if val is None and target is not None:
                 # The other way: where B keeps a pointer to that function.
                 hits = [o for o in range(0, len(B.raw) - 3, 4) if struct.unpack_from('<I', B.raw, o)[0] == target]
