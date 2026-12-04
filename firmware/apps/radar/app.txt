@@ -1,6 +1,6 @@
 name     Radar Dragon
 id       0x00000F02
-version  2
+version  3
 source   main.c
 image    ICON icon.png
 data     4096
