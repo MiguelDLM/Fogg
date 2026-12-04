@@ -31,7 +31,8 @@ tools="$(ls -d "${ANDROID_HOME:-$HOME/Android/Sdk}"/build-tools/*/ | sort -V | t
 got="$("$tools/apksigner" verify --print-certs "$apk" 2>/dev/null | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')"
 want="$(tr -d ' \n' < "$here/release-cert.sha256")"
 test -n "$got" && test "$got" = "$want" || { echo "not signed with the project's key: $got (want $want)"; exit 1; }
-badging="$("$tools/aapt2" dump badging "$apk" | head -1)"
+badging="$("$tools/aapt2" dump badging "$apk")"           # whole: `| head` would kill aapt2 (pipefail)
+badging="${badging%%$'\n'*}"
 echo "$badging"
 grep -q "versionName='$ver'" <<<"$badging" || { echo "versionName is not $ver"; exit 1; }
 
