@@ -212,6 +212,7 @@ Pick an activity above to record your first one.</string>
     <string name="add_layer">Add Layer</string>
     <string name="bg_image">Background (image)</string>
     <string name="add_animation">Add Animation (GIF/video)</string>
+    <string name="bg_gif_not_supported">The background can\'t be a GIF or video: it is drawn as one fixed frame. Use "Add Animation" for a small animated accent instead.</string>
     <string name="enter_dial_name">Dial name</string>
     <string name="dial_name_hint">My awesome dial</string>
     <string name="cont">Continue</string>

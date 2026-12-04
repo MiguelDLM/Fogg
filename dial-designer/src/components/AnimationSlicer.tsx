@@ -24,6 +24,14 @@ export const AnimationSlicer: React.FC<AnimationSlicerProps> = ({
   const [targetWidth, setTargetWidth] = useState(initialWidth || 100);
   const [targetHeight, setTargetHeight] = useState(initialHeight || 100);
 
+  // Rough estimate only (real size depends on how well the content's own colours
+  // run-length-encode — doc 05 §7.6): typical hand/icon/decoration content from
+  // real store dials compresses to roughly a fifth of its raw RGB565 size, so
+  // that is the number this warns against, not a worst case and not a promise.
+  const estKB = Math.round((targetWidth * targetHeight * 2 * 0.2 * frameCount) / 1024);
+  const estWarn = estKB > 150;
+  const estTooBig = estKB > 400;
+
   // Crop percentage variables
   const [cropX, setCropX] = useState(0); // 0-100%
   const [cropY, setCropY] = useState(0); // 0-100%
@@ -365,8 +373,18 @@ export const AnimationSlicer: React.FC<AnimationSlicerProps> = ({
             }}>
               <AlertTriangle size={16} style={{ flexShrink: 0, marginTop: '2px' }} />
               <div>
-                <strong>Smartwatch memory warning:</strong> Smartwatches have extremely limited RAM. 
-                Keep dimensions small (e.g. 100x100) and use fewer frames (e.g. 10 or 12) to avoid clock freeze.
+                <strong>Smartwatch memory warning:</strong> the whole custom dial has a fixed
+                983 KB budget — a full-screen animation never fits it at real quality, no
+                matter how much you compress. Keep this small ({((targetWidth * targetHeight) / (466 * 466) * 100).toFixed(0)}%
+                {' '}of the face right now) and it costs little; the watch's own store dials
+                never animate the whole background either, only small accents like this one.
+                <div style={{
+                  marginTop: '0.4rem', fontWeight: 600,
+                  color: estTooBig ? '#ff6b6b' : estWarn ? '#ffc107' : '#8bd17c'
+                }}>
+                  Estimated: ~{estKB} KB for {frameCount} frame{frameCount === 1 ? '' : 's'} at {targetWidth}×{targetHeight}
+                  {estTooBig ? ' — likely to need heavy quality loss to fit' : estWarn ? ' — getting expensive' : ' — comfortable'}
+                </div>
               </div>
             </div>
 
