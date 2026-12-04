@@ -129,4 +129,4 @@ static void timer(const fapp_host_t *h, void *ram)
     h->timer(1000);
 }
 
-FAPP_DESCRIPTOR = { FAPP_MAGIC, FAPP_ABI_DATA, 0, sizeof(state_t), open, 0, draw, input, timer };
+FAPP_DESCRIPTOR = { FAPP_MAGIC, FAPP_ABI_DATA, FAPP_FLAG_ICON, sizeof(state_t), open, 0, draw, input, timer, &ICON };

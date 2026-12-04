@@ -32,7 +32,12 @@ extern u32 orig_on_gesture(u32 dir, u32 *win, u32 *mode);
 #define PSRAM_MIN (*(volatile u32 *)(GUI + 3144))
 #define SECTOR 0x1000u
 #define MONITOR_MS 100u
-#define ROWS 3
+// The launcher's icon grid (replaces the old 3-row text list): 3 columns x 3 rows visible at
+// once, scrolled one visual row (3 apps) at a time by the crown or a drag, same as before.
+#define COLS 3
+#define GRID_ROWS 3
+#define VISIBLE (COLS * GRID_ROWS)
+#define SCROLL_STEP COLS
 
 #define LIMITS(core) ((volatile u32 *)(0x00FFE218u + (core) * 0x800u))
 #define LIMIT_MASK 0x07FFFFFFu
@@ -262,7 +267,9 @@ static int abi_ok(u32 abi) { return abi >= 1 && abi <= FAPP_ABI; }
 static int read_hdr(u32 addr, fapp_store_hdr_t *h)
 {
     fw_ext_flash_read(h, addr, sizeof *h);
-    return h->magic == FAPP_HDR_MAGIC && h->addr == addr && h->total >= FAPP_HDR_SIZE + sizeof(fapp_t) &&
+    // FAPP_T_CORE_SIZE, not sizeof(fapp_t): an app built before the `icon` field existed must stay
+    // valid at exactly the size it always had (fapp.h).
+    return h->magic == FAPP_HDR_MAGIC && h->addr == addr && h->total >= FAPP_HDR_SIZE + FAPP_T_CORE_SIZE &&
            (h->data_size & (SECTOR - 1)) == 0 && h->data_size <= STORE_END - STORE_START &&
            in_store(addr, round_sector(h->total)) && in_store(addr, span(h)) &&
            h->hdr_crc == crc32_update(0, (const u8 *)h + 4, FAPP_HDR_SIZE - 8);
@@ -966,26 +973,61 @@ static const u16 TXT_LIMITS[] = u"Límites de CPU inesperados";
 static const u16 TXT_GONE[] = u"La app ya no está";
 static const u16 TXT_BACK[] = u"Toca para volver";
 
-#define ROW_Y0 112
-#define ROW_H 62
+#define GRID_X0 40
+#define GRID_Y0 112
+#define CELL_W 128
+#define CELL_H 112
+#define ICON_SIZE 74
 
-// "Libre: 372 KB · 2 apps"
-static void footer(u16 *out, u32 free_kb, u32 apps)
+// Enough to safely read an app's `flags`/`icon` from the launcher grid, without check_app's
+// whole-image CRC (too costly to repeat for every visible tile on every redraw — that check is
+// for safety before *running* the app's code, not for reading one data pointer). The header is
+// already read_hdr-valid by construction (nth_app only returns entries walk() found that way).
+static const fapp_t *peek_app(u32 addr, const fapp_store_hdr_t *h)
 {
-    static const u16 A[] = u"Libre: ";
-    static const u16 B[] = u" KB · ";
-    static const u16 C[] = u" apps";
-    u32 n = 0;
-    for (u32 i = 0; A[i]; i++) out[n++] = A[i];
-    u16 d[10];
-    u32 k = 0;
-    do { d[k++] = (u16)('0' + free_kb % 10); free_kb /= 10; } while (free_kb);
-    while (k) out[n++] = d[--k];
-    for (u32 i = 0; B[i]; i++) out[n++] = B[i];
-    do { d[k++] = (u16)('0' + apps % 10); apps /= 10; } while (apps);
-    while (k) out[n++] = d[--k];
-    for (u32 i = 0; C[i]; i++) out[n++] = C[i];
-    out[n] = 0;
+    const fapp_t *a = (const fapp_t *)(CPU_WINDOW + addr + FAPP_HDR_SIZE);
+    if (a->magic != FAPP_MAGIC || a->abi != h->abi || a->ram_size != h->ram_size) {
+        return 0;
+    }
+    return a;
+}
+
+// An app's own icon (FAPP_FLAG_ICON), validated the same way h_image validates a running app's
+// image — bounded to lie inside this app's own image — except by (addr, h) since no app has to
+// be running to list the launcher. Returns 0 (draw the generic tile instead) for any app that
+// predates this field: its `flags` is always the literal 0 it was compiled with (fapp.h), so this
+// never reads past the original, guaranteed-present 32 bytes of its fapp_t for such an app.
+static int draw_app_icon(u32 addr, const fapp_store_hdr_t *h, const fapp_t *a, int cx, int cy)
+{
+    if (!(a->flags & FAPP_FLAG_ICON) || !a->icon) {
+        return 0;
+    }
+    const fapp_image_t *img = a->icon;
+    u32 base = addr + FAPP_HDR_SIZE;
+    u32 off = (u32)img->data - (CPU_WINDOW + base);
+    if (off >= h->total - FAPP_HDR_SIZE || (off & 3)) {
+        return 0;
+    }
+    fw_image_t f;
+    f.loc = 0xFFFFFFFFu;
+    f.off = off;
+    f.w = img->w;
+    f.h = img->h;
+    f.kind_size = img->kind_size;
+    fw_draw_image_at(cx, cy, FAPP_HCENTER | FAPP_VCENTER, &f, base);
+    return 1;
+}
+
+// A generic tile for an app with no icon: a flat colour square (picked from the app id, so
+// neighbours in the grid are not all identical) and its name's first letter.
+static void draw_generic_icon(u32 app_id, u16 first, int cx, int cy)
+{
+    static const u32 COLORS[] = { 0x3A5A8C, 0x5A3A8C, 0x3A8C5A, 0x8C5A3A, 0x8C3A5A, 0x3A8C8C };
+    u32 color = COLORS[app_id % (sizeof COLORS / sizeof COLORS[0])];
+    int h = ICON_SIZE / 2;
+    fw_fill_rect(cx - h, cy - h, cx + h, cy + h, color);
+    u16 s[2] = { first, 0 };
+    fw_draw_text(cx - h, cy - h, cx + h, cy + h, FW_TEXT_CENTER, 0, s, 0xFFFFFF, 0);
 }
 
 static void draw_launcher(void)
@@ -997,23 +1039,27 @@ static void draw_launcher(void)
         fw_draw_text(50, 160, 416, 300, FW_TEXT_CENTER, 0, TXT_EMPTY, 0xC0C0C0, 0);
     }
     u32 top = top_row();
-    for (u32 r = 0; r < ROWS && top + r < m.apps; r++) {
+    for (u32 i = 0; i < VISIBLE && top + i < m.apps; i++) {
         fapp_store_hdr_t h;
-        if (!nth_app(top + r, &h)) {
+        u32 addr = nth_app(top + i, &h);
+        if (!addr) {
             break;
         }
+        u32 col = i % COLS, row = i / COLS;
+        int x0 = GRID_X0 + (int)col * CELL_W, y0 = GRID_Y0 + (int)row * CELL_H;
+        int cx = x0 + CELL_W / 2, cy = y0 + 8 + ICON_SIZE / 2;
+        const fapp_t *a = peek_app(addr, &h);
         u16 name[FAPP_NAME_LEN + 1];
-        for (u32 i = 0; i < FAPP_NAME_LEN; i++) {
-            name[i] = h.name[i];
+        for (u32 k = 0; k < FAPP_NAME_LEN; k++) {
+            name[k] = h.name[k];
         }
         name[FAPP_NAME_LEN] = 0;
-        int y = ROW_Y0 + (int)r * ROW_H;
-        fw_fill_rect(70, y, 396, y + ROW_H - 8, 0x202830);
-        fw_draw_text(86, y + 8, 380, y + ROW_H - 16, FW_TEXT_LEFT, 0, name, 0xFFFFFF, 0);
+        if (!a || !draw_app_icon(addr, &h, a, cx, cy)) {
+            draw_generic_icon(h.app_id, name[0], cx, cy);
+        }
+        int ly0 = y0 + 8 + ICON_SIZE + 4, ly1 = y0 + CELL_H - 4;
+        fw_draw_text(x0 + 2, ly0, x0 + CELL_W - 2, ly1, FW_TEXT_CENTER, 0, name, 0xFFFFFF, 0);
     }
-    u16 f[48];
-    footer(f, (STORE_END - STORE_START - m.used) / 1024, m.apps);
-    fw_draw_text(36, 318, 430, 366, FW_TEXT_CENTER, 0, f, 0x80C0FF, 0);
 }
 
 static void draw_error(u32 err)
@@ -1068,12 +1114,13 @@ u32 on_click(u32 ev, fw_widget_t *w)
     } else if (mode() == MODE_ERROR) {
         set_state(MODE_LAUNCHER, 0);
         fw_repaint();
-    } else if (y >= ROW_Y0 && y < ROW_Y0 + ROWS * ROW_H && x >= 70 && x <= 396) {
-        u32 r = (u32)(y - ROW_Y0) / ROW_H;
+    } else if (y >= GRID_Y0 && y < GRID_Y0 + GRID_ROWS * CELL_H && x >= GRID_X0 && x < GRID_X0 + COLS * CELL_W) {
+        u32 col = (u32)(x - GRID_X0) / CELL_W, row = (u32)(y - GRID_Y0) / CELL_H;
+        u32 i = row * COLS + col;
         mem_t m;
         memory(&m, 0);
-        if (top_row() + r < m.apps) {
-            open_app(top_row() + r);
+        if (i < VISIBLE && top_row() + i < m.apps) {
+            open_app(top_row() + i);
             fw_repaint();
         }
     }
@@ -1135,10 +1182,10 @@ u32 on_event(u32 key, u32 ev)
             mem_t m;
             memory(&m, 0);
             u32 top = top_row();
-            if (key == 27 && top + ROWS < m.apps) {
-                top++;
+            if (key == 27 && top + VISIBLE < m.apps) {
+                top += SCROLL_STEP;
             } else if (key == 26 && top > 0) {
-                top--;
+                top -= top < SCROLL_STEP ? top : SCROLL_STEP;
             }
             set_state(MODE_LAUNCHER, top);
             fw_repaint();
@@ -1175,6 +1222,12 @@ u32 on_gesture(u32 dir, u32 *win, u32 *md)
 }
 
 // +36: press, move and release (when not a tap).
+//
+// In the launcher (no app running), fw_bp_ram[1]/[2] are free (on_open zeroes them and
+// running() cannot return true outside MODE_RUNNING, so nothing else reads them as a
+// scratch pointer while here): reused to track a vertical drag, one visual grid row (SCROLL_STEP
+// apps) per CELL_H of travel, the same step the crown already takes (key 26/27 in on_event).
+// Dragging down (finger moves down, y increases) steps back, same direction as the crown's key 26.
 void on_touch_raw(u32 win, u32 kind, int x, int y)
 {
     (void)win;
@@ -1182,6 +1235,47 @@ void on_touch_raw(u32 win, u32 kind, int x, int y)
     if (a && kind >= FW_TOUCH_DOWN && kind <= FW_TOUCH_UP) {
         call(a->input, FAPP_DOWN + kind - FW_TOUCH_DOWN, (u32)x, (u32)y);
         after_call();
+        return;
+    }
+    if (a || mode() != MODE_LAUNCHER) {
+        return;
+    }
+    if (kind == FW_TOUCH_DOWN) {
+        fw_bp_ram[1] = (u32)y;
+        fw_bp_ram[2] = 0;
+        return;
+    }
+    if (kind == FW_TOUCH_UP) {
+        fw_bp_ram[1] = 0;
+        fw_bp_ram[2] = 0;
+        return;
+    }
+    if (kind != FW_TOUCH_MOVE || !fw_bp_ram[1]) {
+        return;
+    }
+    int acc = (int)fw_bp_ram[2] + (y - (int)fw_bp_ram[1]);
+    fw_bp_ram[1] = (u32)y;
+    u32 top = top_row();
+    u32 moved = 0;
+    while (acc >= CELL_H || acc <= -CELL_H) {
+        mem_t m;
+        memory(&m, 0);
+        if (acc >= CELL_H && top > 0) {
+            top -= top < SCROLL_STEP ? top : SCROLL_STEP;
+            acc -= CELL_H;
+        } else if (acc <= -CELL_H && top + VISIBLE < m.apps) {
+            top += SCROLL_STEP;
+            acc += CELL_H;
+        } else {
+            acc = 0;
+            break;
+        }
+        moved = 1;
+    }
+    fw_bp_ram[2] = (u32)acc;
+    if (moved) {
+        set_state(MODE_LAUNCHER, top);
+        fw_repaint();
     }
 }
 

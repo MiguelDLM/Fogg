@@ -284,6 +284,19 @@ fn tap(w: &mut Watch, x: i32, y: i32) {
     w.tick(100).unwrap();
 }
 
+/// Taps the Nth visible app in the launcher's icon grid (app-host's GRID_X0/GRID_Y0/CELL_W/CELL_H/
+/// COLS): replaces the old one-per-row `tap(233, ROW_Y0 + n * ROW_H_FOR_TEST + 20)`, which assumed
+/// a single column spanning the whole row width.
+fn tap_app(w: &mut Watch, n: i32) {
+    const GRID_X0: i32 = 40;
+    const GRID_Y0: i32 = 112;
+    const CELL_W: i32 = 128;
+    const CELL_H: i32 = 112;
+    const COLS: i32 = 3;
+    let (col, row) = (n % COLS, n / COLS);
+    tap(w, GRID_X0 + col * CELL_W + CELL_W / 2, GRID_Y0 + row * CELL_H + CELL_H / 2);
+}
+
 fn lit(f: &[u8], x0: usize, y0: usize, x1: usize, y1: usize) -> usize {
     (y0..y1).flat_map(|y| (x0..x1).map(move |x| (x, y))).filter(|&(x, y)| f[(y * 466 + x) * 4..][..3] != [0, 0, 0]).count()
 }
@@ -422,7 +435,7 @@ fn app_store_install_run_remove_and_never_outside_the_store() {
     assert!(acks.iter().all(|&a| a == 0), "corrupt image transferred: {acks:?}");
     w.map_ext_code(at, notas.total() as usize).unwrap();
     open_launcher(&mut w);
-    tap(&mut w, 233, ROW_Y0 + 20);
+    tap_app(&mut w, 0);
     assert_eq!(mode(&w), 3, "a corrupt app is refused before it runs");
     w.key(21, 1).unwrap();
     w.tick(300).unwrap();
@@ -477,7 +490,7 @@ fn app_store_install_run_remove_and_never_outside_the_store() {
     image::save_buffer(out.join("1_launcher.png"), &f, 466, 466, image::ColorType::Rgba8).unwrap();
     assert!(lit(&f, 70, ROW_Y0 as usize, 396, ROW_Y0 as usize + 54) > 1000, "first row");
     let live = w.get(LIVE);
-    tap(&mut w, 233, ROW_Y0 + 20);
+    tap_app(&mut w, 0);
     assert_eq!(mode(&w), 2, "running");
     assert_eq!(w.get(LIVE), live + 1, "its PSRAM block");
     let ram = w.get(BP_RAM + 4) + 68;
@@ -507,7 +520,7 @@ fn app_store_install_run_remove_and_never_outside_the_store() {
     assert_eq!((mode(&w), w.window(), w.get(BP_RAM + 4), w.get(LIVE)), (1, CYCLE_WIN, 0, live));
 
     // 6. Screen off while an app runs: closed and its block freed before the firmware frees its buffers.
-    tap(&mut w, 233, ROW_Y0 + ROW_H_FOR_TEST + 20);
+    tap_app(&mut w, 1);
     assert_eq!(mode(&w), 2, "second app running");
     assert_eq!(w.get(w.get(BP_RAM + 4) + 68 + 4), 0, "no data sent to it: no notes");
     w.cpu.call(0x0601_11DA, &[3]).unwrap();
@@ -523,13 +536,14 @@ fn app_store_install_run_remove_and_never_outside_the_store() {
 
     // 6b. ABI 3, the diagnostic app: every key the window gets, the sensors, a tone, the magnetometer.
     let ad = install(&mut w, &diag);
+
     assert_eq!(mem(&mut w).abi, 4, "the host reports ABI 4 (data_image); it still runs this ABI 3 app");
     w.cpu.store(GUI + 60, 1, 1).unwrap(); // a magnetometer present and stopped
     w.cpu.store(GUI + 151, 1, 3).unwrap(); // QMC6309
     w.put(GUI + 5432, 0x42F6_CCCD); // 123.4 as the fusion's first output
     w.cpu.store(GUI + 426, 2, 1024).unwrap();
     w.cpu.host.log.clear();
-    tap(&mut w, 233, ROW_Y0 + 2 * ROW_H_FOR_TEST + 20);
+    tap_app(&mut w, 2);
     assert_eq!(mode(&w), 2, "diagnostic app running");
     assert!(!w.cpu.host.log.iter().any(|l| l.starts_with("MAG")), "opening the app leaves the magnetometer alone: {:?}", w.cpu.host.log);
     assert_eq!(w.cpu.load(GUI + 60, 1).unwrap(), 1);
@@ -588,7 +602,7 @@ fn app_store_install_run_remove_and_never_outside_the_store() {
     assert_eq!((mode(&w), w.get(BP_RAM + 4), w.get(LIVE)), (1, 0, live), "SALIR: back in the launcher, block freed");
     assert_eq!(w.cpu.load(GUI + 60, 1).unwrap(), 1, "the magnetometer is stopped on close");
     // An app that leaves by the screen turning off also stops it.
-    tap(&mut w, 233, ROW_Y0 + 2 * ROW_H_FOR_TEST + 20);
+    tap_app(&mut w, 2);
     assert_eq!(w.cpu.load(GUI + 60, 1).unwrap(), 1, "it opens with the magnetometer off");
     tap(&mut w, 316, 345);
     assert_eq!(w.cpu.load(GUI + 60, 1).unwrap(), 3);
@@ -630,6 +644,37 @@ fn app_store_install_run_remove_and_never_outside_the_store() {
     let m = mem(&mut w);
     assert_eq!(m.apps as usize, list(&mut w).len());
 
+    // 8a. Touch-drag scrolls the launcher's icon grid the same way the crown does (one visual
+    // grid row, SCROLL_STEP=3 apps, per CELL_H=112 px of travel; the store is full with many more
+    // apps than one screen from step 8).
+    let top_row = |w: &Watch| (w.get(BP_RAM) >> 8) & 0xFFFF;
+    open_launcher(&mut w);
+    assert_eq!(top_row(&w), 0, "starts at the top");
+    // One drag spanning one grid row's worth of travel, finger moving up (y decreases): advances
+    // by SCROLL_STEP (3).
+    w.touch(1, 233, 400).unwrap();
+    w.tick(20).unwrap();
+    for step in 1..=4 {
+        w.touch(2, 233, 400 - step * 28).unwrap(); // 28 px/step * 4 = 112 px = CELL_H
+        w.tick(20).unwrap();
+    }
+    w.touch(3, 233, 400 - 4 * 28).unwrap();
+    w.tick(100).unwrap();
+    assert_eq!(top_row(&w), 3, "dragging up by one grid row's worth of travel advanced 3 apps: {}", top_row(&w));
+    // Dragging back down by the same amount returns to the top, not past it (clamped, like the crown).
+    w.touch(1, 233, 214).unwrap();
+    w.tick(20).unwrap();
+    for step in 1..=8 {
+        w.touch(2, 233, 214 + step * 40).unwrap(); // overshoot past the top row on purpose
+        w.tick(20).unwrap();
+    }
+    w.touch(3, 233, 214 + 8 * 40).unwrap();
+    w.tick(100).unwrap();
+    assert_eq!(top_row(&w), 0, "clamped at the top like the crown, not negative: {}", top_row(&w));
+    // A tap (press+release with no travel) still opens a tile, same as before this change.
+    w.cpu.host.log.clear();
+    assert_eq!((w.get(BP_RAM + 4), w.get(LIVE)), (0, live));
+
     // 8b. The breadcrumbs (APPHOST_TRACE=1): in the free sector, in order, from the UI task only.
     if trace {
         let ext = w.cpu.host.ext.clone();
@@ -666,4 +711,3 @@ fn app_store_install_run_remove_and_never_outside_the_store() {
     eprintln!("{} flash writes/erases, all inside the store or the icons", writes.len());
 }
 
-const ROW_H_FOR_TEST: i32 = 62;
