@@ -137,7 +137,7 @@ Elige una actividad arriba para registrar la primera.</string>
     <string name="settings_section_language">IDIOMA</string>
     <string name="settings_lang_es">Español</string>
     <string name="settings_lang_en">English</string>
-    <string name="settings_version">Fogg v0.8.2</string>
+    <string name="settings_version">Fogg v%1$s</string>
 
     <!-- ── Device ── -->
     <string name="dev_watchfaces">Esferas del reloj</string>
@@ -1437,4 +1437,38 @@ El dial queda guardado. Para bajarlo, reduce el área o los fotogramas de la ani
     <string name="pet_day_nodata">sin datos</string>
     <string name="pet_release">Liberar mascota</string>
     <string name="pet_release_confirm">Se borrará con toda su historia. Podrás incubar otra.</string>
+
+    <!-- App updates from GitHub releases (AppUpdater) -->
+    <string name="update_title">Actualizaciones</string>
+    <string name="update_row">Actualizaciones de Fogg</string>
+    <string name="update_status">Versión</string>
+    <string name="update_installed">Instalada: %1$s</string>
+    <string name="update_latest">Última publicada: %1$s</string>
+    <string name="update_never_checked">Aún no se ha buscado.</string>
+    <string name="update_last_check">Última búsqueda: %1$s</string>
+    <string name="update_checking">Buscando en GitHub…</string>
+    <string name="update_up_to_date">Tienes la última versión.</string>
+    <string name="update_available">Hay una versión nueva: %1$s (%2$s).</string>
+    <string name="update_check">Buscar actualizaciones</string>
+    <string name="update_install">Descargar e instalar</string>
+    <string name="update_auto">Buscar automáticamente una vez al día y avisarme</string>
+    <string name="update_notes">Novedades</string>
+    <string name="update_downloading">Descargando…</string>
+    <string name="update_downloading_fmt">Descargando %1$s de %2$s</string>
+    <string name="update_ready">Descargada y verificada. Android te pedirá confirmar la instalación.</string>
+    <string name="update_need_permission">Para instalar la actualización, permite a Fogg instalar aplicaciones («Instalar apps desconocidas»). Solo se usa para sus propias actualizaciones.</string>
+    <string name="update_open_settings">Abrir ajustes</string>
+    <string name="update_open_releases">Ver en GitHub</string>
+    <string name="update_err_check">No se pudo consultar GitHub: %1$s</string>
+    <string name="update_err_download">No se pudo descargar: %1$s</string>
+    <string name="update_err_no_apk">La versión publicada no incluye el APK.</string>
+    <string name="update_err_size">Descarga incompleta: %1$d de %2$d bytes.</string>
+    <string name="update_err_hash">La descarga no coincide con la que publicó GitHub (SHA-256). Se descartó.</string>
+    <string name="update_err_signer">La versión publicada está firmada con otra clave que esta copia de Fogg.</string>
+    <string name="update_signer_explain">Android solo actualiza una app con otra firmada con la misma clave. Esta copia de Fogg se instaló firmada con otra (una versión anterior o una compilación propia), así que esta vez hay que desinstalarla e instalar la nueva desde GitHub. Antes, exporta tus datos desde Ajustes. Después, las actualizaciones se instalarán desde aquí.</string>
+    <string name="update_privacy">Se consulta la página pública de versiones de Fogg en GitHub. No se envía ningún dato tuyo, del teléfono ni del reloj.</string>
+    <string name="update_channel">Actualizaciones de Fogg</string>
+    <string name="update_channel_desc">Avisa cuando hay una versión nueva de la app.</string>
+    <string name="update_notif_title">Fogg %1$s disponible</string>
+    <string name="update_notif_text">Tienes la %1$s. Toca para ver las novedades e instalarla.</string>
 </resources>

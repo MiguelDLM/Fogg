@@ -273,6 +273,14 @@
                 <TextView style="@style/Fogg.Row.Label" android:text="@string/settings_export"/>
                 <ImageView style="@style/Fogg.Row.Chevron" android:contentDescription="@null"/>
             </LinearLayout>
+            <View style="?attr/foggDividerStyle"/>
+
+            <LinearLayout android:id="@+id/rowUpdates" style="?attr/foggRowStyle">
+                <ImageView style="?attr/foggRowIconStyle" android:src="@drawable/ic_system_update"
+                    android:contentDescription="@null"/>
+                <TextView style="@style/Fogg.Row.Label" android:text="@string/update_row"/>
+                <ImageView style="@style/Fogg.Row.Chevron" android:contentDescription="@null"/>
+            </LinearLayout>
         </LinearLayout>
 
         <!-- Six taps unlock the developer tools. -->
@@ -283,6 +291,6 @@
             android:gravity="center"
             android:paddingTop="12dp"
             android:paddingBottom="24dp"
-            android:text="@string/settings_version"/>
+            android:text=""/>
     </LinearLayout>
 </ScrollView>

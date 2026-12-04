@@ -137,7 +137,7 @@ Pick an activity above to record your first one.</string>
     <string name="settings_section_language">LANGUAGE</string>
     <string name="settings_lang_es">Español</string>
     <string name="settings_lang_en">English</string>
-    <string name="settings_version">Fogg v0.8.2</string>
+    <string name="settings_version">Fogg v%1$s</string>
 
     <!-- ── Device ── -->
     <string name="dev_watchfaces">Watch Faces</string>
@@ -1437,4 +1437,38 @@ The dial is saved either way. To bring it down, shrink the animation\'s area or 
     <string name="pet_day_nodata">no data</string>
     <string name="pet_release">Release pet</string>
     <string name="pet_release_confirm">It will be deleted with all its history. You can hatch another one.</string>
+
+    <!-- App updates from GitHub releases (AppUpdater) -->
+    <string name="update_title">Updates</string>
+    <string name="update_row">Fogg updates</string>
+    <string name="update_status">Version</string>
+    <string name="update_installed">Installed: %1$s</string>
+    <string name="update_latest">Latest published: %1$s</string>
+    <string name="update_never_checked">Not checked yet.</string>
+    <string name="update_last_check">Last check: %1$s</string>
+    <string name="update_checking">Checking GitHub…</string>
+    <string name="update_up_to_date">You have the latest version.</string>
+    <string name="update_available">A new version is out: %1$s (%2$s).</string>
+    <string name="update_check">Check for updates</string>
+    <string name="update_install">Download and install</string>
+    <string name="update_auto">Check automatically once a day and notify me</string>
+    <string name="update_notes">What\'s new</string>
+    <string name="update_downloading">Downloading…</string>
+    <string name="update_downloading_fmt">Downloading %1$s of %2$s</string>
+    <string name="update_ready">Downloaded and verified. Android will ask you to confirm the install.</string>
+    <string name="update_need_permission">To install the update, allow Fogg to install apps (“Install unknown apps”). It is only used for its own updates.</string>
+    <string name="update_open_settings">Open settings</string>
+    <string name="update_open_releases">View on GitHub</string>
+    <string name="update_err_check">Could not reach GitHub: %1$s</string>
+    <string name="update_err_download">Could not download: %1$s</string>
+    <string name="update_err_no_apk">The published version has no APK.</string>
+    <string name="update_err_size">Incomplete download: %1$d of %2$d bytes.</string>
+    <string name="update_err_hash">The download does not match the one GitHub published (SHA-256). It was discarded.</string>
+    <string name="update_err_signer">The published version is signed with another key than this copy of Fogg.</string>
+    <string name="update_signer_explain">Android only updates an app with one signed by the same key. This copy of Fogg was installed signed with another one (an older version or your own build), so this once it has to be uninstalled and the new one installed from GitHub. Export your data from Settings first. After that, updates install from here.</string>
+    <string name="update_privacy">The public release page of Fogg on GitHub is checked. Nothing about you, the phone or the watch is sent.</string>
+    <string name="update_channel">Fogg updates</string>
+    <string name="update_channel_desc">Tells you when a new version of the app is out.</string>
+    <string name="update_notif_title">Fogg %1$s available</string>
+    <string name="update_notif_text">You have %1$s. Tap to see what is new and install it.</string>
 </resources>

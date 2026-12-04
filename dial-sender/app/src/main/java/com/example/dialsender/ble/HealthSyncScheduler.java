@@ -123,6 +123,8 @@ public final class HealthSyncScheduler implements BleManager.ConnectionObserver 
     /** A checkpoint alarm went off: sync now if linked, otherwise make sure the link is being sought. */
     void onCheckpoint() {
         arm(context);
+        // The app's own update check rides on these wake-ups (at most daily, if the user allows it).
+        com.example.dialsender.update.AppUpdater.maybeCheckInBackground(context);
         if (!ble.isAutoConnectEnabled() || ble.getVerifiedDeviceAddress() == null)
             return;
         if (ble.isSessionReady()) {

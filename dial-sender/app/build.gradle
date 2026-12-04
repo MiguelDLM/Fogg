@@ -41,6 +41,28 @@ def chaquopyBuildPython = {
     return "python3"
 }()
 
+// The release version is the tag (vX.Y.Z), passed as -PappVersion=X.Y.Z by android-release.yml; local
+// builds keep the default. versionCode = major*10000 + minor*100 + patch (each part capped at 99), as
+// AppRelease.versionCode computes it, so every release installs over the previous one.
+def appVersion = (project.findProperty("appVersion") ?: "0.9.0").toString()
+def appVersionCode = { String v ->
+    def p = v.split("[-+]")[0].tokenize('.').collect { it.isInteger() ? Math.min(99, it.toInteger()) : 0 }
+    while (p.size() < 3) p << 0
+    return p[0] * 10000 + p[1] * 100 + p[2]
+}(appVersion)
+// The project's own signing key (the one Ultimate PDF uses too): Android installs an update only over
+// an app signed with the same key, and the app updates itself from its GitHub releases (AppUpdater).
+// Kept out of the repository, as in ultimate-pdf: dial-sender/keystore.properties (storeFile,
+// storePassword, keyAlias, keyPassword), or the FOGG_KEYSTORE* environment variables. With it, debug
+// builds are signed with it too, so a development build installs over a release and back. Without it
+// (CI's Build APK, other machines) the debug key is used; release.sh refuses to publish that.
+def signingProps = new Properties()
+def signingFile = rootProject.file("keystore.properties")
+if (signingFile.exists())
+    signingFile.withInputStream { signingProps.load(it) }
+def releaseKeystore = signingProps.getProperty("storeFile") ?: System.getenv("FOGG_KEYSTORE")
+def signingValue = { String prop, String env -> signingProps.getProperty(prop) ?: System.getenv(env) }
+
 android {
     namespace "com.example.dialsender"
     compileSdk 34
@@ -49,8 +71,8 @@ android {
         applicationId "com.example.dialsender"
         minSdk 24
         targetSdk 34
-        versionCode 10
-        versionName "0.8.2"
+        versionCode appVersionCode
+        versionName appVersion
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         
@@ -68,10 +90,25 @@ android {
         }
     }
 
+    signingConfigs {
+        release {
+            if (releaseKeystore) {
+                storeFile file(releaseKeystore)
+                storePassword signingValue("storePassword", "FOGG_KEYSTORE_PASSWORD")
+                keyAlias signingValue("keyAlias", "FOGG_KEY_ALIAS")
+                keyPassword signingValue("keyPassword", "FOGG_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
+        debug {
+            if (releaseKeystore)
+                signingConfig signingConfigs.release
+        }
         release {
             minifyEnabled false
-            signingConfig signingConfigs.debug
+            signingConfig releaseKeystore ? signingConfigs.release : signingConfigs.debug
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
