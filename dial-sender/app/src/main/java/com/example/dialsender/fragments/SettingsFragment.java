@@ -87,7 +87,8 @@ public class SettingsFragment extends Fragment {
         // Version footer — 6 consecutive taps unlock developer tools (Android-style)
         TextView txtVersion = view.findViewById(R.id.txtVersion);
         if (txtVersion != null) {
-            txtVersion.setText(getString(R.string.settings_version));
+            txtVersion.setText(getString(R.string.settings_version,
+                    com.example.dialsender.update.AppUpdater.installedVersion(requireContext())));
             txtVersion.setOnClickListener(new View.OnClickListener() {
                 int taps = 0;
                 long last = 0;
@@ -119,6 +120,12 @@ public class SettingsFragment extends Fragment {
         if (rowExport != null)
             rowExport.setOnClickListener(v ->
                     startActivity(new Intent(requireContext(), com.example.dialsender.ExportDataActivity.class)));
+
+        // The app's own updates (GitHub releases)
+        View rowUpdates = view.findViewById(R.id.rowUpdates);
+        if (rowUpdates != null)
+            rowUpdates.setOnClickListener(v ->
+                    startActivity(new Intent(requireContext(), com.example.dialsender.UpdateActivity.class)));
 
         // Modular Theme Selector
         setupThemeSelector(view);

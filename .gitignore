@@ -67,3 +67,8 @@ result_str_index.h
 firmware/doom/vendor/
 firmware/doom/build/
 firmware/apps/*/build/
+
+# Release signing (local only, like ultimate-pdf): never commit keystores or their passwords
+dial-sender/keystore.properties
+*.jks
+*.keystore

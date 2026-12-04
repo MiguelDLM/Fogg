@@ -1,11 +1,11 @@
 name: Android Release
 
+# Releases are signed and published from a developer machine with dial-sender/release.sh, like
+# ultimate-pdf: the project's key (shared with Ultimate PDF) is not stored on GitHub. This workflow no
+# longer runs on tags, so it never races that script. It stays for a release built here by hand, which
+# only works if the key is ever added as the FOGG_* secrets; without them it stops, so nothing signed
+# with a throwaway key is published (v0.8.1 and v0.8.2 were, and no copy could update the other).
 on:
-  push:
-    tags:
-      - 'v*'
-  # Lets the release be re-run by hand from the Actions tab when a tag push
-  # does not trigger it.
   workflow_dispatch:
     inputs:
       tag:
@@ -47,12 +47,42 @@ jobs:
       run: chmod +x gradlew
       working-directory: dial-sender
 
-    - name: Build with Gradle
-      run: ./gradlew assembleDebug -PbuildPython="${{ steps.py.outputs.python-path }}"
+    # Every release is signed with the project's own key (repository secrets), never with the runner's
+    # throwaway debug key: Android installs an update only over an app signed with the same key, and the
+    # app updates itself from these releases (AppUpdater). v0.8.1 and v0.8.2 had different keys.
+    - name: Signing key
+      env:
+        FOGG_KEYSTORE_B64: ${{ secrets.FOGG_KEYSTORE_B64 }}
+      run: |
+        test -n "$FOGG_KEYSTORE_B64" || { echo "FOGG_KEYSTORE_B64 is not set: no release without the project's key"; exit 1; }
+        umask 077
+        printf '%s' "$FOGG_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/fogg-release.jks"
+        echo "FOGG_KEYSTORE=$RUNNER_TEMP/fogg-release.jks" >> "$GITHUB_ENV"
+
+    - name: Build the release APK
+      env:
+        FOGG_KEYSTORE_PASSWORD: ${{ secrets.FOGG_KEYSTORE_PASSWORD }}
+        FOGG_KEY_ALIAS: ${{ secrets.FOGG_KEY_ALIAS }}
+        FOGG_KEY_PASSWORD: ${{ secrets.FOGG_KEY_PASSWORD }}
+      run: ./gradlew assembleRelease -PappVersion="${TAG#v}" -PbuildPython="${{ steps.py.outputs.python-path }}"
       working-directory: dial-sender
 
+    # The certificate must be the one the repository records (dial-sender/release-cert.sha256), so a
+    # wrong secret can never publish an APK that no installed copy could update to.
+    - name: Check the signature
+      run: |
+        rm -f "$FOGG_KEYSTORE"
+        apk=dial-sender/app/build/outputs/apk/release/app-release.apk
+        signer=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
+        got=$("$signer" verify --print-certs "$apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+        want=$(tr -d ' \n' < dial-sender/release-cert.sha256)
+        echo "certificate $got"
+        test -n "$got" && test "$got" = "$want" || { echo "the APK is not signed with the project's key ($want)"; exit 1; }
+        aapt=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt2
+        "$aapt" dump badging "$apk" | head -1
+
     - name: Rename APK
-      run: mv dial-sender/app/build/outputs/apk/debug/app-debug.apk dial-sender-${{ env.TAG }}.apk
+      run: mv dial-sender/app/build/outputs/apk/release/app-release.apk dial-sender-${{ env.TAG }}.apk
 
     # The release body was never set, so every release so far has been
     # published with empty notes. Use RELEASE_NOTES_<tag>.md when the tag ships

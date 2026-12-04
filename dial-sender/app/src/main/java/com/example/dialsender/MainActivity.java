@@ -55,6 +55,8 @@ public class MainActivity extends AppCompatActivity {
         // HealthSyncScheduler, so they also run with the app in the background.
         // Installed here too in case the foreground service could not start.
         com.example.dialsender.ble.HealthSyncScheduler.install(this);
+        // Opening the app also checks for a new version of it (at most daily; off in Settings → Updates).
+        com.example.dialsender.update.AppUpdater.maybeCheckInBackground(this);
 
         // Find-phone dialog while the activity is alive.
         autoSyncListener = new BleManager.BleStateListener() {

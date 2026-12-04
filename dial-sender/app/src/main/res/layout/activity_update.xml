@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="?attr/foggBgPrimary">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="?attr/actionBarSize"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:background="?attr/foggBgSurface">
+
+        <ImageView
+            android:id="@+id/btnBack"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:padding="6dp"
+            android:src="@drawable/ic_back"
+            app:tint="?attr/foggTextPrimary"
+            android:contentDescription="@string/fogg_back"/>
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="16dp"
+            android:text="@string/update_title"
+            android:textColor="?attr/foggTextPrimary"
+            android:textSize="20sp"
+            android:textStyle="bold"/>
+    </LinearLayout>
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+
+        <LinearLayout style="@style/Fogg.ScreenContent">
+
+            <LinearLayout style="?attr/foggCardStyle">
+                <TextView style="@style/Fogg.CardTitle" android:text="@string/update_status"/>
+                <TextView
+                    android:id="@+id/txtInstalled"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:textColor="?attr/foggTextPrimary"
+                    android:textSize="15sp"/>
+                <TextView
+                    android:id="@+id/txtLatest"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:textColor="?attr/foggTextPrimary"
+                    android:textSize="15sp"/>
+                <TextView android:id="@+id/txtState" style="@style/Fogg.Caption" android:layout_marginTop="6dp"/>
+                <ProgressBar
+                    android:id="@+id/progDownload"
+                    style="?android:attr/progressBarStyleHorizontal"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:max="1000"
+                    android:visibility="gone"/>
+                <Button
+                    android:id="@+id/btnCheck"
+                    style="?attr/foggButtonGhostStyle"
+                    android:layout_marginTop="8dp"
+                    android:text="@string/update_check"/>
+                <Button
+                    android:id="@+id/btnInstall"
+                    style="?attr/foggButtonPrimaryStyle"
+                    android:layout_marginTop="8dp"
+                    android:visibility="gone"
+                    android:text="@string/update_install"/>
+                <CheckBox
+                    android:id="@+id/chkAuto"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:textColor="?attr/foggTextPrimary"
+                    android:text="@string/update_auto"/>
+            </LinearLayout>
+
+            <LinearLayout android:id="@+id/cardNotes" style="?attr/foggCardStyle" android:visibility="gone">
+                <TextView style="@style/Fogg.CardTitle" android:text="@string/update_notes"/>
+                <TextView
+                    android:id="@+id/txtNotes"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:textColor="?attr/foggTextPrimary"
+                    android:textIsSelectable="true"
+                    android:textSize="13sp"/>
+            </LinearLayout>
+
+            <TextView style="@style/Fogg.Caption" android:layout_marginTop="8dp" android:text="@string/update_privacy"/>
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>
