@@ -2714,6 +2714,12 @@ public class DialEditorActivity extends AppCompatActivity {
     private void pickImageFromGallery() {
         Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
         intent.setType("image/*");
+        // Backgrounds are drawn as a single static frame (doc 05 §7.6): a GIF
+        // picked here would silently lose its animation with no explanation.
+        // Best-effort only — some pickers ignore this and still offer GIFs, so
+        // onActivityResult below still checks the actual file.
+        intent.putExtra(Intent.EXTRA_MIME_TYPES,
+                new String[] { "image/png", "image/jpeg", "image/webp", "image/bmp" });
         startActivityForResult(intent, PICK_IMAGE_CODE);
     }
 
@@ -2728,6 +2734,17 @@ public class DialEditorActivity extends AppCompatActivity {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode == PICK_IMAGE_CODE && resultCode == RESULT_OK && data != null && data.getData() != null) {
             Uri imageUri = data.getData();
+            boolean pickedForBackground = pendingElementType <= 0 || pendingElementType == DialCompiler.TYPE_BACKGROUND;
+            if (pickedForBackground) {
+                String mime = getContentResolver().getType(imageUri);
+                if ("image/gif".equals(mime)) {
+                    // The gallery's own filter is best-effort (some pickers show GIFs
+                    // anyway); catching it here, once, is the actual guarantee.
+                    Toast.makeText(this, R.string.bg_gif_not_supported, Toast.LENGTH_LONG).show();
+                    pendingElementType = -1;
+                    return;
+                }
+            }
             try {
                 // Step 1: read dimensions only (no memory allocation)
                 BitmapFactory.Options boundsOpts = new BitmapFactory.Options();
@@ -6109,13 +6126,32 @@ public class DialEditorActivity extends AppCompatActivity {
     }
 
     /**
-     * Pixel size an imported animation gets on the face: as large as fits, never
-     * upscaled. The watch draws a block at its stored size, so this is both the
-     * on-screen size and what decides the block's cost.
+     * Pixel size an imported animation gets on the face. The watch draws a block
+     * at its stored size, so this is both the on-screen size and what decides
+     * the block's cost — area × frame count, with no useful RLE compression to
+     * fall back on once the source has real colour variation.
+     *
+     * A full-canvas animated background never fits the 983,040 B custom-dial
+     * slot at real quality (a single static 466×466 frame already costs
+     * tens of KB; a few seconds of full-canvas animation costs hundreds of
+     * KB to multiple MB). The watch's own store dials never do this either —
+     * they keep the background to one static frame and animate only small,
+     * localized accents (hands, icons, a decoration), which is why this
+     * defaults new imports to a modest fraction of the canvas instead of
+     * "as large as fits": that one default is what used to silently walk
+     * people into the full-screen case, where the only way out was gutting
+     * colour depth and frame count. The user can still enlarge the layer
+     * afterward with its resize handles — this only changes where a fresh
+     * import starts.
      */
+    private static final float ANIM_IMPORT_DEFAULT_FRACTION = 0.35f;
+
     private float animFitScale(int frameW, int frameH) {
         if (frameW <= 0 || frameH <= 0) return 1f;
-        return Math.min(1f, Math.min((float) canvasWidth / frameW, (float) canvasHeight / frameH));
+        float fitsFace = Math.min(1f, Math.min((float) canvasWidth / frameW, (float) canvasHeight / frameH));
+        float modest = Math.min((canvasWidth * ANIM_IMPORT_DEFAULT_FRACTION) / frameW,
+                (canvasHeight * ANIM_IMPORT_DEFAULT_FRACTION) / frameH);
+        return Math.min(fitsFace, modest);
     }
 
     /** "1:04.5" — clip position for the trim labels. */

@@ -212,6 +212,7 @@ Elige una actividad arriba para registrar la primera.</string>
     <string name="add_layer">Agregar capa</string>
     <string name="bg_image">Fondo (imagen)</string>
     <string name="add_animation">Agregar animación (GIF/video)</string>
+    <string name="bg_gif_not_supported">El fondo no puede ser un GIF o video: se dibuja un solo fotograma fijo. Usa "Agregar animación" para una decoración animada pequeña.</string>
     <string name="enter_dial_name">Nombre de la esfera</string>
     <string name="dial_name_hint">Mi esfera genial</string>
     <string name="cont">Continuar</string>
