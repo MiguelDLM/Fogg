@@ -140,10 +140,16 @@ enum { FAPP_TONE_BT = 0, FAPP_TONE_LOW_POWER = 1, FAPP_TONE_MUSIC = 2, FAPP_TONE
 #define FAPP_TONE_RADAR_BTN_V(vol)  (0xC0000001u | (((u32)(vol) & 0x1Fu) << 8))
 #define FAPP_TONE_RADAR_PING_V(vol) (0xC0000002u | (((u32)(vol) & 0x1Fu) << 8))
 
+// Set in `flags` by an app whose `icon` field is real: the host never reads past the original,
+// 32-byte fapp_t (FAPP_T_CORE_SIZE) for an app built before this field existed, so `flags == 0`
+// (every such app's own literal initialiser, e.g. `{ FAPP_MAGIC, FAPP_ABI_DATA, 0, ... }`) is what
+// keeps them showing the launcher's generic icon instead of a stray read past their own struct.
+#define FAPP_FLAG_ICON 1u
+
 typedef struct {
     u32 magic;      // FAPP_MAGIC
     u16 abi;        // FAPP_ABI
-    u16 flags;      // 0
+    u16 flags;      // FAPP_FLAG_ICON, or 0
     u32 ram_size;   // bytes of state; 0..FAPP_RAM_MAX
     // All optional except draw. `ram` is the app's state, zeroed before open().
     u32 (*open)(const fapp_host_t *h, void *ram);                 // non-zero: refuse to start
@@ -151,7 +157,20 @@ typedef struct {
     void (*draw)(const fapp_host_t *h, void *ram);                // the screen is cleared to black first
     u32 (*input)(const fapp_host_t *h, void *ram, u32 ev, int a, int b);
     void (*timer)(const fapp_host_t *h, void *ram);
+    // Added after `timer` without moving anything before it, and read by the host only when
+    // FAPP_FLAG_ICON is set: an app built before this field existed never has it, and its `flags`
+    // is always the literal 0 it was compiled with, so the host falls back to a generic icon for
+    // it instead of reading whatever byte happens to follow its (smaller) compiled struct.
+    // RGB565 or RGBA5658 (plain or RLE, like any fapp_image_t), drawn ~96x96 in the launcher grid.
+    const fapp_image_t *icon;      // e.g. `&ICON` from `image ICON icon.png` in app.txt
 } fapp_t;
+
+// The original size of fapp_t, before `icon` — what the host requires of *every* app regardless of
+// which SDK built it. Never change this to sizeof(fapp_t): that would silently raise the minimum
+// size `read_hdr`/`check_app` demand, which could reject an already-installed app that predates a
+// later field for no reason of its own.
+#define FAPP_T_CORE_SIZE 32u
+_Static_assert(FAPP_T_CORE_SIZE == sizeof(fapp_t) - sizeof(const fapp_image_t *), "FAPP_T_CORE_SIZE");
 
 // The descriptor of an app: put it first in the image.
 #define FAPP_DESCRIPTOR const fapp_t fapp __attribute__((section(".fapp"), used))
