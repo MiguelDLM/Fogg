@@ -39,6 +39,10 @@ Note on Rust tests: tests requiring an OEM `.ufw`, the `pi32v2` toolchain, or a 
 
 ## 3. Engineering Standards
 
+### Context & File Reading Discipline
+- Never read entire large files (`>300` lines) in one call; always use `grep` first and `read` with explicit `offset` and `limit` ranges (`<=200` lines).
+- Do not issue more than 2 parallel `read` calls per turn.
+
 ### Evidence Discipline
 Do not guess hardware or firmware behavior. Every technical claim in docs or code comments should be backed by one of:
 - **`[L]`** — read directly in disassembled/decompiled binary
