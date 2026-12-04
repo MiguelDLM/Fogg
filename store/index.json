@@ -1,54 +1,54 @@
 {
  "format": 1,
- "serial": 4,
+ "serial": 5,
  "apps": [
   {
    "id": 3844,
    "name": "Mascota",
-   "version": 2,
+   "version": 3,
    "abi": 4,
    "ram": 204,
-   "size": 1496,
+   "size": 9712,
    "about": "Your virtual pet, fed by your steps. The phone app raises it; the watch shows it.",
    "about_es": "Tu mascota virtual, que crece con tus pasos. La app del teléfono la cría; el reloj la muestra.",
-   "file": "mascota-2.fapp",
-   "sha256": "327ecb84742405d0a6f07bebbc432707afafcc441b0e76c788db1d9c621020a2"
+   "file": "mascota-3.fapp",
+   "sha256": "4aff8e02d198597ce934f415b0ba848648718f2de3c666d8ed5c000681e206a2"
   },
   {
    "id": 1,
    "name": "Notas",
-   "version": 2,
+   "version": 3,
    "abi": 2,
    "ram": 1104,
-   "size": 5712,
+   "size": 5720,
    "about": "Your notes from the Fogg app, one per page (Manage: write, edit and delete them).",
    "about_es": "Tus notas de la app Fogg, una por página (Gestionar: escribirlas, editarlas y borrarlas).",
-   "file": "notas-2.fapp",
-   "sha256": "def851220a84a7e2472f9bd5f3cc06702257b611d9e54da5394403b064474ebe"
+   "file": "notas-3.fapp",
+   "sha256": "b63322ddab7de4ede968936bd64ed7e673b28377c9444c1c02654b99a808d750"
   },
   {
    "id": 3843,
    "name": "Omnitrix",
-   "version": 1,
+   "version": 2,
    "abi": 3,
    "ram": 40,
-   "size": 83568,
+   "size": 91784,
    "about": "Green silhouettes picked with the crown, hourglass transitions and a transformation flash.",
    "about_es": "Siluetas verdes que se eligen con la corona, transiciones de reloj de arena y destello de transformación.",
-   "file": "omnitrix-1.fapp",
-   "sha256": "fe8353344f7edc10ef5a9688dfc8fdba4b97f457bb3556ae645de41c014a54cf"
+   "file": "omnitrix-2.fapp",
+   "sha256": "c62e38ed1d0c0e6ca0d67323276fa954ee765e091da2a1b44e81222e3ad9599f"
   },
   {
    "id": 3842,
    "name": "Radar Dragon",
-   "version": 2,
+   "version": 3,
    "abi": 3,
    "ram": 56,
-   "size": 1468,
+   "size": 9684,
    "about": "Dragon Radar with configurable speed, volume, zoom levels and Dragon Balls per level.",
    "about_es": "Radar del Dragón con velocidad, volumen, niveles de zoom y esferas por nivel configurables.",
-   "file": "radar-2.fapp",
-   "sha256": "8c2a214d607f4b9220d7f8ce90a1a3d699d6f807bdeee338eadccf3e2b86f954"
+   "file": "radar-3.fapp",
+   "sha256": "e26149420acff2f4029b02343050a2402c72fee802fea895c06b39b4a0d2e87a"
   }
  ]
 }
