@@ -18,6 +18,7 @@
 // Con la fuente del reloj una línea ocupa ~50 px (34 de glifo), así que toda caja de texto tiene al
 // menos 50 de alto: con menos se cortan las tildes y las letras con cola [H] (2026-12-03).
 #include "fapp.h"
+#include "gen_images.h"
 
 #define PET_MAGIC 0x3147414Du   // "MAG1"
 #define PET_FORMAT 1u
@@ -242,4 +243,4 @@ static void timer(const fapp_host_t *h, void *ram)
     h->timer(FRAME_MS);
 }
 
-FAPP_DESCRIPTOR = { FAPP_MAGIC, FAPP_ABI, 0, sizeof(state_t), open, close, draw, input, timer };
+FAPP_DESCRIPTOR = { FAPP_MAGIC, FAPP_ABI, FAPP_FLAG_ICON, sizeof(state_t), open, close, draw, input, timer, &ICON };

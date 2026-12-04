@@ -1,7 +1,8 @@
 name     Omnitrix
 id       0x00000F03
-version  1
+version  2
 source   main.c
+image    ICON icon.png
 image    LOGO siluetas/logo.png rle
 image    S1 siluetas/1_coloso.png rle
 image    S2 siluetas/2_bestia.png rle

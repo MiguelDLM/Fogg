@@ -1,7 +1,8 @@
 name     Mascota
 id       0x00000F04
-version  2
+version  3
 source   main.c
+image    ICON icon.png
 data     32768      # header + the sprite(s) of the current stage, sent by the phone (8 sectors)
 about    Your virtual pet, fed by your steps. The phone app raises it; the watch shows it.
 about_es Tu mascota virtual, que crece con tus pasos. La app del teléfono la cría; el reloj la muestra.

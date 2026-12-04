@@ -1,6 +1,6 @@
 name     Notas
 id       0x00000001
-version  2
+version  3
 source   main.c
 data     16384
 image    ICON icon.png
