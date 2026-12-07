@@ -1,0 +1,56 @@
+name: Publish the Fogg firmware patches
+
+# Signs and publishes the Fogg firmware patches that release.sh built and committed (firmware/patches/),
+# to GitHub Pages under /firmware, where the phone app reads them:
+#   https://migueldlm.github.io/Fogg/firmware/index.json (+ index.json.sig, <target>/<variant>-<ver>.fpatch)
+#
+# Nothing is compiled here and no manufacturer file is used: the patches hold only Fogg's code, and the
+# phone applies them to the user's own original firmware. Runs in seconds.
+#
+# Needs the repository secret STORE_SIGNING_KEY (the same key as the app store).
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'firmware/patches/index.json'
+      - '.github/workflows/firmware-pages-deploy.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pages-firmware
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Sign the firmware index
+        env:
+          STORE_SIGNING_KEY: ${{ secrets.STORE_SIGNING_KEY }}
+        run: |
+          test -n "$STORE_SIGNING_KEY" || { echo "STORE_SIGNING_KEY is not set"; exit 1; }
+          umask 077
+          printf '%s\n' "$STORE_SIGNING_KEY" > "$RUNNER_TEMP/store_key.pem"
+          python3 firmware/patches/publish.py firmware-out --key "$RUNNER_TEMP/store_key.pem" \
+            --previous https://migueldlm.github.io/Fogg/firmware/index.json
+          openssl ec -in "$RUNNER_TEMP/store_key.pem" -pubout -out "$RUNNER_TEMP/pub.pem" 2>/dev/null
+          rm -f "$RUNNER_TEMP/store_key.pem"
+          cmp "$RUNNER_TEMP/pub.pem" firmware/apps/sdk/store_public.pem \
+            || { echo "STORE_SIGNING_KEY does not match firmware/apps/sdk/store_public.pem"; exit 1; }
+          openssl dgst -sha256 -verify "$RUNNER_TEMP/pub.pem" -signature firmware-out/index.json.sig firmware-out/index.json
+
+      - name: Deploy to GitHub Pages (firmware/ only)
+        uses: JamesIves/github-pages-deploy-action@v4
+        with:
+          folder: firmware-out
+          branch: gh-pages
+          target-folder: firmware
+          # Keep every published patch: a phone on an older index can still download its file.
+          clean: false

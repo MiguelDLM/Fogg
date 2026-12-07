@@ -38,6 +38,31 @@ public class WatchCustomCapsTest {
         assertEquals(300, caps.maxH);
         assertEquals(512 * 1024, caps.maxBytes);
         assertEquals("ext-image", caps.describe());
+        assertNull("format 1: no Fogg version", caps.foggVersion());
+        assertFalse(caps.isDevBuild());
+    }
+
+    @Test
+    public void parseReadsFoggVersionOfFormat2() {
+        // As the es-en patch of Fogg 1.0.0 answers in the emulator (tests/patches.rs).
+        byte[] reply = new byte[] {
+                'F', 'O', 'G', 'G', 0x02,
+                0x00, 0x00, 0x00, 0x02,
+                0x01, (byte) 0xD2, 0x01, (byte) 0xD2,
+                0x00, 0x08, 0x00, 0x00,
+                1, 2, 3, 2
+        };
+        WatchCustomCaps.Caps caps = WatchCustomCaps.parse(reply);
+        assertNotNull(caps);
+        assertEquals("1.2.3", caps.foggVersion());
+        assertEquals(2, caps.foggVariant);
+        WatchCustomCaps.Caps more = caps.withMask(WatchCustomCaps.CAP_MEM_READ);
+        assertTrue(more.hasMemRead());
+        assertEquals("1.2.3", more.foggVersion());
+        reply[17] = reply[18] = reply[19] = reply[20] = 0;
+        caps = WatchCustomCaps.parse(reply);
+        assertTrue("0.0.0 variant 0: built by hand", caps.isDevBuild());
+        assertNull(caps.foggVersion());
     }
 
     @Test

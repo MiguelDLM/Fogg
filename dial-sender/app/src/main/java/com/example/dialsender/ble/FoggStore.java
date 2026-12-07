@@ -204,7 +204,7 @@ public final class FoggStore {
         }
     }
 
-    private static byte[] readFile(File f) {
+    static byte[] readFile(File f) {
         try {
             return f.exists() ? WatchBackup.readFile(f) : null;
         } catch (IOException e) {
@@ -212,7 +212,7 @@ public final class FoggStore {
         }
     }
 
-    private static void writeFile(File f, byte[] d) throws IOException {
+    static void writeFile(File f, byte[] d) throws IOException {
         File tmp = new File(f.getPath() + ".tmp");
         try (FileOutputStream out = new FileOutputStream(tmp)) {
             out.write(d);
