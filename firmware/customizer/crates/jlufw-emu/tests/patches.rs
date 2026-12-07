@@ -13,6 +13,7 @@ const OEM: &str = concat!(
 );
 const TC: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../sdk-build/toolchain");
 const PATCHES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../patches/thunder_v006");
+const VERSION: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../patches/VERSION");
 const APP_VA: u32 = 0x0600_0120;
 const GUI: u32 = 0x15_BBF0;
 const PKT: u32 = 0x4F_4000;
@@ -159,9 +160,19 @@ fn published_patches_rebuild_boot_and_answer() {
         // mem-read: 4 bytes of RAM (region 2) — the backup path.
         let r = query(&mut w, 0x07F0, &[2, 0, 0x15, 0xBB, 0xF0, 0, 4]);
         assert!(r.len() == 12 && r[0] == 0, "mem-read: {r:02x?}");
-        // Capabilities: "FOGG".
+        // Capabilities: "FOGG", format 2, and the Fogg version of patches/VERSION with this variant's
+        // code (patches/make.py VARIANTS): a patch left from an older version fails here.
         let r = query(&mut w, 0x07FE, &[]);
         assert_eq!(&r[..4.min(r.len())], b"FOGG", "07FE: {r:02x?}");
+        let version: Vec<u8> = std::fs::read_to_string(VERSION).unwrap().trim().split('.')
+            .map(|n| n.parse().unwrap()).collect();
+        let code = match p.name.rsplit('/').next().unwrap() {
+            "intl" => 1,
+            "es-en" => 2,
+            v => panic!("variant {v} has no code here"),
+        };
+        assert_eq!((r.len(), r[4]), (21, 2), "07FE format 2: {r:02x?}");
+        assert_eq!(&r[17..], [version[0], version[1], version[2], code], "{}: Fogg version in 07FE", p.name);
         // App store memory.
         let r = query(&mut w, 0x07F4, &[1]);
         let m = jlufw::fapp::Memory::parse(&r).expect("07F4 MEM");

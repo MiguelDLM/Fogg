@@ -8,14 +8,16 @@ import java.util.List;
  * Custom firmware capability discovery (0x07FE) and external-flash image encoding (0x07F1).
  *
  * <p>Stock firmware returns an empty payload for {@code 07FE op 0x10}. A Fogg custom firmware
- * responds with a 17-byte descriptor:
+ * responds with a 17-byte descriptor (format 1), or 21 bytes (format 2, since Fogg 1.0.0):
  * <pre>
  *   0..4   "FOGG" (0x46 0x4F 0x47 0x47)
- *   4      version (u8, >= 1)
+ *   4      format (u8, >= 1)
  *   5..9   caps_mask (u32 BE)
  *   9..11  max_w (u16 BE)
  *   11..13 max_h (u16 BE)
  *   13..17 max_bytes (u32 BE)
+ *   17..20 Fogg version major, minor, patch (u8 each)      [format 2]
+ *   20     variant code (firmware/patches/make.py; 0 = hand-built)   [format 2]
  * </pre>
  *
  * <p>Images sent via {@code 07F1} use the {@code IMG1} container:
@@ -49,13 +51,40 @@ public final class WatchCustomCaps {
         public final int maxW;
         public final int maxH;
         public final int maxBytes;
+        /** Fogg version (major, minor, patch) and variant code; -1 when the firmware does not say (format 1). */
+        public final int foggMajor, foggMinor, foggPatch, foggVariant;
 
         public Caps(int version, int mask, int maxW, int maxH, int maxBytes) {
+            this(version, mask, maxW, maxH, maxBytes, -1, -1, -1, -1);
+        }
+
+        public Caps(int version, int mask, int maxW, int maxH, int maxBytes,
+                    int foggMajor, int foggMinor, int foggPatch, int foggVariant) {
             this.version = version;
             this.mask = mask;
             this.maxW = maxW;
             this.maxH = maxH;
             this.maxBytes = maxBytes;
+            this.foggMajor = foggMajor;
+            this.foggMinor = foggMinor;
+            this.foggPatch = foggPatch;
+            this.foggVariant = foggVariant;
+        }
+
+        /** The same capabilities with more bits in the mask (keeps the version). */
+        public Caps withMask(int extra) {
+            return new Caps(version, mask | extra, maxW, maxH, maxBytes, foggMajor, foggMinor, foggPatch, foggVariant);
+        }
+
+        /** "1.0.0", or {@code null} for a firmware older than numbered versions or built by hand. */
+        public String foggVersion() {
+            if (foggMajor < 0 || isDevBuild()) return null;
+            return foggMajor + "." + foggMinor + "." + foggPatch;
+        }
+
+        /** Built by hand (jlufw mod build without make.py): version 0.0.0, variant 0. */
+        public boolean isDevBuild() {
+            return foggVariant == 0;
         }
 
         public boolean hasMemRead() {
@@ -91,6 +120,10 @@ public final class WatchCustomCaps {
         int maxW = readU16Be(body, 9);
         int maxH = readU16Be(body, 11);
         int maxBytes = readU32Be(body, 13);
+        if (version >= 2 && body.length >= 21) {
+            return new Caps(version, mask, maxW, maxH, maxBytes,
+                    body[17] & 0xFF, body[18] & 0xFF, body[19] & 0xFF, body[20] & 0xFF);
+        }
         return new Caps(version, mask, maxW, maxH, maxBytes);
     }
 

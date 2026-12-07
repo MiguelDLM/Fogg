@@ -53,10 +53,17 @@ public final class VendorFirmware {
     /** The server's answer could not be used: {@code code} is the server's, or -1. */
     public static final class Failure extends IOException {
         public final int code;
+        /** The server answered, and it has no firmware for this model (e.g. the AuraFit Explorer). */
+        public final boolean noFirmware;
 
         public Failure(int code, String message) {
+            this(code, message, false);
+        }
+
+        public Failure(int code, String message, boolean noFirmware) {
             super(message);
             this.code = code;
+            this.noFirmware = noFirmware;
         }
     }
 
@@ -111,7 +118,7 @@ public final class VendorFirmware {
         JSONObject d = o.optJSONObject("data");
         if (code != 0 || d == null) {
             String m = o.optString("mesg", "");
-            throw new Failure(code, m.isEmpty() ? "no firmware for this model" : m);
+            throw new Failure(code, m.isEmpty() ? "no firmware for this model" : m, true);
         }
         Info i = new Info(d.optString("fileName", ""), d.optInt("fileSize", 0), d.optString("fileUrl", ""),
                 d.optString("version", ""));

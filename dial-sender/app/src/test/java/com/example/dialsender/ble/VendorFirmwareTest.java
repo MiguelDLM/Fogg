@@ -38,6 +38,8 @@ public class VendorFirmwareTest {
                 "{\"code\":3004,\"mesg\":\"Firmware information does not exist\",\"data\":null}"));
         assertEquals(3004, f.code);
         assertEquals("Firmware information does not exist", f.getMessage());
+        assertTrue("the app tells the user in their language", f.noFirmware);
+        assertFalse("an HTTP error is not 'no firmware'", new VendorFirmware.Failure(-1, "HTTP 500").noFirmware);
     }
 
     @Test
