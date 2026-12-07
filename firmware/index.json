@@ -1,0 +1,71 @@
+{
+ "format": 1,
+ "serial": 1,
+ "fogg_version": "1.0.0",
+ "patches": [
+  {
+   "id": "thunder_v006/es-en",
+   "flag": "G6_NEW_Kronos_Thunder",
+   "bleName": "Kronos Thunder",
+   "oem_file": "1719889918330_Kronos_Thunder_V006_CC1165W_ota_release_2406261037.ufw",
+   "oem_version": "0.0.6",
+   "oem_sha256": "a99d72f1f53ea804c0cc86fa059585f0ac703384dd74d025d2480ea8415200ee",
+   "oem_size": 2003744,
+   "variant": "es-en",
+   "variant_code": 2,
+   "fogg_version": "1.0.0",
+   "notes": "Primera versión numerada. El reloj anuncia la versión Fogg y la app ofrece las actualizaciones.\n- Menú de apps: una app por fila, con el nombre completo junto a su icono (la rejilla cortaba los nombres).\n- Incluye: lectura de memoria para copias (mem-read), imagen propia (static-image) y tienda de apps (app-host, ABI 4).",
+   "languages": [
+    "EN",
+    "ES"
+   ],
+   "mods": [
+    "mem-read",
+    "static-image",
+    "app-host"
+   ],
+   "file": "thunder_v006/es-en-1.0.0.fpatch",
+   "size": 121896,
+   "sha256": "427827006c13fe9fbdced871c0dfddc0ad7d693e71011797c129b32c6a6d2006",
+   "result_sha256": "322b7199514faf889faf5b20b55125875425da7ee703b9c5ad488d542e14dff7"
+  },
+  {
+   "id": "thunder_v006/intl",
+   "flag": "G6_NEW_Kronos_Thunder",
+   "bleName": "Kronos Thunder",
+   "oem_file": "1719889918330_Kronos_Thunder_V006_CC1165W_ota_release_2406261037.ufw",
+   "oem_version": "0.0.6",
+   "oem_sha256": "a99d72f1f53ea804c0cc86fa059585f0ac703384dd74d025d2480ea8415200ee",
+   "oem_size": 2003744,
+   "variant": "intl",
+   "variant_code": 1,
+   "fogg_version": "1.0.0",
+   "notes": "Primera versión numerada. El reloj anuncia la versión Fogg y la app ofrece las actualizaciones.\n- Menú de apps: una app por fila, con el nombre completo junto a su icono (la rejilla cortaba los nombres).\n- Incluye: lectura de memoria para copias (mem-read), imagen propia (static-image) y tienda de apps (app-host, ABI 4).",
+   "languages": [
+    "EN",
+    "ES",
+    "PT",
+    "FR",
+    "DE",
+    "IT",
+    "NL",
+    "PL",
+    "TR",
+    "RU",
+    "CS",
+    "ID",
+    "VI",
+    "EL"
+   ],
+   "mods": [
+    "mem-read",
+    "static-image",
+    "app-host"
+   ],
+   "file": "thunder_v006/intl-1.0.0.fpatch",
+   "size": 57589,
+   "sha256": "75e7a90cd1f60934f5c932021082d2f4d14130a54b3770c015a5b7644e99b07e",
+   "result_sha256": "8faabe02ee2acbc53e4440ac2df1bc0f0a769b9f043cce34f47849a47b3ba106"
+  }
+ ]
+}
