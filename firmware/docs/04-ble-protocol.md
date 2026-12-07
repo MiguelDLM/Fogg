@@ -133,7 +133,23 @@ Uses standard `07xx` 1018-byte block transfer to write an `IMG1` container to ex
 - Request (`op 10`): `region u8 (0=ext flash, 1=int flash, 2=RAM/CPU) | addr u32 BE | len u16 BE (<= 1000)`
 - Reply: `status u8 | region u8 | addr u32 BE | len u16 BE | data`
 
+### `07F5` — Cards beside the watch face (`cards` mod) `[E/T/H]`
+- Request (`op 10`): empty or `00` = read; `01 | n u8 | 9 card ids` = show the first `n` of this order (the firmware's 9 ids, `0x60F4200`, each once).
+- Reply: `status u8 (0 ok, 1 unknown request, 2 invalid list) | format (1) | n | 9 | the 9 ids kept`. A set writes `CFG+5792` and saves the config to flash at once (`0x6004B36`, as the watch's own editor does); docs/08.
+- On the reference watch (2026-12-07, hand-built Fogg with the 5 mods): `jlufw ble read <MAC> 0x07F5 00` → `00 01 05 09 01 04 00 03 05 02 06 08 09` `[H]`.
+- Stock firmware and Fogg builds without the mod: the key reaches `0x605510E`, which only handles `0706`; nothing happens.
+
 ---
+
+### `07F6` — Main menu list (`menu` mod) `[E/T/H]`
+
+- Request (`op 10`): empty or `00` = read; `01 n {ref u32 BE, app_id u32 BE} × n` = save (`n` 1–37); `02` = erase (back to the list built into the mod).
+- `ref < 0x100` is a firmware `app_id` (one of the 37 in the menu's two row tables, `app_id` field 0). Otherwise it is the store header address of an app installed by `app-host` (sector-aligned, inside `0xF81000..0xFE0000`), with that app's `app_id`; the watch checks the header (magic, `APOK`, address, `app_id`) before it accepts the list.
+- Reply: `status u8` (0 ok, 1 unknown or malformed request, 2 invalid list: nothing written) | `format u8 (1)` | `n u8` | `source u8` (1 saved list, 0 built-in) | `n × (ref u32 BE, app_id u32 BE)`. At most 300 B.
+- Storage: one sector of external flash, `0xFE6000` (`"FMN1"`, count, format, a checksum, then the entries). Saving only opens, erases, writes and closes the flash in the BLE handler (§ pitfalls in AGENTS.md); the menu reads it from the UI task.
+- A store row is drawn with the app's own icon (from its image, `loc = 0xFFFFFFFF` so the firmware scales it, nothing copied) and its name. A tap writes `HOST_TAG | sector << 8 | MODE_LAUNCH (4)` into `fw_bp_ram[0]` (only when it is 0) and opens app-host's window, which opens that app. Back from it returns to the menu. A row whose app is no longer installed draws and opens as the launcher (`app_id` 35).
+- `tests/menu_store.rs`: list refused or saved, the 5 styles draw and open both store apps and go back to the menu, a removed app falls back to the launcher, erase restores the built-in list; at most 89 menu flash reads per frame (the firmware's own frame does up to 248).
+- On the reference watch (2026-12-07, hand-built Fogg 1.1.0 installed from the phone app): a store app pinned from the phone shows in the menu, opens directly and returns to it `[H]` (user report).
 
 ## 6. Language Codes (`020F`)
 `01` EN · `04` RU · `05` ES · `10` JA · `16` DE · `17` FR · `18` IT · `1B` PT · `1C` PL · `1D` TR · `1E` NL · `24` EL · `25` CS · `28` AR · `29` TH · `30` VI · `31` ID · `00` ZH.

@@ -229,6 +229,9 @@ pub fn run(args: &[String]) {
                 if let Some(c) = r.custom_caps_label() {
                     println!("  mods Fogg: {c}");
                 }
+                if let Some(v) = &r.fogg_version {
+                    println!("  Fogg:      {v}");
+                }
                 if let Some(i) = &r.rcsp {
                     println!(
                         "  RCSP:      autenticado; versión {:?}, SDK {:?}, {} copia(s), {}cargador, {}actualización pendiente, vid/pid {:?}",

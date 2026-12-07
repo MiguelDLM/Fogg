@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The watch's main menu: which apps it lists and in what order (mod menu, 07F6). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="?attr/foggBgPrimary">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="?attr/actionBarSize"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:background="?attr/foggBgSurface">
+
+        <ImageView
+            android:id="@+id/btnBack"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:padding="6dp"
+            android:src="@drawable/ic_back"
+            app:tint="?attr/foggTextPrimary"
+            android:contentDescription="@string/fogg_back"/>
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="16dp"
+            android:text="@string/menu_title"
+            android:textColor="?attr/foggTextPrimary"
+            android:textSize="20sp"
+            android:textStyle="bold"/>
+    </LinearLayout>
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <LinearLayout style="@style/Fogg.ScreenContent">
+
+            <TextView
+                style="@style/Fogg.Caption"
+                android:layout_marginBottom="8dp"
+                android:text="@string/menu_help"/>
+
+            <LinearLayout style="?attr/foggCardStyle">
+                <TextView style="@style/Fogg.CardTitle" android:text="@string/menu_shown"/>
+                <LinearLayout
+                    android:id="@+id/listShown"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"/>
+            </LinearLayout>
+
+            <LinearLayout android:id="@+id/cardStore" style="?attr/foggCardStyle" android:layout_marginTop="12dp"
+                android:visibility="gone">
+                <TextView style="@style/Fogg.CardTitle" android:text="@string/menu_store_apps"/>
+                <LinearLayout
+                    android:id="@+id/listStore"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"/>
+            </LinearLayout>
+
+            <LinearLayout style="?attr/foggCardStyle" android:layout_marginTop="12dp">
+                <TextView style="@style/Fogg.CardTitle" android:text="@string/menu_hidden"/>
+                <LinearLayout
+                    android:id="@+id/listHidden"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"/>
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:padding="16dp">
+
+        <Button
+            android:id="@+id/btnReset"
+            style="?attr/foggButtonGhostStyle"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:layout_marginEnd="8dp"
+            android:text="@string/menu_reset"/>
+
+        <Button
+            android:id="@+id/btnSave"
+            style="?attr/foggButtonPrimaryStyle"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:text="@string/menu_save"/>
+    </LinearLayout>
+</LinearLayout>

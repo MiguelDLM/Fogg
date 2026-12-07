@@ -167,6 +167,9 @@ impl WatchState {
                     if let Some(c) = custom_caps {
                         s += &format!("\n  mods Fogg: {c}");
                     }
+                    if let Some(v) = &r.fogg_version {
+                        s += &format!("\n  Fogg {v}");
+                    }
                     if let Some(i) = r.rcsp {
                         s += &format!("\n  RCSP autenticado: versión {:?}, {} copia(s), {}cargador", i.version, if i.double_backup { 2 } else { 1 }, if i.need_loader { "con " } else { "sin " });
                     }

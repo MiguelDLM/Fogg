@@ -98,7 +98,7 @@ fn the_probe_runs_from_the_external_flash_and_puts_the_limits_back() {
     w.cpu.write(GUI + 7181, &[1]).unwrap(); // sfc1 is up, as on the watch
 
     // The other two mods still answer.
-    assert_eq!(&ask(&mut w, 0x07FE, &[])[..9], b"FOGG\x01\x00\x00\x00\x02");
+    assert_eq!(&ask(&mut w, 0x07FE, &[])[..9], b"FOGG\x02\x00\x00\x00\x02");
     assert_eq!(ask(&mut w, 0x07F0, &[2, 0, 0x15, 0xBB, 0xF0, 0, 4])[0], 0);
 
     // info: reads only. Blank sector, OEM limits.

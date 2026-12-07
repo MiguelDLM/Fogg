@@ -41,7 +41,7 @@ The `1.04 MiB` free tail (`0xEFABDF..0x1000000`) is unused by stock firmware and
 - `0xF00000..0xF80000` (512 KB): `static-image` mod storage (`IMG1`, updated via `07F1`).
 - `0xF80000..0xF81000` (4 KB): custom menu icon copied once in `on_menu_open()`.
 - `0xF81000..0xFE0000` (380 KB): `app-host` app store (`firmware/apps/README.md`). Every write of that mod is bounds-checked to this range `[T]`.
-- `0xFE0000..0xFE1000`: `xip-probe` sector; `0xFE1000..0xFE6000`: `app-host` icon; `0xFF9000..0xFFE000`: `doom` icon.
+- `0xFE0000..0xFE1000`: `xip-probe` sector; `0xFE1000..0xFE6000`: `app-host` icon; `0xFE6000..0xFE7000`: `menu` list (`07F6`, docs/04); `0xFF9000..0xFFE000`: `doom` icon.
 
 ### What boot reads from external flash, and what could be reclaimed `[L/E]`
 At boot the firmware reads only **headers** of the resource partitions, plus `CFG` and the dial it shows:

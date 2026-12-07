@@ -3,6 +3,12 @@ target      thunder_v006
 source      main.c
 define      IMG_KEY 0x07F1
 define      CAPS_KEY 0x07FE
+# Versión Fogg del firmware, que anuncia 07FE. patches/make.py la pone desde patches/VERSION;
+# 0.0.0 y variante 0 = compilado a mano (desarrollo). Variantes: 1 intl, 2 es-en.
+define      FOGG_VER_MAJOR 0
+define      FOGG_VER_MINOR 0
+define      FOGG_VER_PATCH 0
+define      FOGG_VARIANT 0
 menu_icon   bp_icon icon.png rgba5658 0xF80000
 menu_title  bp_title EN My Image
 menu_title  bp_title ES Mi Imagen

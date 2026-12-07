@@ -98,6 +98,10 @@ public class BleManager {
     private volatile WatchCustomCaps.Caps customCaps = null;
     /** The app store (mod app-host, 07F4) as last reported; null on firmware without it. */
     private volatile FoggApps.Memory appStoreMemory = null;
+    /** The card list as the {@code cards} mod last reported it (07F5), {@code null} without the mod. */
+    private volatile WatchCards.State watchCards = null;
+    /** The main menu as the {@code menu} mod last reported it (07F6), {@code null} without the mod. */
+    private volatile WatchMenu.State watchMenu = null;
     /** 07F4 queries, one in flight at a time (the watch answers them in order). */
     private final java.util.ArrayDeque<Object[]> appsQueries = new java.util.ArrayDeque<>();
     private AppsReply appsPending = null;
@@ -528,6 +532,8 @@ public class BleManager {
         isFileTransferActive = false;
         customCaps = null;
         appStoreMemory = null;
+        watchCards = null;
+        watchMenu = null;
         failAppsQueries();
         handler.removeCallbacks(writeWatchdogRunnable);
         handler.removeCallbacks(handshakeTimeoutRunnable);
@@ -1057,6 +1063,8 @@ public class BleManager {
         handler.postDelayed(this::readBattery, 500);
         handler.postDelayed(this::readCustomCaps, 650);
         handler.postDelayed(this::probeAppStore, 1100);
+        handler.postDelayed(this::probeCards, 1300);
+        handler.postDelayed(this::probeMenu, 1500);
         // Push time + settings shortly after the session is up.
         handler.postDelayed(this::syncTimeAndSettings, 800);
         // Then push weather (network fetch, off the main thread) once things settle.
@@ -1437,7 +1445,9 @@ public class BleManager {
             customCaps = parsed;
             if (parsed != null) {
                 log("Custom firmware caps (07FE): " + parsed.describe()
-                        + " (" + parsed.maxW + "x" + parsed.maxH + ", max " + parsed.maxBytes + "B)");
+                        + " (" + parsed.maxW + "x" + parsed.maxH + ", max " + parsed.maxBytes + "B)"
+                        + (parsed.foggVersion() != null ? ", Fogg " + parsed.foggVersion() + " variant " + parsed.foggVariant
+                        : parsed.isDevBuild() ? ", Fogg hand-built" : ", Fogg unnumbered"));
             } else {
                 log("Custom firmware caps (07FE): none (stock firmware)");
             }
@@ -1451,6 +1461,12 @@ public class BleManager {
                 && !(isFileTransferActive && transferKey == FoggApps.KEY)) {
             byte[] payload = (data.length > 9) ? Arrays.copyOfRange(data, 9, data.length) : new byte[0];
             onAppsReply(FoggApps.KEY, payload);
+            return;
+        }
+
+        // Card list (07F5 op 0x10, mod cards). Stock firmware answers an unknown key with no data.
+        if (cmd == WatchCustomCaps.CMD_IO && isReply && (key == WatchCards.KEY || key == WatchMenu.KEY)) {
+            onAppsReply(key, (data.length > 9) ? Arrays.copyOfRange(data, 9, data.length) : new byte[0]);
             return;
         }
 
@@ -2938,8 +2954,7 @@ public class BleManager {
                 return;
             }
             if (customCaps != announced) return; // another connection meanwhile
-            customCaps = new WatchCustomCaps.Caps(announced.version, announced.mask | WatchCustomCaps.CAP_MEM_READ,
-                    announced.maxW, announced.maxH, announced.maxBytes);
+            customCaps = announced.withMask(WatchCustomCaps.CAP_MEM_READ);
             log("mem-read (07F0): present, though 07FE does not announce it");
             notifyConnectionState(isConnected, isSessionReady());
         });
@@ -2975,6 +2990,80 @@ public class BleManager {
             log(m != null ? "App store (07F4): " + m.apps + " apps, " + m.free() / 1024 + " KB free"
                     : "App store (07F4): none");
             if (changed) notifyConnectionState(isConnected, isSessionReady());
+        });
+    }
+
+    // ========== Cards beside the watch face (mod cards, 07F5) ==========
+
+    /** The watch's card list, or {@code null} if this watch cannot change it. */
+    public WatchCards.State getWatchCards() {
+        return watchCards;
+    }
+
+    /** Reads the card list once connected: the answer tells whether the watch has the mod. */
+    public void probeCards() {
+        queryCards(WatchCards.readQuery(), s -> {
+            boolean changed = (s == null) != (watchCards == null);
+            if (s != null || changed) log(s != null ? "Cards (07F5): " + s.shown + " shown" : "Cards (07F5): none");
+            if (changed) notifyConnectionState(isConnected, isSessionReady());
+        });
+    }
+
+    /** Answer to a 07F5 query: the list the watch now has, or {@code null} (no answer, or no mod). */
+    public interface CardsReply {
+        void onReply(WatchCards.State state);
+    }
+
+    /** A 07F5 read or set ({@link WatchCards#readQuery}, {@link WatchCards#setQuery}); main thread. */
+    public void queryCards(byte[] query, CardsReply cb) {
+        handler.post(() -> {
+            if (!isSessionReady() || isFileTransferActive) {
+                cb.onReply(null);
+                return;
+            }
+            appsQueries.add(new Object[] {WatchCards.KEY, query, (AppsReply) payload -> {
+                WatchCards.State s = WatchCards.parse(payload);
+                watchCards = s;
+                cb.onReply(s);
+            }});
+            if (appsPending == null) sendNextAppsQuery();
+        });
+    }
+
+    // ========== Main menu (mod menu, 07F6) ==========
+
+    /** The watch's main-menu list, or {@code null} if this watch cannot change it. */
+    public WatchMenu.State getWatchMenu() {
+        return watchMenu;
+    }
+
+    /** Reads the menu list once connected: the answer tells whether the watch has the mod. */
+    public void probeMenu() {
+        queryMenu(WatchMenu.readQuery(), s -> {
+            boolean changed = (s == null) != (watchMenu == null);
+            if (s != null || changed) log(s != null ? "Main menu (07F6): " + s.items.size() + " rows" : "Main menu (07F6): none");
+            if (changed) notifyConnectionState(isConnected, isSessionReady());
+        });
+    }
+
+    /** Answer to a 07F6 query: the list the watch now has, or {@code null} (no answer, or no mod). */
+    public interface MenuReply {
+        void onReply(WatchMenu.State state);
+    }
+
+    /** A 07F6 read, set or reset ({@link WatchMenu}); main thread. */
+    public void queryMenu(byte[] query, MenuReply cb) {
+        handler.post(() -> {
+            if (!isSessionReady() || isFileTransferActive) {
+                cb.onReply(null);
+                return;
+            }
+            appsQueries.add(new Object[] {WatchMenu.KEY, query, (AppsReply) payload -> {
+                WatchMenu.State s = WatchMenu.parse(payload);
+                watchMenu = s;
+                cb.onReply(s);
+            }});
+            if (appsPending == null) sendNextAppsQuery();
         });
     }
 
@@ -3056,7 +3145,9 @@ public class BleManager {
     private void onAppsTimeout() {
         AppsReply cb = appsPending;
         appsPending = null;
-        log(appsPendingKey == WatchBackup.KEY ? "mem-read (07F0): no answer" : "App store (07F4): no answer");
+        log(appsPendingKey == WatchBackup.KEY ? "mem-read (07F0): no answer"
+                : appsPendingKey == WatchCards.KEY ? "Cards (07F5): no answer"
+                : appsPendingKey == WatchMenu.KEY ? "Main menu (07F6): no answer" : "App store (07F4): no answer");
         if (cb != null) cb.onReply(null);
         sendNextAppsQuery();
     }
@@ -4154,11 +4245,19 @@ public class BleManager {
      * Byte 8: menstruationDuration (days, default 5)
      * Byte 9: menstruationPeriod (cycle days, default 28)
      */
+    static byte girlCareFlags(boolean enabled, boolean reminderEnabled) {
+        // The firmware shows the cycle page beside the cards (and its reminders) when this whole byte is
+        // not 0 (B(CFG+1052) != 0, firmware/docs/08 "Cards"), not only bit 0: with the feature off the
+        // reminder bit alone (0x80) kept the page. Off means 0.
+        if (!enabled) return 0;
+        return (byte) ((reminderEnabled ? 0x80 : 0) | 0x01);
+    }
+
     public void sendGirlCare(boolean enabled, boolean reminderEnabled, int reminderHour, int reminderMinute,
                              int periodAdvance, int ovulationAdvance, int lastYear, int lastMonth, int lastDay,
                              int duration, int cycle) {
         if (!isSessionReady()) return;
-        byte b0 = (byte) (((reminderEnabled ? 1 : 0) << 7) | (enabled ? 1 : 0));
+        byte b0 = girlCareFlags(enabled, reminderEnabled);
         int yearOffset = (lastYear >= 2000) ? (lastYear - 2000) : lastYear;
         byte[] payload = {
                 b0,

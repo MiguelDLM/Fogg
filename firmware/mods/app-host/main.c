@@ -14,7 +14,10 @@
 //
 // RAM: fw_bp_ram (Blood Pressure's 12 B; static-image does not use it, doom only while it is open).
 //   [0] = HOST_TAG | top row << 8 | mode, 0 when the window is closed; during a transfer, its state
-//         (below), with bit 23 set while the launcher is on screen
+//         (below), with bit 23 set while the launcher is on screen. The main menu (mods/menu) opens an
+//         app directly: it writes HOST_TAG | store sector << 8 | MODE_LAUNCH (only while [0] is 0) and
+//         opens this window; while that app runs the "top row" is FROM_MENU, and leaving the app goes
+//         back to the menu instead of the launcher.
 //   [1] = PSRAM block while an app runs: scratch_t, then the app's state
 //   [2] = the monitor timer while an app runs
 #include "gen.h"
@@ -32,12 +35,10 @@ extern u32 orig_on_gesture(u32 dir, u32 *win, u32 *mode);
 #define PSRAM_MIN (*(volatile u32 *)(GUI + 3144))
 #define SECTOR 0x1000u
 #define MONITOR_MS 100u
-// The launcher's icon grid (replaces the old 3-row text list): 3 columns x 3 rows visible at
-// once, scrolled one visual row (3 apps) at a time by the crown or a drag, same as before.
-#define COLS 3
-#define GRID_ROWS 3
-#define VISIBLE (COLS * GRID_ROWS)
-#define SCROLL_STEP COLS
+// The launcher: a list, one app per row (icon and name), scrolled one app at a time by the crown or
+// a drag. A grid cannot hold the names: the system font draws one line of about 50 px with about
+// 20 px per letter, so a 12-letter name needs some 250 px [E].
+#define VISIBLE 3
 
 #define LIMITS(core) ((volatile u32 *)(0x00FFE218u + (core) * 0x800u))
 #define LIMIT_MASK 0x07FFFFFFu
@@ -51,7 +52,8 @@ extern u32 orig_on_gesture(u32 dir, u32 *win, u32 *mode);
 _Static_assert(STORE_START % SECTOR == 0 && STORE_END % SECTOR == 0, "store not sector-aligned");
 _Static_assert(STORE_START >= 0xF81000u && STORE_END <= 0xFE0000u, "store outside the free tail");
 
-enum { MODE_LAUNCHER = 1, MODE_RUNNING = 2, MODE_ERROR = 3 };
+enum { MODE_LAUNCHER = 1, MODE_RUNNING = 2, MODE_ERROR = 3, MODE_LAUNCH = 4 };
+#define FROM_MENU 1u                        // "top row" of MODE_RUNNING: opened from the main menu
 #define HOST_TAG 0xFA000000u
 // Errors shown on screen (top byte of the row field in MODE_ERROR).
 enum { ERR_MEMORY = 1, ERR_INVALID = 2, ERR_REFUSED = 3, ERR_LIMITS = 4, ERR_GONE = 5 };
@@ -478,11 +480,24 @@ static const fapp_host_t HOST;
 static void close_app(u32 call_close);
 
 // After every call into the app: an exit() it asked for.
+static u32 from_menu(void) { return mode() == MODE_RUNNING && top_row() == FROM_MENU; }
+
+// An app opened from the main menu leaves to the menu, as the firmware's own apps do.
+static void leave(u32 back)
+{
+    if (back) {
+        fw_window_back();
+    } else {
+        fw_repaint();
+    }
+}
+
 static void after_call(void)
 {
     if (running() && (scratch()->flags & F_EXIT)) {
+        u32 back = from_menu();
         close_app(1);
-        fw_repaint();
+        leave(back);
     }
 }
 
@@ -621,14 +636,10 @@ static const fapp_t *check_app(u32 addr, const fapp_store_hdr_t *h)
     return a;
 }
 
-static void open_app(u32 index)
+static void open_at(u32 addr, const fapp_store_hdr_t *hp, u32 from_menu)
 {
     fapp_store_hdr_t h;
-    u32 addr = nth_app(index, &h);
-    if (!addr) {
-        fail(ERR_GONE);
-        return;
-    }
+    copy(&h, hp, sizeof h);
     const fapp_t *a = check_app(addr, &h);
     if (!a) {
         fail(ERR_INVALID);
@@ -646,7 +657,7 @@ static void open_app(u32 index)
     zero((void *)p, n);
     fw_bp_ram[1] = p;
     scratch()->app = addr;
-    set_state(MODE_RUNNING, 0);
+    set_state(MODE_RUNNING, from_menu ? FROM_MENU : 0);
     fw_bp_ram[2] = 0;
     fw_timer_start((u32 *)&fw_bp_ram[2], "fapp_mon", 0, MONITOR_MS, 1, on_monitor);
     trace(0x02);
@@ -661,6 +672,17 @@ static void open_app(u32 index)
     } else {
         after_call();
     }
+}
+
+static void open_app(u32 index)
+{
+    fapp_store_hdr_t h;
+    u32 addr = nth_app(index, &h);
+    if (!addr) {
+        fail(ERR_GONE);
+        return;
+    }
+    open_at(addr, &h, 0);
 }
 
 // --- What the app may call (fapp_host_t) ---
@@ -973,14 +995,16 @@ static const u16 TXT_LIMITS[] = u"Límites de CPU inesperados";
 static const u16 TXT_GONE[] = u"La app ya no está";
 static const u16 TXT_BACK[] = u"Toca para volver";
 
-#define GRID_X0 40
-#define GRID_Y0 112
-#define CELL_W 128
-#define CELL_H 112
+#define LIST_Y0 104
+#define ROW_H 96
+#define ICON_CX 97
+#define NAME_X0 148
+#define NAME_X1 436
+#define NAME_H 52
 #define ICON_SIZE 74
 
-// Enough to safely read an app's `flags`/`icon` from the launcher grid, without check_app's
-// whole-image CRC (too costly to repeat for every visible tile on every redraw — that check is
+// Enough to safely read an app's `flags`/`icon` from the launcher list, without check_app's
+// whole-image CRC (too costly to repeat for every visible row on every redraw — that check is
 // for safety before *running* the app's code, not for reading one data pointer). The header is
 // already read_hdr-valid by construction (nth_app only returns entries walk() found that way).
 static const fapp_t *peek_app(u32 addr, const fapp_store_hdr_t *h)
@@ -1019,7 +1043,7 @@ static int draw_app_icon(u32 addr, const fapp_store_hdr_t *h, const fapp_t *a, i
 }
 
 // A generic tile for an app with no icon: a flat colour square (picked from the app id, so
-// neighbours in the grid are not all identical) and its name's first letter.
+// neighbours in the list are not all identical) and its name's first letter.
 static void draw_generic_icon(u32 app_id, u16 first, int cx, int cy)
 {
     static const u32 COLORS[] = { 0x3A5A8C, 0x5A3A8C, 0x3A8C5A, 0x8C5A3A, 0x8C3A5A, 0x3A8C8C };
@@ -1045,9 +1069,7 @@ static void draw_launcher(void)
         if (!addr) {
             break;
         }
-        u32 col = i % COLS, row = i / COLS;
-        int x0 = GRID_X0 + (int)col * CELL_W, y0 = GRID_Y0 + (int)row * CELL_H;
-        int cx = x0 + CELL_W / 2, cy = y0 + 8 + ICON_SIZE / 2;
+        int cx = ICON_CX, cy = LIST_Y0 + (int)i * ROW_H + ROW_H / 2;
         const fapp_t *a = peek_app(addr, &h);
         u16 name[FAPP_NAME_LEN + 1];
         for (u32 k = 0; k < FAPP_NAME_LEN; k++) {
@@ -1057,8 +1079,7 @@ static void draw_launcher(void)
         if (!a || !draw_app_icon(addr, &h, a, cx, cy)) {
             draw_generic_icon(h.app_id, name[0], cx, cy);
         }
-        int ly0 = y0 + 8 + ICON_SIZE + 4, ly1 = y0 + CELL_H - 4;
-        fw_draw_text(x0 + 2, ly0, x0 + CELL_W - 2, ly1, FW_TEXT_CENTER, 0, name, 0xFFFFFF, 0);
+        fw_draw_text(NAME_X0, cy - NAME_H / 2, NAME_X1, cy + NAME_H / 2, FW_TEXT_LEFT, 0, name, 0xFFFFFF, 0);
     }
 }
 
@@ -1114,12 +1135,11 @@ u32 on_click(u32 ev, fw_widget_t *w)
     } else if (mode() == MODE_ERROR) {
         set_state(MODE_LAUNCHER, 0);
         fw_repaint();
-    } else if (y >= GRID_Y0 && y < GRID_Y0 + GRID_ROWS * CELL_H && x >= GRID_X0 && x < GRID_X0 + COLS * CELL_W) {
-        u32 col = (u32)(x - GRID_X0) / CELL_W, row = (u32)(y - GRID_Y0) / CELL_H;
-        u32 i = row * COLS + col;
+    } else if (y >= LIST_Y0 && y < LIST_Y0 + VISIBLE * ROW_H) {
+        u32 i = (u32)(y - LIST_Y0) / ROW_H;
         mem_t m;
         memory(&m, 0);
-        if (i < VISIBLE && top_row() + i < m.apps) {
+        if (top_row() + i < m.apps) {
             open_app(top_row() + i);
             fw_repaint();
         }
@@ -1138,12 +1158,19 @@ u32 on_open(void)
     ((volatile u16 *)WIDGET)[3] = 465;
     ((volatile u32 *)WIDGET)[5] = (u32)on_draw_widget;
     ((volatile u32 *)WIDGET)[6] = (u32)on_click;
+    u32 launch = mode() == MODE_LAUNCH ? STORE_START + top_row() * SECTOR : 0;
     fw_bp_ram[1] = 0;
     fw_bp_ram[2] = 0;
     if (in_transfer()) {
         fw_bp_ram[0] |= W_OPEN;          // a transfer goes on; the launcher comes back when it ends
     } else {
         set_state(MODE_LAUNCHER, 0);
+        fapp_store_hdr_t h;
+        if (launch && launch < STORE_END && read_hdr(launch, &h) && h.state == FAPP_STATE_VALID) {
+            open_at(launch, &h, 1);      // opened from the main menu (mods/menu)
+        } else if (launch) {
+            fail(ERR_GONE);
+        }
     }
     return 0;
 }
@@ -1183,9 +1210,9 @@ u32 on_event(u32 key, u32 ev)
             memory(&m, 0);
             u32 top = top_row();
             if (key == 27 && top + VISIBLE < m.apps) {
-                top += SCROLL_STEP;
+                top++;
             } else if (key == 26 && top > 0) {
-                top -= top < SCROLL_STEP ? top : SCROLL_STEP;
+                top--;
             }
             set_state(MODE_LAUNCHER, top);
             fw_repaint();
@@ -1195,11 +1222,13 @@ u32 on_event(u32 key, u32 ev)
     if (key == 21 && a) {
         if (ev == FW_KEY_CLICK) {
             if (!call(a->input, FAPP_BACK, 0, 0)) {
+                u32 back = from_menu();
                 close_app(1);
+                leave(back);
             } else {
                 after_call();
+                fw_repaint();
             }
-            fw_repaint();
         }
         return 1;
     }
@@ -1225,8 +1254,7 @@ u32 on_gesture(u32 dir, u32 *win, u32 *md)
 //
 // In the launcher (no app running), fw_bp_ram[1]/[2] are free (on_open zeroes them and
 // running() cannot return true outside MODE_RUNNING, so nothing else reads them as a
-// scratch pointer while here): reused to track a vertical drag, one visual grid row (SCROLL_STEP
-// apps) per CELL_H of travel, the same step the crown already takes (key 26/27 in on_event).
+// scratch pointer while here): reused to track a vertical drag, one app per ROW_H of travel, the same step the crown already takes (key 26/27 in on_event).
 // Dragging down (finger moves down, y increases) steps back, same direction as the crown's key 26.
 void on_touch_raw(u32 win, u32 kind, int x, int y)
 {
@@ -1257,15 +1285,15 @@ void on_touch_raw(u32 win, u32 kind, int x, int y)
     fw_bp_ram[1] = (u32)y;
     u32 top = top_row();
     u32 moved = 0;
-    while (acc >= CELL_H || acc <= -CELL_H) {
+    while (acc >= ROW_H || acc <= -ROW_H) {
         mem_t m;
         memory(&m, 0);
-        if (acc >= CELL_H && top > 0) {
-            top -= top < SCROLL_STEP ? top : SCROLL_STEP;
-            acc -= CELL_H;
-        } else if (acc <= -CELL_H && top + VISIBLE < m.apps) {
-            top += SCROLL_STEP;
-            acc += CELL_H;
+        if (acc >= ROW_H && top > 0) {
+            top--;
+            acc -= ROW_H;
+        } else if (acc <= -ROW_H && top + VISIBLE < m.apps) {
+            top++;
+            acc += ROW_H;
         } else {
             acc = 0;
             break;

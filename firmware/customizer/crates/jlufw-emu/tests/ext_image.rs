@@ -116,7 +116,7 @@ fn ext_image_receives_over_07f1_and_draws_on_watch() {
     w.tick(1500).unwrap();
     w.cpu.hooks.insert(0x0600_1044, capture_tx);
 
-    // 0. Query 07FE custom capabilities ("FOGG" + ver 1 + CAP_EXT_IMAGE 0x00000002).
+    // 0. Query 07FE custom capabilities ("FOGG" + format 2 + CAP_EXT_IMAGE 0x00000002 + Fogg 0.0.0, variant 0 = hand-built).
     {
         let mut body = vec![0x07, 0xFE, 0x10];
         let crc = sma_crc16(&body);
@@ -128,7 +128,7 @@ fn ext_image_receives_over_07f1_and_draws_on_watch() {
         w.cpu.host.log.clear();
         w.cpu.call(0x0604_78D4, &[PKT, p.len() as u32]).unwrap();
         let tx = w.cpu.host.log.iter().find(|l| l.starts_with("TX07fe:")).expect("07FE reply");
-        assert_eq!(tx, "TX07fe:464f4747010000000201d201d200080000", "unexpected 07FE caps: {tx}");
+        assert_eq!(tx, "TX07fe:464f4747020000000201d201d20008000000000000", "unexpected 07FE caps: {tx}");
     }
 
     // 1. Send image block-by-block over BLE key 07F1 (same framing as jlufw ble send 07F1).

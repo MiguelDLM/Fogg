@@ -1,0 +1,34 @@
+name        Menú principal unificado: la misma lista de apps en los 5 estilos
+target      thunder_v006
+source      main.c
+# 0: las tablas del fabricante tal cual (cada estilo la suya): sirve para comprobar en el emulador que
+#    nuestras filas se dibujan píxel a píxel igual que las originales.
+# 1: una sola lista en los 5 estilos (docs/08 §2): las 26 filas de la Lista, y después los 11 atajos
+#    que solo tenían Panal, Cuadrícula y Rodillo; sin el Altímetro repetido, ni Tensión, Estrés y
+#    Bolsa. 34 filas (el máximo es 37).
+define      MENU_LIST 1
+# La lista editable (clave MENU_KEY, sector MENU_EXT libre: docs/01) y la tienda de app-host, cuyas
+# apps pueden ser filas (sus límites deben ser los de mods/app-host/mod.txt).
+define      MENU_KEY 0x07F6
+define      MENU_EXT 0xFE6000
+define      STORE_START 0xF81000
+define      STORE_END 0xFE0000
+hook        menu_open on_menu_open
+hook        io_read on_io_read
+hook        list_draw on_list_draw
+hook        list_draw2 on_list_draw2
+hook        list_click on_click
+hook        list_count on_count26
+hook        bub_draw on_bub_draw
+hook        bub_focus on_bub_focus
+hook        bub_click on_click_b
+hook        bub_click2 on_click_b2
+hook        bub_count on_count26b
+hook        hc_draw on_hc_draw
+hook        hc_click on_hc_click
+hook        grid_draw on_grid_draw
+hook        grid_click on_click_g
+hook        grid_count on_count37
+hook        roll_draw on_roll_draw
+hook        roll_click on_click_r
+hook        roll_count on_count37r

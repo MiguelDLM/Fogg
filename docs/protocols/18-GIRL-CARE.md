@@ -30,6 +30,11 @@
 | 8 | menstruation duration, days | clamped 2-15 |
 | 9 | cycle length, days | clamped 20-45 |
 
+**Off means byte 0 = 0 `[L/H]`:** the firmware keeps it at `CFG+1052` and tests the whole byte
+(`B(CFG+1052) != 0`), not bit 0: with it set, the cycle page is added after the cards
+(firmware/docs/08). `0x80` (reminder on, feature off) still showed the page on the reference
+watch (2026-12-07); the app now sends 0 when the feature is off.
+
 The watch derives the phase itself from the last-period date, the duration and
 the cycle length; the phone does not send a phase.
 

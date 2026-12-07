@@ -32,7 +32,8 @@ const BP_RAM: u32 = 0x15_C640;
 const LIVE: u32 = GUI + 3152;
 const STORE_START: u32 = 0xF8_1000;
 const STORE_END: u32 = 0xFE_0000;
-const ROW_Y0: i32 = 112;
+const ROW_Y0: i32 = 104;
+const ROW_H: i32 = 96;
 const LIMITS: [u32; 6] = [0xFE16_E63C, 0x0600_0120, 0xF817_C908, 0xF817_10E0, 0xF802_0000, 0xF800_0004];
 /// Where the mods' menu icons go (copied once on menu open), outside the store on purpose.
 const ICONS: [(u32, u32); 3] = [(0xF8_0000, 0xF8_1000), (0xFE_1000, 0xFE_6000), (0xFF_9000, 0xFF_E000)];
@@ -284,17 +285,9 @@ fn tap(w: &mut Watch, x: i32, y: i32) {
     w.tick(100).unwrap();
 }
 
-/// Taps the Nth visible app in the launcher's icon grid (app-host's GRID_X0/GRID_Y0/CELL_W/CELL_H/
-/// COLS): replaces the old one-per-row `tap(233, ROW_Y0 + n * ROW_H_FOR_TEST + 20)`, which assumed
-/// a single column spanning the whole row width.
+/// Taps the Nth visible row of the launcher's list (app-host's LIST_Y0 / ROW_H).
 fn tap_app(w: &mut Watch, n: i32) {
-    const GRID_X0: i32 = 40;
-    const GRID_Y0: i32 = 112;
-    const CELL_W: i32 = 128;
-    const CELL_H: i32 = 112;
-    const COLS: i32 = 3;
-    let (col, row) = (n % COLS, n / COLS);
-    tap(w, GRID_X0 + col * CELL_W + CELL_W / 2, GRID_Y0 + row * CELL_H + CELL_H / 2);
+    tap(w, 233, ROW_Y0 + n * ROW_H + ROW_H / 2);
 }
 
 fn lit(f: &[u8], x0: usize, y0: usize, x1: usize, y1: usize) -> usize {
@@ -644,23 +637,21 @@ fn app_store_install_run_remove_and_never_outside_the_store() {
     let m = mem(&mut w);
     assert_eq!(m.apps as usize, list(&mut w).len());
 
-    // 8a. Touch-drag scrolls the launcher's icon grid the same way the crown does (one visual
-    // grid row, SCROLL_STEP=3 apps, per CELL_H=112 px of travel; the store is full with many more
-    // apps than one screen from step 8).
+    // 8a. Touch-drag scrolls the launcher's list the same way the crown does (one app per ROW_H=96
+    // px of travel; the store is full with many more apps than one screen from step 8).
     let top_row = |w: &Watch| (w.get(BP_RAM) >> 8) & 0xFFFF;
     open_launcher(&mut w);
     assert_eq!(top_row(&w), 0, "starts at the top");
-    // One drag spanning one grid row's worth of travel, finger moving up (y decreases): advances
-    // by SCROLL_STEP (3).
+    // One drag spanning one row's worth of travel, finger moving up (y decreases): advances one app.
     w.touch(1, 233, 400).unwrap();
     w.tick(20).unwrap();
     for step in 1..=4 {
-        w.touch(2, 233, 400 - step * 28).unwrap(); // 28 px/step * 4 = 112 px = CELL_H
+        w.touch(2, 233, 400 - step * 24).unwrap(); // 24 px/step * 4 = 96 px = ROW_H
         w.tick(20).unwrap();
     }
-    w.touch(3, 233, 400 - 4 * 28).unwrap();
+    w.touch(3, 233, 400 - 4 * 24).unwrap();
     w.tick(100).unwrap();
-    assert_eq!(top_row(&w), 3, "dragging up by one grid row's worth of travel advanced 3 apps: {}", top_row(&w));
+    assert_eq!(top_row(&w), 1, "dragging up by one row advanced one app: {}", top_row(&w));
     // Dragging back down by the same amount returns to the top, not past it (clamped, like the crown).
     w.touch(1, 233, 214).unwrap();
     w.tick(20).unwrap();
@@ -671,7 +662,7 @@ fn app_store_install_run_remove_and_never_outside_the_store() {
     w.touch(3, 233, 214 + 8 * 40).unwrap();
     w.tick(100).unwrap();
     assert_eq!(top_row(&w), 0, "clamped at the top like the crown, not negative: {}", top_row(&w));
-    // A tap (press+release with no travel) still opens a tile, same as before this change.
+    // A tap (press+release with no travel) still opens a row, same as before this change.
     w.cpu.host.log.clear();
     assert_eq!((w.get(BP_RAM + 4), w.get(LIVE)), (0, live));
 

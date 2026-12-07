@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The cards beside the watch face: which are shown and in what order (mod cards, 07F5). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="?attr/foggBgPrimary">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="?attr/actionBarSize"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:background="?attr/foggBgSurface">
+
+        <ImageView
+            android:id="@+id/btnBack"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:padding="6dp"
+            android:src="@drawable/ic_back"
+            app:tint="?attr/foggTextPrimary"
+            android:contentDescription="@string/fogg_back"/>
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="16dp"
+            android:text="@string/cards_title"
+            android:textColor="?attr/foggTextPrimary"
+            android:textSize="20sp"
+            android:textStyle="bold"/>
+    </LinearLayout>
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <LinearLayout style="@style/Fogg.ScreenContent">
+
+            <TextView
+                style="@style/Fogg.Caption"
+                android:layout_marginBottom="8dp"
+                android:text="@string/cards_help"/>
+
+            <LinearLayout style="?attr/foggCardStyle">
+                <TextView style="@style/Fogg.CardTitle" android:text="@string/cards_shown"/>
+                <LinearLayout
+                    android:id="@+id/listShown"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"/>
+                <TextView
+                    android:id="@+id/txtNoneShown"
+                    style="@style/Fogg.Caption"
+                    android:text="@string/cards_none_shown"
+                    android:visibility="gone"/>
+            </LinearLayout>
+
+            <LinearLayout style="?attr/foggCardStyle" android:layout_marginTop="12dp">
+                <TextView style="@style/Fogg.CardTitle" android:text="@string/cards_hidden"/>
+                <LinearLayout
+                    android:id="@+id/listHidden"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"/>
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+
+    <Button
+        android:id="@+id/btnSave"
+        style="?attr/foggButtonPrimaryStyle"
+        android:layout_margin="16dp"
+        android:text="@string/cards_save"/>
+</LinearLayout>

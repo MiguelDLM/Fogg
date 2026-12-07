@@ -1,6 +1,7 @@
 // Visor de imagen estática en flash externa (0xF00000..0xF80000, hasta 512 KB):
 // - Clave BLE 07F1: recibe cualquier imagen "IMG1" (RGB565-RLE / RGBA5658-RLE) por bloques.
-// - Clave BLE 07FE (op 10): anuncia capacidades custom ("FOGG", ver 1, caps_mask, max_w/h/bytes)
+// - Clave BLE 07FE (op 10): anuncia capacidades custom ("FOGG", ver 2, caps_mask, max_w/h/bytes,
+//   versión Fogg mayor/menor/parche y variante)
 //   para que la app Android Fogg y jlufw muestren la opción solo en firmwares compatibles.
 // - Icono 80x80 en 0xF80000 (flash externa): evita el bug de sub_605f48e (+0x594000 al escalar)
 //   y se ve nítido en los 5 estilos de menú.
@@ -33,8 +34,9 @@ void on_io_read(u32 key, u32 op, fw_resp_t *r)
         orig_on_io_read(key, op, r);
         return;
     }
-    // "FOGG" | ver=1 | caps_mask u32 BE | max_w u16 BE | max_h u16 BE | max_bytes u32 BE
-    static const u8 hdr[5] = { 'F', 'O', 'G', 'G', 1 };
+    // "FOGG" | ver=2 | caps_mask u32 BE | max_w u16 BE | max_h u16 BE | max_bytes u32 BE
+    // | fogg major u8 | minor u8 | patch u8 | variant u8   (ver 2: these last 4 bytes)
+    static const u8 hdr[5] = { 'F', 'O', 'G', 'G', 2 };
     fw_resp_bytes(r, hdr, 5);
     fw_resp_u32(r, CAP_EXT_IMAGE);
     fw_resp_u8(r, 466 >> 8);
@@ -42,6 +44,10 @@ void on_io_read(u32 key, u32 op, fw_resp_t *r)
     fw_resp_u8(r, 466 >> 8);
     fw_resp_u8(r, 466 & 0xFF);
     fw_resp_u32(r, IMG_MAX);
+    fw_resp_u8(r, FOGG_VER_MAJOR);
+    fw_resp_u8(r, FOGG_VER_MINOR);
+    fw_resp_u8(r, FOGG_VER_PATCH);
+    fw_resp_u8(r, FOGG_VARIANT);
 }
 
 void on_io_write(u32 key, const u8 *req, u8 *ack)

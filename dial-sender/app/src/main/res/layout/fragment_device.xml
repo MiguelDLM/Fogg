@@ -515,6 +515,30 @@
                 </LinearLayout>
                 <ImageView style="@style/Fogg.Row.Chevron" android:contentDescription="@null"/>
             </LinearLayout>
+            <View android:id="@+id/dividerCards" style="?attr/foggDividerStyle" android:visibility="gone"/>
+
+            <LinearLayout android:id="@+id/rowCards" style="?attr/foggRowStyle" android:visibility="gone">
+                <ImageView style="?attr/foggRowIconStyle" android:src="@drawable/ic_layers"
+                    android:contentDescription="@null"/>
+                <LinearLayout style="@style/Fogg.Row.Column">
+                    <TextView style="@style/Fogg.Row.Title" android:text="@string/cards_title"/>
+                    <TextView android:id="@+id/txtCardsSub" style="@style/Fogg.Row.Subtitle"
+                        android:text=""/>
+                </LinearLayout>
+                <ImageView style="@style/Fogg.Row.Chevron" android:contentDescription="@null"/>
+            </LinearLayout>
+            <View android:id="@+id/dividerMenu" style="?attr/foggDividerStyle" android:visibility="gone"/>
+
+            <LinearLayout android:id="@+id/rowMenu" style="?attr/foggRowStyle" android:visibility="gone">
+                <ImageView style="?attr/foggRowIconStyle" android:src="@drawable/ic_apps_grid"
+                    android:contentDescription="@null"/>
+                <LinearLayout style="@style/Fogg.Row.Column">
+                    <TextView style="@style/Fogg.Row.Title" android:text="@string/menu_title"/>
+                    <TextView android:id="@+id/txtMenuSub" style="@style/Fogg.Row.Subtitle"
+                        android:text=""/>
+                </LinearLayout>
+                <ImageView style="@style/Fogg.Row.Chevron" android:contentDescription="@null"/>
+            </LinearLayout>
             <View android:id="@+id/dividerCustomImage" style="?attr/foggDividerStyle" android:visibility="gone"/>
 
             <LinearLayout android:id="@+id/rowCustomImage" style="?attr/foggRowStyle" android:visibility="gone">
