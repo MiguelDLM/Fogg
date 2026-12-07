@@ -80,8 +80,8 @@ fn both_mods_answer_and_the_psram_report_matches_the_allocator() {
         eprintln!("SKIPPED: needs the OEM .ufw and the pi32v2 toolchain");
         return;
     };
-    // static-image still announces itself: "FOGG", version 1, ext-image.
-    assert_eq!(&ask(&mut w, 0x07FE, &[])[..9], b"FOGG\x01\x00\x00\x00\x02");
+    // static-image still announces itself: "FOGG", format 2, ext-image.
+    assert_eq!(&ask(&mut w, 0x07FE, &[])[..9], b"FOGG\x02\x00\x00\x00\x02");
 
     // The OEM allocator from a heap that is down, with lcdMallocPsramBuff's two requests.
     w.cpu.call(0x0612_65EA, &[]).unwrap();

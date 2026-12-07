@@ -17,8 +17,24 @@ pub struct Report {
     pub ui_pack: Option<String>,
     pub gps: Option<String>,
     pub custom_caps: Option<u32>,
+    /// Fogg version from 07FE (ver 2), e.g. "1.0.0 es-en"; "desarrollo" for a hand-built firmware.
+    pub fogg_version: Option<String>,
     pub rcsp: Option<rcsp::Info>,
     pub notes: Vec<String>,
+}
+
+/// The Fogg version a 07FE reply of format 2 carries (bytes 17..21: major, minor, patch, variant).
+pub fn fogg_version(d: &[u8]) -> Option<String> {
+    if d.len() < 21 || &d[..4] != b"FOGG" || d[4] < 2 {
+        return None;
+    }
+    let variant = match d[20] {
+        0 => return Some("desarrollo (compilado a mano)".into()),
+        1 => "intl".to_string(),
+        2 => "es-en".to_string(),
+        v => format!("variante {v}"),
+    };
+    Some(format!("{}.{}.{} {variant}", d[17], d[18], d[19]))
 }
 
 impl Report {
@@ -84,6 +100,7 @@ pub async fn info(w: &mut Watch) -> Res<Report> {
         if let Ok(f) = w.request(0x07FE, sma::OP_READ, &[]).await {
             if f.data.len() >= 9 && &f.data[0..4] == b"FOGG" {
                 r.custom_caps = Some(u32::from_be_bytes([f.data[5], f.data[6], f.data[7], f.data[8]]));
+                r.fogg_version = fogg_version(&f.data);
             }
         }
     } else {

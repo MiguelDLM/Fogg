@@ -75,6 +75,13 @@
             android:exported="false"/>
 
         <activity
+            android:name=".WatchCardsActivity"
+            android:exported="false"/>
+        <activity
+            android:name=".WatchMenuActivity"
+            android:exported="false"/>
+
+        <activity
             android:name=".WatchBackupActivity"
             android:exported="false"/>
 

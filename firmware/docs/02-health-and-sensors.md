@@ -14,6 +14,7 @@ Reference target: **Kronos Thunder V006** (`JL701N`).
 | Distance / calories | Derived | Formulas from steps, height, weight, HR `[T]` |
 | Sleep | Derived from motion | 5-minute motion classifier `[T]` |
 | Temperature | No sensor present | — |
+| Altitude / air pressure | **Yes** (I²C pressure chip at `0x78`; `GUI+2252 = 1` on the reference unit `[H]`) | Barometric formula on the pressure reading `[L]` |
 
 ---
 
@@ -59,3 +60,10 @@ Uses 250 red + 250 IR samples (10 s at 25 Hz), DC removal, 31-lag autocorrelatio
 
 ## 7. Workouts
 States at `SYS+10644`: `1` active, `3` paused, `5` resumed. Sport ID at `SYS+10632`. GPS distance uses Haversine (`R = 6,378,137 m`). During workouts the watch pushes live HR via `0224` and writes 128-byte summaries to `050E` `[L]`.
+
+## 8. Altimeter and Barometer (`app_id` 41, 42) `[L]`
+- **Probe (`0x603E5F0`):** three tries to read one status byte at I²C address `0x78` (8-bit `0xF0`) through the P11 coprocessor's virtual I²C (`0x60006B2`, "vir iic read fail" on error). Any answer sets `GUI+2252 = 1`.
+- **Reading (`0x60007CC`):** only when `GUI+2252 != 0`: status at `0xF0`; if bit 5 (busy) is clear, 5 bytes from `0xF1`; the 24-bit value `raw` gives `P = ((raw − 0x19999A) × 6.705523e-6 + 30) × 1000` Pa, kept as a double at `GUI+5948`; then command `0xAC` starts the next conversion (`0x600075C`).
+- **Altitude (`0x600077C`):** `h = 44330 × (1 − (P / 100 / 1013.25)^0.190295)` m (constants `0x40E5A540`, `0x408FAA00`, `0x3FC85B95CCD9456C`), int at `GUI+5956`. A phone-set reference (`CFG+1152`, `0x15A246` = 1) shifts it.
+- **History (`0x60008B6`):** daily max/min of pressure (`0x159FCC` / `0x159FE4`) and altitude (`0x159FD4` / `0x159FEC`), hourly sums and counts (`0x15A004`, `0x15A1DC`) that the Altimeter window graphs (`0x6069EAA`).
+- **Without the chip** (`GUI+2252 = 0`) the pressure stays 0 and the history is not updated: no number is made up. **The reference Thunder has the chip `[H]`** (2026-12-07, `jlufw ble mem` of GUI: `GUI+2252 = 1`). A live pressure value (`GUI+5948`) was not read yet.

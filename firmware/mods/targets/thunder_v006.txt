@@ -138,3 +138,40 @@ slot  cycle_awake      0x00178c0c 0x00000000
 icon  cycle_icon       0x000ae330
 title cycle_title      0x000c1474
 sym   fw_cycle_widget  0x00150968
+
+# --- Menú principal: las funciones de fila de los 5 estilos (mod menu; docs/08 §2) [L/E] ---
+# Cada estilo pide a su adaptador el número de filas y, por fila, dibujo y pulsación. Lista (0) y
+# Burbujas (2): adaptadores en .data (SYS+8092, SYS+576), tabla de 26 filas. Panal (1): SYS+224, su
+# número (37) se guarda al abrir en el objeto del panal (menu_hc_find(GUI+15012) + 9). Cuadrícula (3)
+# y Rodillo (4): adaptadores en flash 0x60ED914 / 0x60ED920, tabla de 37 filas.
+# Guarda CFG en su copia de flash (0x018000): abrir, borrar 4 sectores, escribir 0x221C B, cerrar.
+# La llaman el editor de tarjetas al guardar (0x607A7EE) y el manejador BLE (0x60478D4) [L].
+sym fw_cfg_save       0x06004b36
+sym menu_set_pos      0x0605f45c
+sym menu_icon         0x0605f48e
+sym menu_get_pos      0x0605f712
+sym menu_zoom         0x0605f742
+sym menu_dispatch     0x0605f78c
+sym menu_rtl          0x0605db9e
+sym menu_font         0x0600bc38
+sym menu_text         0x0600d756
+sym menu_hc_find      0x0602034a
+sym menu_hc_zoom      0x060204c4
+sym menu_hc_refuse    0x06053a36
+slot list_draw        0x00179d28 0x0605f5ec
+slot list_click       0x00179d34 0x0605f9bc
+slot list_count       0x00179d38 0x0605f9da
+slot list_draw2       0x00179d40 0x0605f9de
+slot bub_draw         0x00177fcc 0x0605fc08
+slot bub_focus        0x00177fd0 0x0605fc56
+slot bub_click        0x00177fd4 0x0605fd04
+slot bub_click2       0x00177fd8 0x0605fd04
+slot bub_count        0x00177fe0 0x0605fd24
+slot hc_draw          0x00177e6c 0x0605fb04
+slot hc_click         0x00177e70 0x0605fb36
+slot grid_draw        0x000ed7f4 0x0605fd28
+slot grid_click       0x000ed7f8 0x0605fd84
+slot grid_count       0x000ed7fc 0x0605fdb2
+slot roll_draw        0x000ed800 0x0605fdb6
+slot roll_click       0x000ed804 0x0605fe16
+slot roll_count       0x000ed808 0x0605fe44

@@ -77,6 +77,10 @@ public class DeviceFragment extends Fragment implements BleManager.BleStateListe
     private View dividerCustomImage;
     private TextView txtCustomImageSub;
     private View rowAppStore;
+    private View rowCards, dividerCards;
+    private TextView txtCardsSub;
+    private View rowMenu, dividerMenu;
+    private TextView txtMenuSub;
     private TextView txtFoggFirmwareSub;
     private View dividerAppStore;
     private View rowBackup, dividerBackup;
@@ -119,6 +123,12 @@ public class DeviceFragment extends Fragment implements BleManager.BleStateListe
         dividerCustomImage = view.findViewById(R.id.dividerCustomImage);
         txtCustomImageSub = view.findViewById(R.id.txtCustomImageSub);
         rowAppStore = view.findViewById(R.id.rowAppStore);
+        rowCards = view.findViewById(R.id.rowCards);
+        dividerCards = view.findViewById(R.id.dividerCards);
+        txtCardsSub = view.findViewById(R.id.txtCardsSub);
+        rowMenu = view.findViewById(R.id.rowMenu);
+        dividerMenu = view.findViewById(R.id.dividerMenu);
+        txtMenuSub = view.findViewById(R.id.txtMenuSub);
         dividerAppStore = view.findViewById(R.id.dividerAppStore);
         rowBackup = view.findViewById(R.id.rowBackup);
         dividerBackup = view.findViewById(R.id.dividerBackup);
@@ -165,6 +175,14 @@ public class DeviceFragment extends Fragment implements BleManager.BleStateListe
         if (rowBackup != null) {
             rowBackup.setOnClickListener(v ->
                     startActivity(new Intent(requireContext(), com.example.dialsender.WatchBackupActivity.class)));
+        }
+        if (rowMenu != null) {
+            rowMenu.setOnClickListener(v ->
+                    startActivity(new Intent(requireContext(), com.example.dialsender.WatchMenuActivity.class)));
+        }
+        if (rowCards != null) {
+            rowCards.setOnClickListener(v ->
+                    startActivity(new Intent(requireContext(), com.example.dialsender.WatchCardsActivity.class)));
         }
         if (rowAppStore != null) {
             rowAppStore.setOnClickListener(v ->
@@ -429,11 +447,10 @@ public class DeviceFragment extends Fragment implements BleManager.BleStateListe
         if (txtFoggFirmwareSub != null) {
             String flag = requireContext().getSharedPreferences("dial_sender_prefs", Context.MODE_PRIVATE)
                     .getString("device_info_firmware_flag", "");
-            boolean fogg = caps != null;
-            int n = com.example.dialsender.ble.FoggPatches.forFlag(requireContext(), flag).size();
-            txtFoggFirmwareSub.setText(fogg ? getString(R.string.fogg_fw_installed)
-                    : n > 0 ? getString(R.string.fogg_fw_available, n)
-                    : getString(R.string.fogg_fw_unsupported));
+            java.util.List<com.example.dialsender.ble.FoggPatches.Entry> patches =
+                    com.example.dialsender.ble.FoggPatches.forFlag(requireContext(), flag);
+            txtFoggFirmwareSub.setText(foggSubtitle(caps, patches));
+            refreshFoggPatches();
         }
 
         // Backup of the font and UI pack (mem-read): shown on a Fogg watch of a known model.
@@ -461,6 +478,23 @@ public class DeviceFragment extends Fragment implements BleManager.BleStateListe
         if (dividerAppStore != null) dividerAppStore.setVisibility(appsVis);
         if (apps != null && txtAppStoreSub != null) {
             txtAppStoreSub.setText(getString(R.string.apps_row_sub, (int) apps.apps, (int) (apps.free() / 1024)));
+        }
+
+        // Cards beside the watch face (mod cards): shown when the watch answers 07F5.
+        com.example.dialsender.ble.WatchCards.State cards = sessionReady ? bleManager.getWatchCards() : null;
+        int cardsVis = cards != null ? View.VISIBLE : View.GONE;
+        if (rowCards != null) rowCards.setVisibility(cardsVis);
+        if (dividerCards != null) dividerCards.setVisibility(cardsVis);
+        if (cards != null && txtCardsSub != null) {
+            txtCardsSub.setText(getResources().getQuantityString(R.plurals.cards_row_sub, cards.shown, cards.shown));
+        }
+        com.example.dialsender.ble.WatchMenu.State menu = sessionReady ? bleManager.getWatchMenu() : null;
+        int menuVis = menu != null ? View.VISIBLE : View.GONE;
+        if (rowMenu != null) rowMenu.setVisibility(menuVis);
+        if (dividerMenu != null) dividerMenu.setVisibility(menuVis);
+        if (menu != null && txtMenuSub != null) {
+            txtMenuSub.setText(getString(menu.saved ? R.string.menu_row_sub_saved : R.string.menu_row_sub_builtin,
+                    menu.items.size()));
         }
     }
 
@@ -1111,8 +1145,68 @@ public class DeviceFragment extends Fragment implements BleManager.BleStateListe
 
     // ---- Migration to Fogg: the user's original firmware + a published patch (ble/FoggPatch) ----
 
+    /** Last time the published patch index was checked (once every 6 h while the app runs). */
+    private static long foggPatchesChecked;
+
+    /** The Fogg row's subtitle: the version on the watch and, if there is one, the update. */
+    private String foggSubtitle(WatchCustomCaps.Caps caps, java.util.List<com.example.dialsender.ble.FoggPatches.Entry> patches) {
+        if (caps == null) {
+            return patches.isEmpty() ? getString(R.string.fogg_fw_unsupported)
+                    : getString(R.string.fogg_fw_available, patches.size());
+        }
+        if (caps.isDevBuild()) return getString(R.string.fogg_fw_dev);
+        String have = caps.foggVersion();
+        com.example.dialsender.ble.FoggPatches.Entry next = have == null ? newest(patches)
+                : com.example.dialsender.ble.FoggPatches.forVariant(patches, caps.foggVariant);
+        boolean update = next != null && !next.foggVersion.isEmpty()
+                && com.example.dialsender.ble.FoggPatches.compareVersions(next.foggVersion, have == null ? "" : have) > 0;
+        String now = have == null ? getString(R.string.fogg_fw_installed) : getString(R.string.fogg_fw_installed_version, have);
+        return update ? getString(R.string.fogg_fw_update_available, now, next.foggVersion) : now;
+    }
+
+    private static com.example.dialsender.ble.FoggPatches.Entry newest(java.util.List<com.example.dialsender.ble.FoggPatches.Entry> l) {
+        com.example.dialsender.ble.FoggPatches.Entry best = null;
+        for (com.example.dialsender.ble.FoggPatches.Entry e : l) {
+            if (best == null || com.example.dialsender.ble.FoggPatches.compareVersions(e.foggVersion, best.foggVersion) > 0) best = e;
+        }
+        return best;
+    }
+
+    /** Checks the published patches in the background now and then; redraws the row if they changed. */
+    private void refreshFoggPatches() {
+        long now = System.currentTimeMillis();
+        if (now - foggPatchesChecked < 6 * 3600_000L) return;
+        foggPatchesChecked = now;
+        android.content.Context app = requireContext().getApplicationContext();
+        new Thread(() -> {
+            if (com.example.dialsender.ble.FoggPatches.refresh(app, null)) {
+                handler.post(() -> {
+                    if (isAdded()) syncConnectionUi();
+                });
+            }
+        }).start();
+    }
+
     private void askFoggFirmware() {
         if (runningUpdate != null) return;
+        AlertDialog wait = new AlertDialog.Builder(requireContext())
+                .setTitle(R.string.fogg_fw_title)
+                .setMessage(R.string.fogg_fw_checking)
+                .setCancelable(false)
+                .create();
+        wait.show();
+        android.content.Context app = requireContext().getApplicationContext();
+        new Thread(() -> {
+            com.example.dialsender.ble.FoggPatches.refresh(app, null);   // offline: the copies it has
+            foggPatchesChecked = System.currentTimeMillis();
+            handler.post(() -> {
+                wait.dismiss();
+                if (isAdded()) chooseFoggFirmware();
+            });
+        }).start();
+    }
+
+    private void chooseFoggFirmware() {
         android.content.SharedPreferences sp = requireContext().getSharedPreferences("dial_sender_prefs", Context.MODE_PRIVATE);
         String flag = sp.getString("device_info_firmware_flag", "");
         String name = sp.getString("device_info_name", "");
@@ -1134,7 +1228,13 @@ public class DeviceFragment extends Fragment implements BleManager.BleStateListe
         String[] labels = new String[list.size()];
         for (int i = 0; i < labels.length; i++) {
             com.example.dialsender.ble.FoggPatches.Entry e = list.get(i);
-            labels[i] = getString(R.string.fogg_fw_variant, e.variant, android.text.TextUtils.join(", ", e.languages));
+            String langs = android.text.TextUtils.join(", ", e.languages);
+            WatchCustomCaps.Caps caps = bleManager.getCustomCaps();
+            boolean installed = caps != null && caps.foggVariant == e.variantCode
+                    && e.foggVersion.equals(caps.foggVersion());
+            labels[i] = e.foggVersion.isEmpty() ? getString(R.string.fogg_fw_variant, e.variant, langs)
+                    : getString(installed ? R.string.fogg_fw_variant_installed : R.string.fogg_fw_variant_version,
+                            e.variant, e.foggVersion, langs);
         }
         new AlertDialog.Builder(requireContext())
                 .setTitle(R.string.fogg_fw_choose)
@@ -1198,7 +1298,7 @@ public class DeviceFragment extends Fragment implements BleManager.BleStateListe
                         com.example.dialsender.ble.FoggPatches.load(app, e));
                 result = p.apply(oem);
             } catch (Exception ex) {
-                error = ex.getMessage();
+                error = vendorError(ex, name, flag);
             }
             byte[] f = result;
             String err = error;
@@ -1217,7 +1317,9 @@ public class DeviceFragment extends Fragment implements BleManager.BleStateListe
                 firmwareRepair = false;
                 new AlertDialog.Builder(requireContext())
                         .setTitle(R.string.fogg_fw_title)
-                        .setMessage(getString(R.string.fogg_fw_confirm, e.id,
+                        .setMessage((e.foggVersion.isEmpty() ? "" : getString(R.string.fogg_fw_whats_new, e.foggVersion,
+                                e.notes.isEmpty() ? "—" : e.notes))
+                                + getString(R.string.fogg_fw_confirm, e.id,
                                 com.example.dialsender.ble.FoggPatch.hex(com.example.dialsender.ble.FoggPatch.sha256(f)).substring(0, 16)))
                         .setPositiveButton(R.string.fw_install, (d, w) -> runFirmware(f))
                         .setNegativeButton(R.string.cancel, null)
@@ -1261,7 +1363,65 @@ public class DeviceFragment extends Fragment implements BleManager.BleStateListe
                 .show();
     }
 
+    /** A failure of the manufacturer's server, in the user's language when it is a known case. */
+    private String vendorError(Exception e, String name, String flag) {
+        if (e instanceof com.example.dialsender.ble.VendorFirmware.Failure
+                && ((com.example.dialsender.ble.VendorFirmware.Failure) e).noFirmware) {
+            return getString(R.string.fw_download_none, name, flag);
+        }
+        return e.getMessage() == null ? "?" : e.getMessage();
+    }
+
+    /** The version the watch reported (0204), without "v"; "" if unknown. */
+    private String watchFirmwareVersion() {
+        String v = requireContext().getSharedPreferences("dial_sender_prefs", Context.MODE_PRIVATE)
+                .getString("firmware_version", "");
+        v = v.replaceFirst("^[vV]", "").trim();
+        return v.equals("0.0.0") ? "" : v;
+    }
+
+    /** First the server's latest version; on a stock watch that already runs it, ask before downloading. */
     private void downloadOriginal(String name, String flag) {
+        AlertDialog wait = new AlertDialog.Builder(requireContext())
+                .setTitle(R.string.fw_download_original)
+                .setMessage(R.string.fw_download_asking)
+                .setCancelable(false)
+                .create();
+        wait.show();
+        boolean stock = bleManager.getCustomCaps() == null;
+        String have = watchFirmwareVersion();
+        new Thread(() -> {
+            com.example.dialsender.ble.VendorFirmware.Info info = null;
+            Exception error = null;
+            try {
+                info = com.example.dialsender.ble.VendorFirmware.latest(name, flag);
+            } catch (Exception e) {
+                error = e;
+            }
+            com.example.dialsender.ble.VendorFirmware.Info i = info;
+            Exception err = error;
+            handler.post(() -> {
+                wait.dismiss();
+                if (!isAdded()) return;
+                if (i == null) {
+                    // Offline, or nothing published: the copy kept from an earlier download, if any.
+                    fetchOriginal(name, flag, null, vendorError(err, name, flag));
+                } else if (!firmwareRepair && stock && !have.isEmpty() && have.equals(i.version.replaceFirst("^[vV]", ""))) {
+                    new AlertDialog.Builder(requireContext())
+                            .setTitle(R.string.fw_download_original)
+                            .setMessage(getString(R.string.fw_download_up_to_date, have))
+                            .setPositiveButton(android.R.string.ok, null)
+                            .setNeutralButton(R.string.fw_download_anyway, (d, w) -> fetchOriginal(name, flag, i, null))
+                            .show();
+                } else {
+                    fetchOriginal(name, flag, i, null);
+                }
+            });
+        }).start();
+    }
+
+    /** Downloads {@code info} (or, when it is null, uses the kept copy) and offers to install it. */
+    private void fetchOriginal(String name, String flag, com.example.dialsender.ble.VendorFirmware.Info info, String askError) {
         android.widget.ProgressBar bar = new android.widget.ProgressBar(requireContext(), null, android.R.attr.progressBarStyleHorizontal);
         bar.setIndeterminate(true);
         bar.setMax(100);
@@ -1269,7 +1429,8 @@ public class DeviceFragment extends Fragment implements BleManager.BleStateListe
         bar.setPadding(pad, pad, pad, pad);
         AlertDialog wait = new AlertDialog.Builder(requireContext())
                 .setTitle(R.string.fw_download_original)
-                .setMessage(R.string.fw_download_asking)
+                .setMessage(info == null ? getString(R.string.fw_download_asking)
+                        : getString(R.string.fw_download_progress, info.version, info.fileSize / 1024))
                 .setView(bar)
                 .setCancelable(false)
                 .create();
@@ -1279,14 +1440,10 @@ public class DeviceFragment extends Fragment implements BleManager.BleStateListe
         new Thread(() -> {
             byte[] file = null;
             String label = null;
-            String error = null;
+            String error = askError;
             try {
-                com.example.dialsender.ble.VendorFirmware.Info info = com.example.dialsender.ble.VendorFirmware.latest(name, flag);
-                handler.post(() -> {
-                    if (!isAdded()) return;
-                    bar.setIndeterminate(false);
-                    wait.setMessage(getString(R.string.fw_download_progress, info.version, info.fileSize / 1024));
-                });
+                if (info == null) throw new java.io.IOException(askError);
+                bar.post(() -> bar.setIndeterminate(false));
                 file = com.example.dialsender.ble.VendorFirmware.download(info,
                         (done, total) -> handler.post(() -> bar.setProgress((int) (done * 100 / Math.max(1, total)))));
                 label = info.fileName + " (" + info.version + ")";
@@ -1295,8 +1452,8 @@ public class DeviceFragment extends Fragment implements BleManager.BleStateListe
                     out.write(file);
                 }
             } catch (Exception e) {
-                error = e.getMessage();
-                // Offline (or the server gone): the copy kept from an earlier download, if any.
+                if (error == null) error = vendorError(e, name, flag);
+                file = null;
                 if (copy.isFile()) {
                     try (java.io.InputStream in = new java.io.FileInputStream(copy)) {
                         file = readAll(in);

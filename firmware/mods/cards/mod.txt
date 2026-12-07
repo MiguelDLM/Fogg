@@ -1,0 +1,5 @@
+name        Tarjetas: leer y cambiar desde el móvil cuáles se muestran y en qué orden (07F5)
+target      thunder_v006
+source      main.c
+define      CARDS_KEY 0x07F5
+hook        io_read on_io_read

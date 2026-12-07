@@ -112,8 +112,8 @@ The firmware bundles multiple hardware drivers and probes chips at boot:
 | Touch controller (I²C) | `CST816S`, `CHS5816`, `BL6133` | — |
 | Accelerometer | `SC7A20`, `DA267`, `KX022` | `SC7A20` (`SL7A20x` sub-ID `0x28`, `SYS+8=0x18`, `SYS+9=7`) |
 | Optical HR / SpO₂ | `VC30F` / `VC30FX` | `VC30F-S` (`GUI+4450=15`) |
-| Magnetometer | `QMC6309` | — |
+| Magnetometer | `QMC6309` | `QMC6309` (`GUI+151 = 3`, `GUI+60 = 1`, 2026-12-07) |
 | GPS | `UC6228` / `CC1165W` | External UART-loaded firmware (`070E`) |
-| Barometer | None identified | — |
+| Barometer | One driver at I²C `0x78` (`0x60007CC`, docs/02 §8); part not named in strings | Present (`GUI+2252 = 1`, 2026-12-07) |
 
 Hardware flags observed in RAM (`SYS+8036..8038`): `DF 77 3D` `[H]`.

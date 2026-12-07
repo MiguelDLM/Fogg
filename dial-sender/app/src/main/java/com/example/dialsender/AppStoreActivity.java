@@ -224,7 +224,21 @@ public class AppStoreActivity extends AppCompatActivity implements BleManager.Bl
             FoggApps.Package next = pendingInstall;
             pendingInstall = null;
             if (next != null) install(next);
+            else syncMenu();
         });
+    }
+
+    /**
+     * The main menu (mod menu) keeps a store app by the address of its header: after an update (remove,
+     * then install elsewhere) or a removal, point its row at where the app is now, or drop it.
+     */
+    private void syncMenu() {
+        com.example.dialsender.ble.WatchMenu.State m = bleManager.getWatchMenu();
+        if (m == null || !m.saved) return;
+        List<com.example.dialsender.ble.WatchMenu.Item> fixed =
+                com.example.dialsender.ble.WatchMenu.relocate(m.items, installed);
+        if (fixed == null || !com.example.dialsender.ble.WatchMenu.valid(fixed)) return;
+        bleManager.queryMenu(com.example.dialsender.ble.WatchMenu.setQuery(fixed), st -> {});
     }
 
     private static int kb(long b) {
