@@ -11,8 +11,8 @@
       "oem_size": 2003744,
       "variant": "es-en",
       "variant_code": 2,
-      "fogg_version": "1.1.0",
-      "notes": "- Men\u00fa principal: la misma lista en los 5 estilos (Lista, Panal, Burbujas, Cuadr\u00edcula, Rodillo). Todos tienen ahora los atajos (Ajustes, brillo, no molestar\u2026), Herramientas (la linterna) y Apps, sin el Alt\u00edmetro repetido. Fuera Tensi\u00f3n y Estr\u00e9s, que no miden nada.\n- Apps de la tienda en el men\u00fa principal: desde la app (Dispositivo \u2192 Men\u00fa principal) se fijan apps instaladas, que se abren directamente con su icono; tambi\u00e9n se ordena y se elige qu\u00e9 apps del reloj salen. Fuera tambi\u00e9n la Bolsa.\n- Tarjetas junto a la esfera: desde la app se eligen cu\u00e1les se muestran y en qu\u00e9 orden (Dispositivo \u2192 Tarjetas).\n- Esferas: los n\u00fameros de bater\u00eda, pasos, pulso y calor\u00edas pueden ir inclinados, siguiendo los medidores, como en los diales de la tienda que lo usan.",
+      "fogg_version": "1.2.0",
+      "notes": "- Esferas con segunda zona horaria: los diales de la tienda preparados para ello muestran la hora de la primera ciudad del Reloj mundial (la que se a\u00f1ade desde la app, en Reloj mundial), con su nombre, AM/PM y si all\u00ed ya es el d\u00eda siguiente o a\u00fan el anterior.",
       "languages": [
         "EN",
         "ES"
@@ -23,12 +23,12 @@
         "app-host",
         "menu",
         "cards",
-        "dial-slant"
+        "dial-ext"
       ],
       "file": "thunder_v006/es-en.fpatch",
-      "size": 124238,
-      "sha256": "1e4f8ef7f87d15b245ccb10624a717162e6143e29953c2964940f4823749ede4",
-      "result_sha256": "e87bc06fc78954152834b75100bb2babc13682befaf7b3cd2f32ca3b4505c329"
+      "size": 124584,
+      "sha256": "5c940e807ae58dc2e8c920a105c10be307c0d11c13578cc0d3122e06f5ba577e",
+      "result_sha256": "d2c6ceb211de72ac6cf27052adbb9a4dba179418f295bd751e850fe3c36a0128"
     },
     {
       "id": "thunder_v006/intl",
@@ -40,8 +40,8 @@
       "oem_size": 2003744,
       "variant": "intl",
       "variant_code": 1,
-      "fogg_version": "1.1.0",
-      "notes": "- Men\u00fa principal: la misma lista en los 5 estilos (Lista, Panal, Burbujas, Cuadr\u00edcula, Rodillo). Todos tienen ahora los atajos (Ajustes, brillo, no molestar\u2026), Herramientas (la linterna) y Apps, sin el Alt\u00edmetro repetido. Fuera Tensi\u00f3n y Estr\u00e9s, que no miden nada.\n- Apps de la tienda en el men\u00fa principal: desde la app (Dispositivo \u2192 Men\u00fa principal) se fijan apps instaladas, que se abren directamente con su icono; tambi\u00e9n se ordena y se elige qu\u00e9 apps del reloj salen. Fuera tambi\u00e9n la Bolsa.\n- Tarjetas junto a la esfera: desde la app se eligen cu\u00e1les se muestran y en qu\u00e9 orden (Dispositivo \u2192 Tarjetas).\n- Esferas: los n\u00fameros de bater\u00eda, pasos, pulso y calor\u00edas pueden ir inclinados, siguiendo los medidores, como en los diales de la tienda que lo usan.",
+      "fogg_version": "1.2.0",
+      "notes": "- Esferas con segunda zona horaria: los diales de la tienda preparados para ello muestran la hora de la primera ciudad del Reloj mundial (la que se a\u00f1ade desde la app, en Reloj mundial), con su nombre, AM/PM y si all\u00ed ya es el d\u00eda siguiente o a\u00fan el anterior.",
       "languages": [
         "EN",
         "ES",
@@ -64,13 +64,13 @@
         "app-host",
         "menu",
         "cards",
-        "dial-slant"
+        "dial-ext"
       ],
       "file": "thunder_v006/intl.fpatch",
-      "size": 59945,
-      "sha256": "1c50b883921f6b18d5892db713230aaea409fb6d65ae3a1b626c769e5cab5266",
-      "result_sha256": "77ae97025b5d86be79c919c5fd3e22baa195af509f62317ac91146b4fe18d833"
+      "size": 60285,
+      "sha256": "05ad2304af5117e5baf7d4aeafa77212dc44369c0c70f26f467bfcdacc989da5",
+      "result_sha256": "7c042e4fb21983abbaed1776446c664fac7cd147f866659444a10fbdc8db54f8"
     }
   ],
-  "fogg_version": "1.1.0"
+  "fogg_version": "1.2.0"
 }
