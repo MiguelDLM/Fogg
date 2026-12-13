@@ -1,8 +1,24 @@
 {
  "format": 1,
  "kind": "dials",
- "serial": 3,
+ "serial": 4,
  "dials": [
+  {
+   "id": "kame-moon",
+   "name": "Kame Moon",
+   "version": 1,
+   "author": "Fogg",
+   "screen": 466,
+   "about": "A cloud rider crosses the orange moon over a small island: the emblem glows and the sea glitters.",
+   "about_es": "Un jinete de nube cruza la luna naranja sobre una isla: el emblema brilla y el mar centellea.",
+   "file": "kame-moon-1.bin",
+   "size": 442692,
+   "sha256": "4ab65ec006d25424a2cd0187c24e5e8cfd8b8834703dbf9814c8078186bea106",
+   "preview": "kame-moon-1.png",
+   "preview_sha256": "7c45848ad4cbbc8feae870ff880fc3a31425950d7cc1d1d296c4a860cb298a84",
+   "preview_anim": "kame-moon-1.webp",
+   "preview_anim_sha256": "4601efcb7557d9b5e2ff9522c8186925f4d9dafc6035636fa9e3ec41cd3c9747"
+  },
   {
    "id": "police-box",
    "name": "Police Box",
