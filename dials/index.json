@@ -1,0 +1,21 @@
+{
+ "format": 1,
+ "kind": "dials",
+ "serial": 1,
+ "dials": [
+  {
+   "id": "time-circuits",
+   "name": "Time Circuits",
+   "version": 1,
+   "author": "Fogg",
+   "screen": 466,
+   "about": "Retro time-machine dashboard: 7-segment date and time, battery and steps gauges, pulse, and an animated flux capacitor.",
+   "about_es": "Tablero de máquina del tiempo retro: fecha y hora de 7 segmentos, medidores de batería y pasos, pulso y un condensador de flujo animado.",
+   "file": "time-circuits-1.bin",
+   "size": 852228,
+   "sha256": "a00bfa83e099f51a9227bd350ca2075782ff3232fac72d9e00d6426cd02217d6",
+   "preview": "time-circuits-1.png",
+   "preview_sha256": "0a117cd887df832ddc2266b14312a0b0e2f93a20ff6b4ca4a6c4252c3af4efeb"
+  }
+ ]
+}
