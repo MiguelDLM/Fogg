@@ -1,0 +1,8 @@
+# Store entry (dial-store/tools/store.py). Bump `version` for any change to the dial or its preview.
+id destination-time
+name Destination Time
+version 1
+author Fogg
+screen 466
+about Two time circuits: the red row shows the time of the first city in your world clock, the green row your own. Flux capacitor, fuel and steps gauges.
+about_es Dos circuitos temporales: la fila roja muestra la hora de la primera ciudad de tu reloj mundial, la verde la tuya. Condensador de flujo, medidores de combustible y pasos.
