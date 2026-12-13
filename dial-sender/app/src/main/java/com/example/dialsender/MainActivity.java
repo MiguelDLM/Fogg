@@ -118,7 +118,7 @@ public class MainActivity extends AppCompatActivity {
             } else if (id == R.id.nav_sport) {
                 loadFragment(new SportFragment());
             } else if (id == R.id.nav_device) {
-                loadFragment(new DeviceFragment());
+                loadFragment(deviceFragment());
             } else if (id == R.id.nav_me) {
                 loadFragment(new SettingsFragment());
             } else {
@@ -129,6 +129,45 @@ public class MainActivity extends AppCompatActivity {
 
         if (savedInstanceState == null) {
             bottomNav.setSelectedItemId(R.id.nav_status);
+        }
+        openShared(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        openShared(intent);
+    }
+
+    /** Arguments for the next Device tab (a shared firmware), consumed by {@link #deviceFragment()}. */
+    private Bundle pendingDeviceArgs;
+
+    private DeviceFragment deviceFragment() {
+        DeviceFragment f = new DeviceFragment();
+        if (pendingDeviceArgs != null) {
+            f.setArguments(pendingDeviceArgs);
+            pendingDeviceArgs = null;
+        }
+        return f;
+    }
+
+    /** A dial or firmware handed over by {@link OpenFileActivity}: open the screen that installs it. */
+    private void openShared(Intent intent) {
+        if (intent == null || intent.getStringExtra(OpenFileActivity.EXTRA_KIND) == null) return;
+        String kind = intent.getStringExtra(OpenFileActivity.EXTRA_KIND);
+        Bundle args = new Bundle();
+        args.putString(OpenFileActivity.EXTRA_PATH, intent.getStringExtra(OpenFileActivity.EXTRA_PATH));
+        args.putString(OpenFileActivity.EXTRA_NAME, intent.getStringExtra(OpenFileActivity.EXTRA_NAME));
+        intent.removeExtra(OpenFileActivity.EXTRA_KIND); // once, not again after a rotation
+        if ("FIRMWARE".equals(kind)) {
+            pendingDeviceArgs = args;
+            if (bottomNav.getSelectedItemId() == R.id.nav_device) loadFragment(deviceFragment());
+            else bottomNav.setSelectedItemId(R.id.nav_device);
+        } else if ("DIAL".equals(kind)) {
+            if (bottomNav.getSelectedItemId() != R.id.nav_device) bottomNav.setSelectedItemId(R.id.nav_device);
+            com.example.dialsender.fragments.DialsFragment dials = new com.example.dialsender.fragments.DialsFragment();
+            dials.setArguments(args);
+            showFragment(dials);
         }
     }
 

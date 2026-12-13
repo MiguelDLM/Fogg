@@ -93,6 +93,9 @@ public class DialsFragment extends Fragment {
             startActivity(intent);
         });
 
+        view.findViewById(R.id.btnDialStore).setOnClickListener(v ->
+                startActivity(new Intent(requireContext(), com.example.dialsender.DialStoreActivity.class)));
+
         if (view.findViewById(R.id.btnPickFile) != null) {
             view.findViewById(R.id.btnPickFile).setOnClickListener(v -> {
                 Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
@@ -110,6 +113,54 @@ public class DialsFragment extends Fragment {
         loadDials();
 
         return view;
+    }
+
+    @Override
+    public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
+        super.onViewCreated(view, savedInstanceState);
+        openSharedDial();
+    }
+
+    /**
+     * A dial shared to Fogg (OpenFileActivity, copied to the cache): keep it in the list under its own
+     * name, then offer to send it now.
+     */
+    private void openSharedDial() {
+        Bundle a = getArguments();
+        String path = a == null ? null : a.getString(com.example.dialsender.OpenFileActivity.EXTRA_PATH);
+        if (path == null) return;
+        a.remove(com.example.dialsender.OpenFileActivity.EXTRA_PATH);
+        String name = a.getString(com.example.dialsender.OpenFileActivity.EXTRA_NAME, "dial.bin");
+        String base = name.replaceAll("(?i)\\.(bin|dial)$", "").replaceAll("[^\\p{L}\\p{N} ._-]", "_").trim();
+        if (base.isEmpty() || base.startsWith(".")) base = "dial_" + System.currentTimeMillis();
+        try {
+            File dir = new File(requireActivity().getFilesDir(), "user_dials");
+            dir.mkdirs();
+            File dest = new File(dir, base + ".bin");
+            for (int i = 2; dest.exists(); i++) dest = new File(dir, base + " (" + i + ").bin");
+            copyFile(new File(path), dest);
+            new File(path).delete();
+            loadDials();
+            DialEntry entry = new DialEntry(dest.getName(), dest.length(), false);
+            entry.path = dest.getAbsolutePath();
+            String shown = dest.getName().replace(".bin", "");
+            if (!com.example.dialsender.ble.BleManager.getInstance(requireContext()).isSessionReady()) {
+                new AlertDialog.Builder(requireContext())
+                        .setTitle(R.string.open_dial_title)
+                        .setMessage(getString(R.string.open_dial_not_connected, shown))
+                        .setPositiveButton(android.R.string.ok, null)
+                        .show();
+                return;
+            }
+            new AlertDialog.Builder(requireContext())
+                    .setTitle(R.string.open_dial_title)
+                    .setMessage(getString(R.string.open_dial_saved, shown))
+                    .setPositiveButton(R.string.open_dial_send, (d, w) -> sendDial(entry))
+                    .setNegativeButton(R.string.open_dial_later, null)
+                    .show();
+        } catch (Exception e) {
+            Toast.makeText(requireContext(), "Error: " + e.getMessage(), Toast.LENGTH_LONG).show();
+        }
     }
 
     @Override

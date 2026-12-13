@@ -57,6 +57,8 @@ public class AppStoreActivity extends AppCompatActivity implements BleManager.Bl
     private final java.util.Map<Integer, FoggStore.App> storeInfo = new java.util.HashMap<>();
     private String catalogSource = "";
     private TextView txtCatalogSource;
+    /** A .fapp shared to Fogg (OpenFileActivity): installed once the watch's memory and list are read. */
+    private String sharedFile;
     /** Installed after an update's remove, once the list has been read again. */
     private FoggApps.Package pendingInstall;
     private FoggApps.Memory memory;
@@ -98,6 +100,11 @@ public class AppStoreActivity extends AppCompatActivity implements BleManager.Bl
             refresh();
         });
         btnInstallFile.setOnClickListener(v -> pickFile.launch("*/*"));
+
+        sharedFile = getIntent().getStringExtra(OpenFileActivity.EXTRA_PATH);
+        if (sharedFile != null) {
+            toast(getString(R.string.open_app_waiting, getIntent().getStringExtra(OpenFileActivity.EXTRA_NAME)));
+        }
 
         loadCatalog();
         bleManager.addListener(this);
@@ -224,7 +231,11 @@ public class AppStoreActivity extends AppCompatActivity implements BleManager.Bl
             FoggApps.Package next = pendingInstall;
             pendingInstall = null;
             if (next != null) install(next);
-            else syncMenu();
+            else if (sharedFile != null && memory != null) {
+                Uri shared = Uri.fromFile(new java.io.File(sharedFile));
+                sharedFile = null;
+                installFromUri(shared);
+            } else syncMenu();
         });
     }
 

@@ -1,0 +1,8 @@
+# Store entry (dial-store/tools/store.py). Bump `version` for any change to the dial or its preview.
+id time-circuits
+name Time Circuits
+version 1
+author Fogg
+screen 466
+about Retro time-machine dashboard: 7-segment date and time, battery and steps gauges, pulse, and an animated flux capacitor.
+about_es Tablero de máquina del tiempo retro: fecha y hora de 7 segmentos, medidores de batería y pasos, pulso y un condensador de flujo animado.

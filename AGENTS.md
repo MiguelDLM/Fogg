@@ -13,6 +13,7 @@ Reference for human contributors and AI coding agents working in this repository
 | `firmware/customizer/` | Rust workspace: `jlufw`, `jlufw-cli`, `jlufw-gui`, `jlufw-emu`, `jlufw-ble`, `jlufw-mods`, `jlufw-decomp` |
 | `firmware/apps/` | Fogg apps installed over BLE (`07F4`) through the `app-host` mod: SDK (`sdk/fapp.h`, `sdk/build.py`) and example apps |
 | `firmware/mods/` | Injectable C mods (`mem-read`, `static-image`, `hello-app`, `second-timezone`, `my-qr`) and target headers (`targets/fogg.h`, `targets/thunder_v006.txt`; `targets/quantum_v006.txt` is a draft from `firmware/tools/port/port.py`, not for flashing) |
+| `dial-store/` | Dial store: dial sources (`dials/<id>/`), `tools/` (`dialkit`, `render.py`, `store.py`) and **`GUIDE.md`, the guide for making dials**. Published signed to GitHub Pages `/dials` by `dial-store-pages-deploy.yml`. |
 | `firmware/projects/` | Project templates (`ejemplo-contador/`). User-created projects and dumps are gitignored. |
 | `firmware/sdk-build/` | Scripts to fetch and set up the `pi32v2` toolchain |
 | `firmware/docs/` | Verified firmware internals (reference target: Kronos Thunder V006, `JL701N`) |
@@ -32,6 +33,8 @@ cd firmware/customizer && cargo test --release
 # Android companion app (unit tests + debug APK)
 cd dial-sender && ./gradlew testDebugUnitTest assembleDebug
 ```
+
+Dials (`dial-store/`): `python3 dial-store/dials/<id>/build.py` checks the firmware's limits and prints the size per element; `python3 dial-store/tools/render.py dial-store/dials/<id> -o out.png [state…]` draws it with the real firmware; `python3 dial-store/tools/store.py /tmp/out` builds the whole index.
 
 Note on Rust tests: tests requiring an OEM `.ufw`, the `pi32v2` toolchain, or a dumped UI pack print `SKIPPED` when those local files are absent. When working in an environment that has them, verify none are unexpectedly skipped.
 
@@ -94,4 +97,6 @@ Keep these verified firmware quirks in mind to avoid regressions:
 - **`app-host` keeps a transfer in `fw_bp_ram[0]` `[E/T]`:** an install or an app's data (`07F4`) overwrites the launcher's state word for its duration. Bit 23 (`W_OPEN`) records that the launcher is on screen and `transfer_end()` gives its state back; opening or closing the window only flips that bit. Before 2026-12-03 the end wrote 0: the open launcher lost its state and opening or closing it cut the transfer.
 - **The GPU reads RLE rows in sequence, not through the row table `[H]`:** an app image whose row table pointed repeated rows at one shared stream (pixel art ×3, 43 streams for 129 rows) drew as the whole sprite squashed into 43 rows on the watch (2026-12-03). Every row needs its own stream, in order, as in all 2 199 RLE images of the vendor pack. `jlufw-emu` does not show this: its renderer decodes GPU jobs in Rust (`render.rs`, `uipack::decode`) and follows the table.
 - **Every `fill_rect` / image is a `malloc` `[L]`:** each call queues one GPU job allocated by `imb_malloc` (`0x60091D8`, 184 B), and a failed allocation calls `cpu_reset`. Mods and apps must keep the calls per frame bounded (draw shapes as images, not row by row). The heap headroom on the watch is not measured.
+- **`comp_decomp.py` under NumPy 2 `[E]`:** `rgb888_to_rgb565` shifted numpy `uint8` scalars, which NumPy 2 keeps as `uint8` (NEP 50): red and green were lost and every compiled dial came out blue. Fixed on 2026-12-13 in all three copies (repository root, `dial-designer/public/`, `dial-sender/app/src/main/python/` already cast to `int`). Check: decompiling and recompiling an OEM dial must give identical bytes.
+- **Custom dial elements `[E]`:** `BLK_YEAR` draws 4 digits; a 12-frame `BLK_MONTH` is the month name (frame 0 = January); `BLK_AMPM` is not drawn in 24 h mode; `0x26` draws "NN%"; `BLK_ANIM` needs a non-zero frame time (`ctx`, 20 ms units). Full table: `dial-store/GUIDE.md` §3.
 - **GUI glyphs (`jlufw-gui`):** `egui`'s default font lacks Unicode symbols `>= U+2600`; use plain ASCII in GUI labels.

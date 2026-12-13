@@ -1483,6 +1483,41 @@ public class DeviceFragment extends Fragment implements BleManager.BleStateListe
         }).start();
     }
 
+    @Override
+    public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
+        super.onViewCreated(view, savedInstanceState);
+        openSharedFirmware();
+    }
+
+    /**
+     * A firmware shared to Fogg (OpenFileActivity, copied to the cache): the same check and confirmation
+     * as a firmware picked here. Never a repair: that one is chosen from its own button.
+     */
+    private void openSharedFirmware() {
+        Bundle a = getArguments();
+        String path = a == null ? null : a.getString(com.example.dialsender.OpenFileActivity.EXTRA_PATH);
+        if (path == null) return;
+        a.remove(com.example.dialsender.OpenFileActivity.EXTRA_PATH);
+        String name = a.getString(com.example.dialsender.OpenFileActivity.EXTRA_NAME, "");
+        String product = watchProduct();
+        firmwareRepair = false;
+        AlertDialog wait = new AlertDialog.Builder(requireContext()).setMessage(R.string.fw_checking).setCancelable(false).create();
+        wait.show();
+        new Thread(() -> {
+            byte[] raw = null;
+            try (java.io.InputStream in = new java.io.FileInputStream(path)) {
+                raw = readAll(in);
+            } catch (Exception ignored) {
+            }
+            com.example.dialsender.ble.UfwFile u = com.example.dialsender.ble.UfwFile.check(raw, product);
+            byte[] file = raw;
+            handler.post(() -> {
+                wait.dismiss();
+                if (isAdded()) confirmFirmware(file, u, name, product);
+            });
+        }).start();
+    }
+
     private final androidx.activity.result.ActivityResultLauncher<String[]> pickFirmware = registerForActivityResult(
             new androidx.activity.result.contract.ActivityResultContracts.OpenDocument(), uri -> {
                 if (uri == null || !isAdded()) return;

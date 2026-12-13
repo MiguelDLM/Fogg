@@ -1,0 +1,64 @@
+name: Publish the Fogg dial store
+
+# Builds every dial in dial-store/dials/, writes the signed dial index (dial-store/tools/store.py)
+# and publishes it to GitHub Pages under /dials, where the phone app reads it:
+#   https://migueldlm.github.io/Fogg/dials/index.json (+ index.json.sig, <id>-<version>.bin/.png)
+#
+# Signed with the same secret as the app store, STORE_SIGNING_KEY (public half:
+# firmware/apps/sdk/store_public.pem, also in dial-sender ble/FoggStore.java). Without it the job
+# stops: an unsigned index is never published.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'dial-store/**'
+      - 'dial-designer/public/comp_decomp.py'
+      - '.github/workflows/dial-store-pages-deploy.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pages-dials
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # Pinned: the index refuses a dial whose bytes change without a new version, and other
+      # library versions may round a pixel differently.
+      - name: Python libraries
+        run: pip install pillow==13.0.0 numpy==2.5.2 scipy==1.18.1
+
+      - name: Build and sign the dial store
+        env:
+          STORE_SIGNING_KEY: ${{ secrets.STORE_SIGNING_KEY }}
+        run: |
+          test -n "$STORE_SIGNING_KEY" || { echo "STORE_SIGNING_KEY is not set"; exit 1; }
+          umask 077
+          printf '%s\n' "$STORE_SIGNING_KEY" > "$RUNNER_TEMP/store_key.pem"
+          python3 dial-store/tools/store.py dial-store-out --key "$RUNNER_TEMP/store_key.pem" \
+            --previous https://migueldlm.github.io/Fogg/dials/index.json
+          openssl ec -in "$RUNNER_TEMP/store_key.pem" -pubout -out "$RUNNER_TEMP/pub.pem" 2>/dev/null
+          rm -f "$RUNNER_TEMP/store_key.pem"
+          cmp "$RUNNER_TEMP/pub.pem" firmware/apps/sdk/store_public.pem \
+            || { echo "STORE_SIGNING_KEY does not match firmware/apps/sdk/store_public.pem"; exit 1; }
+          openssl dgst -sha256 -verify "$RUNNER_TEMP/pub.pem" -signature dial-store-out/index.json.sig dial-store-out/index.json
+
+      - name: Deploy to GitHub Pages (dials/ only)
+        uses: JamesIves/github-pages-deploy-action@v4
+        with:
+          folder: dial-store-out
+          branch: gh-pages
+          target-folder: dials
+          clean: true

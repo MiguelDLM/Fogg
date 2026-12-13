@@ -72,3 +72,7 @@ firmware/apps/*/build/
 dial-sender/keystore.properties
 *.jks
 *.keystore
+
+# Dial store: build output of each dial (sources, preview.png and fonts are committed)
+dial-store/dials/*/build/
+!dial-sender/app/src/test/resources/dialstore/*.bin

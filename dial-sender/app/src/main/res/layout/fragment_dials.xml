@@ -42,6 +42,17 @@
             android:layout_centerVertical="true">
 
             <ImageView
+                android:id="@+id/btnDialStore"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:src="@drawable/ic_store"
+                android:padding="8dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:layout_marginEnd="4dp"
+                app:tint="?attr/foggTextSecondary"
+                android:contentDescription="@string/dial_store_open"/>
+
+            <ImageView
                 android:id="@+id/btnPickFile"
                 android:layout_width="40dp"
                 android:layout_height="40dp"

@@ -1563,4 +1563,35 @@ El dial queda guardado. Para bajarlo, reduce el área o los fotogramas de la ani
     <string name="menu_app_altimeter">Altímetro</string>
     <string name="menu_app_barometer">Barómetro</string>
     <string name="menu_app_unknown">App desconocida</string>
+    <!-- Dial store (DialStoreActivity) -->
+    <string name="dial_store_title">Tienda de carátulas</string>
+    <string name="dial_store_open">Tienda de carátulas</string>
+    <string name="dial_store_note">Carátulas hechas para la pantalla redonda de 466 × 466 del Kronos Thunder. Al enviar una, reemplaza la carátula personalizada del reloj.</string>
+    <string name="dial_store_checking">Buscando la tienda…</string>
+    <string name="dial_store_source">Tienda Fogg (índice %1$d, firmado y comprobado)</string>
+    <string name="dial_store_cached">Sin conexión con la tienda: última lista comprobada (índice %1$d)</string>
+    <string name="dial_store_offline">Sin conexión con la tienda y sin lista guardada</string>
+    <string name="dial_store_info">%1$s · versión %2$d · %3$d KB · %4$d px</string>
+    <string name="dial_store_update_from">Tienes la versión %1$d</string>
+    <string name="dial_store_download">Descargar</string>
+    <string name="dial_store_update">Actualizar</string>
+    <string name="dial_store_downloaded">Descargada</string>
+    <string name="dial_store_send">Enviar al reloj</string>
+    <string name="dial_store_sending">Enviando %1$s</string>
+    <string name="dial_store_saved">%1$s está en tus carátulas</string>
+    <string name="dial_store_failed">No se pudo descargar: %1$s</string>
+    <string name="dial_store_not_connected">Conecta el reloj para enviar la carátula</string>
+    <string name="dial_store_preview">Vista previa de la carátula</string>
+    <!-- Files shared to / opened with Fogg (OpenFileActivity) -->
+    <string name="open_file_label">Instalar con Fogg</string>
+    <string name="open_file_unknown">%1$s no es una carátula, un firmware ni una app de Fogg</string>
+    <string name="open_file_failed">No se pudo leer el archivo: %1$s</string>
+    <string name="open_file_unreadable">la app que lo comparte no lo deja leer</string>
+    <string name="open_file_too_big">es demasiado grande</string>
+    <string name="open_dial_title">Carátula recibida</string>
+    <string name="open_dial_saved">%1$s está en tus carátulas. ¿Enviarla ahora al reloj? Reemplaza la carátula personalizada.</string>
+    <string name="open_dial_send">Enviar</string>
+    <string name="open_dial_later">Más tarde</string>
+    <string name="open_dial_not_connected">%1$s está en tus carátulas. Conecta el reloj y tócala para enviarla.</string>
+    <string name="open_app_waiting">Instalando %1$s cuando el reloj responda…</string>
 </resources>

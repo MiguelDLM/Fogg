@@ -64,6 +64,32 @@
             </intent-filter>
         </activity>
 
+        <!-- Files shared to Fogg or opened with it: dials (.bin), firmware (.ufw), apps (.fapp).
+             Recognised by content (OpenFileActivity / ble.FoggFile); chats and file managers send
+             them as application/octet-stream whatever the extension. -->
+        <activity
+            android:name=".OpenFileActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:label="@string/open_file_label"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter android:label="@string/open_file_label">
+                <action android:name="android.intent.action.SEND"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="application/*"/>
+            </intent-filter>
+            <intent-filter android:label="@string/open_file_label">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:scheme="content"/>
+                <data android:scheme="file"/>
+                <data android:mimeType="application/octet-stream"/>
+                <data android:mimeType="application/macbinary"/>
+                <data android:mimeType="application/x-binary"/>
+            </intent-filter>
+        </activity>
+
         <!-- Dial Editor (Create/Design Dials) -->
         <activity
             android:name=".DialEditorActivity"
@@ -72,6 +98,10 @@
 
         <activity
             android:name=".AppStoreActivity"
+            android:exported="false"/>
+
+        <activity
+            android:name=".DialStoreActivity"
             android:exported="false"/>
 
         <activity

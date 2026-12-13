@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One dial in the dial store: preview, name, details, description, Download and Send. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    style="?attr/foggCardStyle">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <ImageView
+            android:id="@+id/imgDialPreview"
+            android:layout_width="96dp"
+            android:layout_height="96dp"
+            android:scaleType="fitCenter"
+            android:contentDescription="@string/dial_store_preview"/>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="14dp"
+            android:orientation="vertical">
+            <TextView android:id="@+id/txtDialName" style="@style/Fogg.Row.Title" android:text=""/>
+            <TextView android:id="@+id/txtDialInfo" style="@style/Fogg.Row.Subtitle" android:text=""/>
+        </LinearLayout>
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/txtDialAbout"
+        style="@style/Fogg.Body"
+        android:layout_marginTop="10dp"
+        android:text=""/>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:gravity="end"
+        android:orientation="horizontal">
+        <Button
+            android:id="@+id/btnDialGet"
+            style="?attr/foggButtonGhostStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="8dp"
+            android:minHeight="40dp"
+            android:text="@string/dial_store_download"/>
+        <Button
+            android:id="@+id/btnDialSend"
+            style="?attr/foggButtonGhostStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minHeight="40dp"
+            android:text="@string/dial_store_send"/>
+    </LinearLayout>
+</LinearLayout>

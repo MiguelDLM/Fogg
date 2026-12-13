@@ -2,6 +2,8 @@
 
 This document compiles everything we have reverse-engineered and discovered about the dial binary format used by **HK89**, **JL/AM05**, and compatible smartwatches. It is derived from analysis of over 10 decompiled AM05/HK89 dial binaries.
 
+> **Making a dial for the store?** Start with [`dial-store/GUIDE.md`](../dial-store/GUIDE.md): it lists the element behaviour checked in the emulator, and corrects some of the frame counts below.
+
 ---
 
 ## 1. Binary File Structure Overview

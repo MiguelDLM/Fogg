@@ -1,0 +1,129 @@
+package com.example.dialsender.ble;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+
+/**
+ * The dial store index check (DialStore). The fixture in resources/dialstore/ was made by
+ * dial-store/tools/store.py from a one-element test dial and signed with `openssl dgst -sha256 -sign`
+ * (as the GitHub workflow does) with a throwaway test key, so Java is checked against what the publishing
+ * side produces.
+ */
+@RunWith(RobolectricTestRunner.class)
+public class DialStoreTest {
+
+    private static byte[] res(String dir, String name) throws IOException {
+        try (InputStream in = DialStoreTest.class.getClassLoader().getResourceAsStream(dir + "/" + name)) {
+            assertNotNull(name, in);
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] b = new byte[8192];
+            int n;
+            while ((n = in.read(b)) > 0) out.write(b, 0, n);
+            return out.toByteArray();
+        }
+    }
+
+    private static byte[] res(String name) throws IOException {
+        return res("dialstore", name);
+    }
+
+    private static String testKey() throws IOException {
+        return new String(res("test_public.b64"), StandardCharsets.US_ASCII).trim();
+    }
+
+    @Test
+    public void an_openssl_signed_index_verifies() throws Exception {
+        DialStore.Index i = DialStore.verify(res("index.json"), res("index.json.sig"), testKey(), 0);
+        assertEquals(1, i.serial);
+        assertEquals(1, i.dials.size());
+        DialStore.Dial d = i.byId("test-dial");
+        assertEquals("Test Dial", d.name);
+        assertEquals(3, d.version);
+        assertEquals(466, d.screen);
+        assertEquals("test-dial-3.bin", d.file);
+        assertEquals("Una esfera de prueba.", d.about(true));
+        assertEquals("A plain test dial.", d.about(false));
+        assertEquals("Test Dial.bin", d.localName());
+        byte[] bin = DialStore.checkDial(d, res("test-dial-3.bin"));
+        assertEquals(d.size, bin.length);
+        DialStore.checkPreview(d, res("test-dial-3.png"));
+    }
+
+    @Test
+    public void tampering_is_refused() throws Exception {
+        byte[] json = res("index.json"), sig = res("index.json.sig");
+        String k = testKey();
+        byte[] bad = json.clone();
+        int at = new String(json, StandardCharsets.UTF_8).indexOf("\"version\": 3") + 11;
+        bad[at] = '4';
+        try {
+            DialStore.verify(bad, sig, k, 0);
+            fail("a changed index verified");
+        } catch (IOException e) {
+            assertTrue(e.getMessage(), e.getMessage().contains("signature"));
+        }
+        // An older index than one already accepted.
+        try {
+            DialStore.verify(json, sig, k, 2);
+            fail("a replayed index verified");
+        } catch (IOException e) {
+            assertTrue(e.getMessage(), e.getMessage().contains("older"));
+        }
+        // The dial's bytes and the preview must be the indexed ones.
+        DialStore.Dial d = DialStore.verify(json, sig, k, 0).byId("test-dial");
+        byte[] bin = res("test-dial-3.bin");
+        bin[bin.length - 1] ^= 1;
+        try {
+            DialStore.checkDial(d, bin);
+            fail("a changed dial passed");
+        } catch (IOException e) {
+            assertTrue(e.getMessage(), e.getMessage().contains("SHA-256"));
+        }
+        try {
+            DialStore.checkPreview(d, res("test-dial-3.bin"));
+            fail("a wrong preview passed");
+        } catch (IOException e) {
+            assertTrue(e.getMessage(), e.getMessage().contains("SHA-256"));
+        }
+    }
+
+    @Test
+    public void an_app_index_is_not_a_dial_index() throws Exception {
+        // resources/store/ is an app index signed by its own test key: valid signature, wrong kind.
+        String appKey = new String(res("store", "test_public.b64"), StandardCharsets.US_ASCII).trim();
+        try {
+            DialStore.verify(res("store", "index.json"), res("store", "index.json.sig"), appKey, 0);
+            fail("an app index was taken as a dial index");
+        } catch (IOException e) {
+            assertTrue(e.getMessage(), e.getMessage().contains("not a dial index"));
+        }
+    }
+
+    @Test
+    public void the_header_the_firmware_loads() throws Exception {
+        assertNull(DialStore.headerProblem(res("test-dial-3.bin")));
+        assertNotNull(DialStore.headerProblem(new byte[] {1, 0, 1}));
+        // byte 3 is the format: above 2, dial_bin_load_header loads no element.
+        byte[] b = res("test-dial-3.bin");
+        b[3] = 3;
+        assertNotNull(DialStore.headerProblem(b));
+        b[3] = 2;
+        b[2] = 25;                       // 25 elements: over the firmware's 24
+        assertNotNull(DialStore.headerProblem(b));
+        b[2] = 0;
+        assertNotNull(DialStore.headerProblem(b));
+        assertNotNull(DialStore.headerProblem(new byte[DialStore.SLOT + 1]));
+    }
+}

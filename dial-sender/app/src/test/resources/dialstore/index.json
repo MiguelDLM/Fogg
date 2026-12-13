@@ -1,0 +1,21 @@
+{
+ "format": 1,
+ "kind": "dials",
+ "serial": 1,
+ "dials": [
+  {
+   "id": "test-dial",
+   "name": "Test Dial",
+   "version": 3,
+   "author": "Fogg tests",
+   "screen": 466,
+   "about": "A plain test dial.",
+   "about_es": "Una esfera de prueba.",
+   "file": "test-dial-3.bin",
+   "size": 11148,
+   "sha256": "3b8515e43bb2fd94b6409c1d08fc1794386d0918bce411c8c09a3ff9a3ee89e1",
+   "preview": "test-dial-3.png",
+   "preview_sha256": "fd744dddcc3901de4b1d06cb1eea123fbe010150a467a375342695c51b9a5c44"
+  }
+ ]
+}

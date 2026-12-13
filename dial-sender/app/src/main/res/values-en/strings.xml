@@ -1563,4 +1563,35 @@ The dial is saved either way. To bring it down, shrink the animation\'s area or 
     <string name="menu_app_altimeter">Altimeter</string>
     <string name="menu_app_barometer">Barometer</string>
     <string name="menu_app_unknown">Unknown app</string>
+    <!-- Dial store (DialStoreActivity) -->
+    <string name="dial_store_title">Dial store</string>
+    <string name="dial_store_open">Dial store</string>
+    <string name="dial_store_note">Dials made for the Kronos Thunder\'s round 466 × 466 screen. Sending one replaces the watch\'s custom dial.</string>
+    <string name="dial_store_checking">Looking for the store…</string>
+    <string name="dial_store_source">Fogg store (index %1$d, signed and checked)</string>
+    <string name="dial_store_cached">No connection to the store: last checked list (index %1$d)</string>
+    <string name="dial_store_offline">No connection to the store and no saved list</string>
+    <string name="dial_store_info">%1$s · version %2$d · %3$d KB · %4$d px</string>
+    <string name="dial_store_update_from">You have version %1$d</string>
+    <string name="dial_store_download">Download</string>
+    <string name="dial_store_update">Update</string>
+    <string name="dial_store_downloaded">Downloaded</string>
+    <string name="dial_store_send">Send to watch</string>
+    <string name="dial_store_sending">Sending %1$s</string>
+    <string name="dial_store_saved">%1$s is in your dials</string>
+    <string name="dial_store_failed">Could not download: %1$s</string>
+    <string name="dial_store_not_connected">Connect the watch to send the dial</string>
+    <string name="dial_store_preview">Dial preview</string>
+    <!-- Files shared to / opened with Fogg (OpenFileActivity) -->
+    <string name="open_file_label">Install with Fogg</string>
+    <string name="open_file_unknown">%1$s is not a Fogg dial, firmware or app</string>
+    <string name="open_file_failed">Could not read the file: %1$s</string>
+    <string name="open_file_unreadable">the app sharing it does not let it be read</string>
+    <string name="open_file_too_big">it is too large</string>
+    <string name="open_dial_title">Dial received</string>
+    <string name="open_dial_saved">%1$s is in your dials. Send it to the watch now? It replaces the custom dial.</string>
+    <string name="open_dial_send">Send</string>
+    <string name="open_dial_later">Later</string>
+    <string name="open_dial_not_connected">%1$s is in your dials. Connect the watch and tap it to send it.</string>
+    <string name="open_app_waiting">Installing %1$s once the watch answers…</string>
 </resources>

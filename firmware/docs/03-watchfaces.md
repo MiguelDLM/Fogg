@@ -18,6 +18,8 @@ Reference target: **Kronos Thunder V006** (`466×466` AMOLED).
   - Weather icons use 12 frames covering weather codes `0..20`.
   - Temperature strips include `−` and `°` glyphs.
 
+How each element type draws, checked with this firmware in `jlufw-emu` (`examples/dial_render.rs`), and how to make dials for the phone app's dial store: [`dial-store/GUIDE.md`](../../dial-store/GUIDE.md).
+
 For the full binary layout and layer encoding specification, see [`docs/DIAL_FORMAT_GUIDE.md`](../../docs/DIAL_FORMAT_GUIDE.md) and [`docs/protocols/05-WATCHFACE-DIAL.md`](../../docs/protocols/05-WATCHFACE-DIAL.md).
 
 ## 3. Custom Slot Header Check `[L]`

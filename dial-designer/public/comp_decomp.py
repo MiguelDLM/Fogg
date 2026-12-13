@@ -182,6 +182,9 @@ def rgb565_to_rgb888(data: bytes, width: int, height: int) -> np.ndarray:
 
 def rgb888_to_rgb565(r: int, g: int, b: int) -> int:
     """Convert RGB888 to RGB565"""
+    # Callers pass numpy uint8 scalars; under NumPy 2 (NEP 50) `uint8 << 11` stays uint8 and
+    # loses red and green, so every colour came out blue. Work in Python ints.
+    r, g, b = int(r), int(g), int(b)
     r5 = (r >> 3) & 0x1F
     g6 = (g >> 2) & 0x3F
     b5 = (b >> 3) & 0x1F
