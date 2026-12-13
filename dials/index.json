@@ -1,7 +1,7 @@
 {
  "format": 1,
  "kind": "dials",
- "serial": 1,
+ "serial": 2,
  "dials": [
   {
    "id": "time-circuits",
@@ -15,7 +15,9 @@
    "size": 852228,
    "sha256": "a00bfa83e099f51a9227bd350ca2075782ff3232fac72d9e00d6426cd02217d6",
    "preview": "time-circuits-1.png",
-   "preview_sha256": "0a117cd887df832ddc2266b14312a0b0e2f93a20ff6b4ca4a6c4252c3af4efeb"
+   "preview_sha256": "0a117cd887df832ddc2266b14312a0b0e2f93a20ff6b4ca4a6c4252c3af4efeb",
+   "preview_anim": "time-circuits-1.webp",
+   "preview_anim_sha256": "6cf07a38aeb3393d105e5d9cf4637a6143d19914733782d8ce56ef05f1c5c459"
   }
  ]
 }
