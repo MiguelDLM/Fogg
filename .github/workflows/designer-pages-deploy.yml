@@ -42,8 +42,9 @@ jobs:
           folder: dial-designer/dist
           branch: gh-pages
           clean: true
-          # The app store (store-pages-deploy.yml) and the firmware patches (firmware-pages-deploy.yml)
-          # live in the same branch.
+          # The app store (store-pages-deploy.yml), the firmware patches (firmware-pages-deploy.yml) and
+          # the dial store (dial-store-pages-deploy.yml) live in the same branch.
           clean-exclude: |
             store/**
             firmware/**
+            dials/**
