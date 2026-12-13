@@ -1,8 +1,58 @@
 {
  "format": 1,
  "kind": "dials",
- "serial": 2,
+ "serial": 3,
  "dials": [
+  {
+   "id": "police-box",
+   "name": "Police Box",
+   "version": 1,
+   "author": "Fogg",
+   "screen": 466,
+   "about": "Time-travel console: 7-segment date and time, energy and steps gauges, a turning time vortex and two beating hearts.",
+   "about_es": "Consola de viaje en el tiempo: fecha y hora de 7 segmentos, medidores de energía y pasos, un vórtice temporal que gira y dos corazones que laten.",
+   "file": "police-box-1.bin",
+   "size": 760264,
+   "sha256": "40cdc905bc288c715e05f158ab2e345dd428b25bcbbf0eef5c07d8994a351f48",
+   "preview": "police-box-1.png",
+   "preview_sha256": "465d5da2c3a2287d8b047ac3000624cdb402afaf85aaa6a135446fee1644523e",
+   "preview_anim": "police-box-1.webp",
+   "preview_anim_sha256": "956629c9e5576896788e4a682a5dd5e44909d2e55325a14c4758c051761dcc8c"
+  },
+  {
+   "id": "restricted-area",
+   "name": "Restricted Area",
+   "version": 1,
+   "author": "Fogg",
+   "screen": 466,
+   "about": "Park control panel: amber 7-segment time, power and tracking gauges, a beating heart and a status light that shows when the phone is connected.",
+   "about_es": "Panel de control del parque: hora ámbar de 7 segmentos, medidores de energía y rastreo, un corazón que late y un indicador que muestra si el teléfono está conectado.",
+   "file": "restricted-area-1.bin",
+   "size": 551956,
+   "sha256": "81dbcce63af49b7758951ba3871df8579352a823c04339fa719dfb4d07a35286",
+   "preview": "restricted-area-1.png",
+   "preview_sha256": "4bdc4f872b7f400ad697c82c4d5eb26d2a2e20de30090d0730b225a6a74d752b",
+   "fogg": "1.1.0",
+   "preview_anim": "restricted-area-1.webp",
+   "preview_anim_sha256": "5a370f04f7a23f3e7d77f168cbb4db3bee509d868103cd5f084a1690c39533d7"
+  },
+  {
+   "id": "sentinel",
+   "name": "Sentinel",
+   "version": 1,
+   "author": "Fogg",
+   "screen": 466,
+   "about": "Brushed-metal sentinel with a breathing blue lens, silver time, and battery and steps slots with their numbers along them.",
+   "about_es": "Centinela de metal cepillado con una lente azul que respira, hora plateada y ranuras de batería y pasos con sus números a lo largo.",
+   "file": "sentinel-1.bin",
+   "size": 644276,
+   "sha256": "019828efaefc63a7f686767cdce546f2d77568a1531c55f5914f9c8ab9e3e10b",
+   "preview": "sentinel-1.png",
+   "preview_sha256": "a3067ef9089d2d891c28d4011a14a6b6d8edc1d58cc52f6c6aafaafc7e1146f2",
+   "fogg": "1.1.0",
+   "preview_anim": "sentinel-1.webp",
+   "preview_anim_sha256": "902d1dbf9ca3d3d7a4f4b32a8d115ee0996d937dc9f14ed92131d46855b5c28b"
+  },
   {
    "id": "time-circuits",
    "name": "Time Circuits",
@@ -18,6 +68,23 @@
    "preview_sha256": "0a117cd887df832ddc2266b14312a0b0e2f93a20ff6b4ca4a6c4252c3af4efeb",
    "preview_anim": "time-circuits-1.webp",
    "preview_anim_sha256": "6cf07a38aeb3393d105e5d9cf4637a6143d19914733782d8ce56ef05f1c5c459"
+  },
+  {
+   "id": "tour-vehicle",
+   "name": "Tour Vehicle",
+   "version": 1,
+   "author": "Fogg",
+   "screen": 466,
+   "about": "Jungle-tour dashboard: bold time and date, battery and steps gauges with their numbers along them, and a beating heart.",
+   "about_es": "Tablero de tour por la jungla: hora y fecha grandes, medidores de batería y pasos con sus números a lo largo, y un corazón que late.",
+   "file": "tour-vehicle-1.bin",
+   "size": 543976,
+   "sha256": "6bc93c36d56ad0db63a7339dca9c1c8a07ad4478e03f8453e1c83899a0238ece",
+   "preview": "tour-vehicle-1.png",
+   "preview_sha256": "4fd0ebc953c9592ada775bfba0770e2dea902fc153569822fd711c67af7a21a0",
+   "fogg": "1.1.0",
+   "preview_anim": "tour-vehicle-1.webp",
+   "preview_anim_sha256": "e4ce263ef5ad40b0ff4fd1e5624c832e9a5210f06df71e7dfcb7bf85c46ea099"
   }
  ]
 }
