@@ -1,0 +1,8 @@
+# Store entry (dial-store/tools/store.py). Bump `version` for any change to the dial or its preview.
+id kame-moon
+name Kame Moon
+version 1
+author Fogg
+screen 466
+about A cloud rider crosses the orange moon over a small island: the emblem glows and the sea glitters.
+about_es Un jinete de nube cruza la luna naranja sobre una isla: el emblema brilla y el mar centellea.

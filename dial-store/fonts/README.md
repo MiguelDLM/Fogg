@@ -12,6 +12,7 @@ this, so add the font file here before a dial uses it.
 | `DSEG14Classic-Bold.ttf` | Upright 14-segment letters | same | same |
 | `Barlow-Black.ttf`, `Barlow-Bold.ttf`, `BarlowSemiCondensed-Bold.ttf`, `BarlowSemiCondensed-ExtraBold.ttf` | Condensed bold sans for dates and numbers (Tour Vehicle, Restricted Area) | [google/fonts `ofl/barlow*`](https://github.com/google/fonts/tree/main/ofl) | 2017 The Barlow Project Authors (`Barlow-OFL.txt`) |
 | `Lato-Regular.ttf` | Round sans (Sentinel) | Debian `fonts-lato` | 2010-2011 Łukasz Dziedzic (OFL 1.1, text in `DSEG-OFL.txt`) |
+| `Montserrat-Regular.ttf` | Geometric sans for the time, date and values (Kame Moon) | Google Fonts `montserrat` v14, latin subset | 2011 The Montserrat Project Authors (OFL 1.1, text in `DSEG-OFL.txt`) |
 | `NotoSans-Bold.ttf` | Plain printed numbers and labels | [Noto](https://github.com/notofonts) (Debian `fonts-noto-core`) | 2010-2020 Google LLC |
 
 DSEG ships more variants (Classic and Modern, regular or bold, italic or upright, MINI). Take a
