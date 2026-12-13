@@ -1,8 +1,25 @@
 {
  "format": 1,
  "kind": "dials",
- "serial": 5,
+ "serial": 6,
  "dials": [
+  {
+   "id": "destination-time",
+   "name": "Destination Time",
+   "version": 1,
+   "author": "Fogg",
+   "screen": 466,
+   "about": "Two time circuits: the red row shows the time of the first city in your world clock, the green row your own. Flux capacitor, fuel and steps gauges.",
+   "about_es": "Dos circuitos temporales: la fila roja muestra la hora de la primera ciudad de tu reloj mundial, la verde la tuya. Condensador de flujo, medidores de combustible y pasos.",
+   "file": "destination-time-1.bin",
+   "size": 893544,
+   "sha256": "0a5c5d6ca0645e2649d2b62032d4ef17546bd97bd757d05288feff149c7eb66b",
+   "preview": "destination-time-1.png",
+   "preview_sha256": "a9f19920a149bcdc519d5d7bc944dd495b42c94931e5e54cd095a581dc794c98",
+   "fogg": "1.2.0",
+   "preview_anim": "destination-time-1.webp",
+   "preview_anim_sha256": "8e76afbee036b56520ee32d087dfc9235208da442302dc00cacd7a5f453906d8"
+  },
   {
    "id": "kame-moon",
    "name": "Kame Moon",
