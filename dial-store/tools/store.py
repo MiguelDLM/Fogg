@@ -24,8 +24,9 @@ index.json:
 Each dial directory holds dial.txt (id, name, version, author, screen, about, about_es), build.py
 (writes build/dial.bin) and preview.png. The build stops on: a dial.txt key missing, an id that is
 not [a-z0-9-], two dials with the same id or name, a .bin over the 983 040-byte slot or without a
-valid header, a version lower than the published one, bytes that changed without a new version,
-and a missing preview.
+valid header, a version lower than the published one, a preview that changed without a new version,
+and a missing preview. With the same version as published, the published .bin is kept (downloaded and
+checked against the previous index): rebuilds are not bit-identical across machines.
 
 The same key signs the app store (firmware/apps/sdk/store.py). "kind" keeps one index from being
 served as the other. The phone (ble/DialStore.java) checks the signature, refuses an index older
@@ -121,6 +122,22 @@ def anim_preview(bin_path, preview_png):
         return out.getvalue()
 
 
+def fetch(url):
+    with urllib.request.urlopen(url, timeout=60) as r:
+        return r.read()
+
+
+def published(prev_src, o, name_key, sha_key):
+    """A file of the published index `o`, checked against its hash; None when it cannot be had."""
+    if not prev_src or not prev_src.startswith("https://") or not o.get(name_key):
+        return None
+    try:
+        d = fetch(prev_src.rsplit("/", 1)[0] + "/" + o[name_key])
+    except urllib.error.URLError:
+        return None
+    return d if hashlib.sha256(d).hexdigest() == o[sha_key] else None
+
+
 def previous(src):
     if not src:
         return None
@@ -141,7 +158,8 @@ def main():
         sys.exit(__doc__)
     out = Path(args[0])
     opt = {args[i]: args[i + 1] for i in range(1, len(args) - 1, 2)}
-    key, prev = opt.get("--key"), previous(opt.get("--previous"))
+    key, prev_src = opt.get("--key"), opt.get("--previous")
+    prev = previous(prev_src)
     dials_dir = Path(opt.get("--dials", DIALS))
     out.mkdir(parents=True, exist_ok=True)
 
@@ -163,18 +181,15 @@ def main():
         e["sha256"] = hashlib.sha256(b).hexdigest()
         e["preview"] = f"{m['id']}-{m['version']}.png"
         e["preview_sha256"] = hashlib.sha256(p).hexdigest()
-        (out / e["file"]).write_bytes(b)
-        (out / e["preview"]).write_bytes(p)
         a = anim_preview(d / "build" / "dial.bin", p)
         if a:
             e["preview_anim"] = f"{m['id']}-{m['version']}.webp"
             e["preview_anim_sha256"] = hashlib.sha256(a).hexdigest()
-            (out / e["preview_anim"]).write_bytes(a)
-        dials.append(e)
+        dials.append((e, {"file": b, "preview": p, "preview_anim": a}))
 
     for k in ("id", "name"):
         seen = {}
-        for e in dials:
+        for e, _ in dials:
             if e[k] in seen:
                 fail(f"{seen[e[k]]} and {e['file']} have the same {k} {e[k]!r}")
             seen[e[k]] = e["file"]
@@ -184,15 +199,41 @@ def main():
         if prev.get("format") != FORMAT or prev.get("kind") != "dials":
             fail("the previous index is not a format-1 dial index")
         old = {e["id"]: e for e in prev["dials"]}
-        for e in dials:
+        for e, data in dials:
             o = old.get(e["id"])
             if not o:
                 continue
             if e["version"] < o["version"]:
                 fail(f"{e['id']}: version {e['version']} < published {o['version']}")
-            if e["version"] == o["version"] and (e["sha256"], e["preview_sha256"]) != (o["sha256"], o["preview_sha256"]):
-                fail(f"{e['id']}: changed without a new version (bump `version` in dial.txt)")
+            if e["version"] != o["version"]:
+                continue
+            # Same version: the published bytes stay. The .bin is not bit-for-bit reproducible across
+            # machines (Pillow / NumPy rounding differs between CPUs), so a rebuild that differs is not
+            # by itself a change; a real change needs a new version, and is reported here.
+            if e["preview_sha256"] != o["preview_sha256"]:
+                fail(f"{e['id']}: preview.png changed without a new version (bump `version` in dial.txt)")
+            for k, sk in (("file", "sha256"), ("preview_anim", "preview_anim_sha256")):
+                if e.get(sk) == o.get(sk):
+                    continue
+                kept = published(prev_src, o, k, sk)
+                if kept is None and k == "file":
+                    fail(f"{e['id']}: rebuilt {e[k]} differs from the published one, which cannot be "
+                         f"downloaded to keep; bump `version` in dial.txt")
+                if kept is None:
+                    continue  # no published animation to keep: publish the new one
+                print(f"::warning::{e['id']}: rebuilt {e[k]} differs from the published one; the published "
+                      f"bytes are kept (bump `version` in dial.txt to publish a change)")
+                data[k] = kept
+                e[sk] = o[sk]
+                if k == "file":
+                    e["size"] = len(kept)
         serial = prev["serial"] + 1
+
+    for e, data in dials:
+        for k in ("file", "preview", "preview_anim"):
+            if data[k] is not None:
+                (out / e[k]).write_bytes(data[k])
+    dials = [e for e, _ in dials]
 
     index = json.dumps({"format": FORMAT, "kind": "dials", "serial": serial, "dials": dials},
                        indent=1, ensure_ascii=False).encode()
