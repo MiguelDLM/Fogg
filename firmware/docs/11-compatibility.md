@@ -137,6 +137,79 @@ Dials column: *Probable* = same screen and same loader checks, not tried. *Refer
 | 4001 | AM12-Talk | AM22_SMARTX_Aurafit | 0.0.8 | .ufw not downloaded | ? | ? | Unknown (not analysed) | Unknown |
 | 4123 | T-ULTRA | F25_T_ULTRA_V1 | 1.0.2 | .ufw not downloaded | ? | ? | Unknown (not analysed) | Unknown |
 
+### Kronos Speed: seen on hardware, no firmware on the server (2026-12-12)
+
+A watch that is **not** among the 75: the Kronos Speed. It was read only over BLE by `dial-sender` 0.9.0 (phone logs); nothing was written to it and no custom command was sent. Tags: `[H]` = read from the watch, `[S]` = manufacturer's server, `[L]` = local analysis of a downloaded `.ufw`.
+
+| Item | Kronos Speed | Kronos Thunder (for comparison) |
+|---|---|---|
+| Name (`bleName`) | `Kronos Speed` `[H]` | `Kronos Thunder` |
+| Platform / prototype (`0x023E`) | `JL` / `AM05` `[H]` | `JL` / `AM05` (same) |
+| Firmware flag | `JL15_G7_KS_V101` `[H]` | `G6_NEW_Kronos_Thunder` |
+| Full version | `JL15_KS_V104`, fw `1.0.4` `[H]` | `Kronos_Thunder_V006`, fw `0.0.6` |
+| UI pack / language pack | `0.0.1` / `0.0.0` `[H]` | `0.0.1` / `0.0.0` |
+| Custom capabilities (`07FE`) | empty: stock firmware `[H]` | Fogg firmware answers 17 bytes |
+| Protocol | STF service, frames `AB 11 …`, handshake and MTU 512 normal `[H]` | same |
+| Bluetooth controller | LMP 12, subversion 1906, company 1494 (JieLi), class `0x240704` `[H]` | identical |
+
+- `AM05` is shared by the Thunder, the G6 models and every G7 entry on the server `[S]`: it names the app-side device family, not the hardware.
+- The identical Bluetooth controller does **not** prove the same SoC.
+- `0x023E` layout (same as the Thunder's, `BleDeviceInfoTest.KRONOS_V2`): MAC as text, empty classic address, firmware, UI and language versions (3 bytes each), language code, then name, platform, prototype, flag and full version as NUL-terminated strings. It carries the watch's MAC: do not copy captures into the repo.
+
+**Server `[S]`.** `ble_firmware/list_no_verify` (`filter=&page=N&limit=500`, rows in `data.data`; 3,250 models on this date) has **two entries for the Speed**, both with prototype `AM05` and **no published version**:
+
+| id | flag | remark (server) | versions |
+|---|---|---|---|
+| 1947 | `JL15_G7_KS_V101` | `1.0.X` | none |
+| 1964 | `JL15_G7_KS` | `0.0.X` | none |
+
+The watch (fw 1.0.4) reports the flag of the `1.0.X` entry. `ble_firmware_version/latest` answers `-1` ("There is no upgrade firmware package") for both flags and `3004` ("does not exist") for an unknown flag; the Thunder's flag returns its `.ufw`.
+
+**Class: Incompatible (no firmware)** by the rule of section 2: no `.ufw`, so no OEM SHA-256, no patch, and no `mem-read` build to dump its flash.
+
+#### Reading the flag
+
+Flags on the server follow `[prefix_]<board>_<product>[_Vnnn]` `[S]`:
+
+| Flag | Prefix | Board | Product |
+|---|---|---|---|
+| `G6_NEW_Kronos_Thunder` | | `G6` | Kronos Thunder |
+| `JL04_G6_NEW` | `JL04` | `G6` | (generic) |
+| `G7_G10_V2` | | `G7` | G10 |
+| `G5_G7_V2` | | `G5` | a product **named** "G7" (`bleName` `G7`) |
+| `JL15GUC_V13_G7_BE6MAX` | `JL15GUC_V13` | `G7` | BE6MAX |
+| `JL15GUC_V13_G5_PRO_X` | `JL15GUC_V13` | `G5` | PRO X |
+| `JL15_G7_KS_V101` (Speed) | `JL15` | `G7` | `KS` |
+
+- **Board `G7`, not `G6`** (confirmed by the pattern, not by hardware). The board code is not enough on its own: the G6 code covers two hardware generations that differ in loader, drivers and reset pin (doc 10), and one G7 entry, `G7_MTW_2604_A7`, has the remark `A7主控` ("A7 main controller"), a G7 variant with another controller.
+- **G7 is not newer than G6.** The only G7 firmware published was built on 2024-04-26; the Thunder's on 2024-06-26. G7 entries run from server id 1704 to 4067 (2024–26 remarks); G6 runs alongside.
+- **`JLnn` is not the board.** `JL15` goes with `G5` and `G7`, `JL04` with `G6`, `JL09` with A9mini/KSIX, `JL13` with AM18, `JL14` with AM09. Its meaning is unknown.
+- **`KS`** is the product slot. "Kronos Speed" fits (like `KE` in `A9mini_KE_mini`), but `KS09` (`JL14_AM09_V12_KS09`) is another product, so it stays a guess.
+- **`_V101`** separates the `1.0.X` entry from the `0.0.X` one (above).
+
+#### The G7 board family `[S/L]`
+
+19 server entries use board `G7` (G10, GNP, CLASSIC 7, BUZZ / ACE Watch GPS, CURV R, NDL-G10, MTW-2604, Pi Elite 2, BE6MAX, the Speed). **Only `G7_G10_V2` 1.0.5 has a published firmware.** `G5_G7_V2` 1.0.7 (board G5) was built the same week and was analysed with it. Both files were downloaded and compared locally, not kept in the repository.
+
+| | G7 G10 / G5 "G7" (2024-04) | Thunder (G6, 2024-06) | SmartX G1 (G6, 2024) |
+|---|---|---|---|
+| Chip, key | JL701N, `0xB165` | same | same |
+| `uboot.boot` | same as the Thunder | — | same |
+| `user_api.bin`, `cfg_tool.bin` | shared by G5 and G7, differ from all G6 | | |
+| `ota.bin` / `v_ota.bin` (loader) | shared by G5 and G7, differ from the Thunder's and from both G6 loaders | | |
+| `EX_FLASH` wiring | `PC03_1A_PC08` | same | same |
+| Long-press reset | `PB01` | `PB08` | `PB01` |
+| `AUTH_CODE = 1`, fixed `DEBUG`/`BTIF`, `UPAY` at `0x1F9000` | yes | no | yes |
+| Panel / touch / accelerometer strings | Thunder's list minus `JD9855`; `CST8xx`; `SC7A20` | | no `SC7A20` |
+| Heart-rate `VC9202` string | **absent** | present | present |
+| `port.py` from `thunder_v006.txt` | 80/110 entries, 3,563/5,623 functions | — | 102/110, 3,699/5,623 |
+
+- Every piece `mem-read` needs resolves on the G7 firmware: `fw_ext_flash_read`, `fw_nor_read`, `fw_resp_u8/u32/bytes`, `fw_rx_frame` and the `io_read` / `io_write` slot pair `[L]`. A draft only; not built or boot-tested in `jlufw-emu`.
+- Not found: `fw_psram_alloc` / `fw_psram_free`, `fw_gpu_queue`, IRQ and task helpers, the menu functions and every draw / list slot. "Not found by the tool" is not "absent": whether the G7 has the PSRAM heap that store apps need is **not known**.
+- So the G7 is a JL701N platform like the G6: the same chip family, different board, loader and drivers, and further from the Thunder than the 2024 G6 siblings.
+
+**What this does not say about the Speed.** The Speed's own firmware is not published. Its board code is G7, but its firmware (1.0.4, flag prefix `JL15`) is a different build from `G7_G10_V2` and may differ the way the two G6 generations do. Its SoC, panel, sensors, memory map and UI pack are **not measured**; the `0706` crash dump was not read (reading it erases it).
+
 ## 5. Gaps (not measured)
 
 - Slot size and element limit on every model but the Thunder.
@@ -145,6 +218,7 @@ Dials column: *Probable* = same screen and same loader checks, not tried. *Refer
 - The 45 *Unknown* models: `.ufw` not downloaded, chip not checked. Prefix `AC15K_` is taken as AC707N; only Grand, Odyssey and Ion were disassembled (doc 10).
 - The ~2,750 models whose firmware list was not queried.
 - Nothing except the Thunder has run on a real watch.
+- Kronos Speed: SoC, panel, drivers and memory map of its own firmware; whether the G7 board has a PSRAM heap; what the `JLnn` prefix means.
 
 ## 6. Next steps (in order of value)
 
@@ -152,3 +226,4 @@ Dials column: *Probable* = same screen and same loader checks, not tried. *Refer
 2. Locate the dial loader in the 7 firmwares where the pattern failed.
 3. Boot-test `mem-read` per G6 model in `jlufw-emu` (doc 10, universal recipe).
 4. Ask an owner of a KSIX / SmartX to dump their flash with `mem-read`, then measure the slot size and test a Thunder dial.
+5. Kronos Speed / G7: find the Speed's `.ufw` (the official app's package, an OTA the watch downloads, another owner's dump); meanwhile boot-test `mem-read` on `G7_G10_V2` in `jlufw-emu` and check whether that firmware has a PSRAM heap.
