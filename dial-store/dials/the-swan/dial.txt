@@ -1,0 +1,8 @@
+# Store entry (dial-store/tools/store.py). Bump `version` for any change to the dial or its preview.
+id the-swan
+name The Swan
+version 1
+author Fogg
+screen 466
+about Research station console: amber segment clock and date, power and steps gauges, a live status light and a running heart trace.
+about_es Consola de estación de investigación: reloj y fecha de segmentos ámbar, medidores de energía y pasos, luz de estado y un trazo de pulso en marcha.
