@@ -1,58 +1,69 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One dial in the dial store: preview, name, details, description, Download and Send. -->
+<!-- One dial in the store grid (two per row): the preview (animated when the dial is) and two buttons,
+     download and send. Tapping the preview opens the dial large (DialStorePane.showLarge). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    style="?attr/foggCardStyle">
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="0dp"
+    android:layout_height="wrap_content"
+    android:layout_weight="1"
+    android:layout_margin="5dp"
+    android:orientation="vertical"
+    android:background="?attr/foggCardBg"
+    android:padding="10dp">
 
-    <LinearLayout
+    <androidx.constraintlayout.widget.ConstraintLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:gravity="center_vertical">
-
-        <ImageView
+        android:layout_height="wrap_content">
+        <com.google.android.material.imageview.ShapeableImageView
             android:id="@+id/imgDialPreview"
-            android:layout_width="96dp"
-            android:layout_height="96dp"
-            android:scaleType="fitCenter"
-            android:contentDescription="@string/dial_store_preview"/>
-
-        <LinearLayout
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:layout_marginStart="14dp"
-            android:orientation="vertical">
-            <TextView android:id="@+id/txtDialName" style="@style/Fogg.Row.Title" android:text=""/>
-            <TextView android:id="@+id/txtDialInfo" style="@style/Fogg.Row.Subtitle" android:text=""/>
-        </LinearLayout>
-    </LinearLayout>
-
-    <TextView
-        android:id="@+id/txtDialAbout"
-        style="@style/Fogg.Body"
-        android:layout_marginTop="10dp"
-        android:text=""/>
+            android:layout_height="0dp"
+            android:scaleType="fitCenter"
+            android:background="?attr/foggBgElevated"
+            android:foreground="?attr/selectableItemBackground"
+            app:shapeAppearanceOverlay="@style/DialTileCircle"
+            app:layout_constraintDimensionRatio="1:1"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toTopOf="parent"
+            android:contentDescription="@string/dial_store_preview"/>
+    </androidx.constraintlayout.widget.ConstraintLayout>
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="10dp"
-        android:gravity="end"
         android:orientation="horizontal">
-        <Button
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/btnDialGet"
-            style="?attr/foggButtonGhostStyle"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginEnd="8dp"
-            android:minHeight="40dp"
-            android:text="@string/dial_store_download"/>
-        <Button
+            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+            android:layout_width="0dp"
+            android:layout_height="44dp"
+            android:layout_weight="1"
+            android:layout_marginEnd="6dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            app:icon="@drawable/ic_download"
+            app:iconGravity="textStart"
+            app:iconPadding="0dp"
+            app:iconTint="?attr/foggAccent"
+            app:strokeColor="?attr/foggAccent"
+            app:cornerRadius="22dp"
+            android:contentDescription="@string/dial_store_download"/>
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/btnDialSend"
-            style="?attr/foggButtonGhostStyle"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:minHeight="40dp"
-            android:text="@string/dial_store_send"/>
+            style="@style/Widget.MaterialComponents.Button.UnelevatedButton"
+            android:layout_width="0dp"
+            android:layout_height="44dp"
+            android:layout_weight="1"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            app:icon="@drawable/ic_send"
+            app:iconGravity="textStart"
+            app:iconPadding="0dp"
+            app:iconTint="?attr/foggOnAccent"
+            app:backgroundTint="?attr/foggAccent"
+            app:cornerRadius="22dp"
+            android:contentDescription="@string/dial_store_send"/>
     </LinearLayout>
 </LinearLayout>

@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Dials: three tabs. Store (opens here), Create (the editor and the dials made with it), File (pick a
+     .bin, and the whole library: tap a dial to send it). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
@@ -6,86 +8,186 @@
     android:orientation="vertical"
     android:background="?attr/foggBgPrimary">
 
-    <!-- Header with title + create button -->
-    <RelativeLayout
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
         android:paddingStart="?attr/foggScreenPadding"
         android:paddingEnd="?attr/foggScreenPadding"
         android:paddingTop="?attr/foggScreenPadding"
-        android:paddingBottom="12dp">
+        android:paddingBottom="4dp">
 
-        <LinearLayout
-            android:layout_width="wrap_content"
+        <TextView
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:layout_centerVertical="true">
+            android:layout_weight="1"
+            android:text="@string/nav_dials"
+            style="?attr/foggScreenTitleStyle"/>
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/nav_dials"
-                style="?attr/foggScreenTitleStyle"/>
+        <ImageView
+            android:id="@+id/btnStoreRefresh"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:padding="8dp"
+            android:src="@drawable/ic_refresh"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            app:tint="?attr/foggTextSecondary"
+            android:contentDescription="@string/apps_refresh"/>
+    </LinearLayout>
 
-            <TextView
-                style="@style/Fogg.Caption"
-                android:text="@string/dials_installed_library"
-                android:layout_marginTop="2dp"/>
-        </LinearLayout>
+    <com.google.android.material.tabs.TabLayout
+        android:id="@+id/dialTabs"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="?attr/foggScreenPadding"
+        android:layout_marginEnd="?attr/foggScreenPadding"
+        android:background="@android:color/transparent"
+        app:tabMode="fixed"
+        app:tabGravity="fill"
+        app:tabInlineLabel="false"
+        app:tabIndicatorColor="?attr/foggAccent"
+        app:tabIndicatorHeight="3dp"
+        app:tabSelectedTextColor="?attr/foggAccent"
+        app:tabTextColor="?attr/foggTextSecondary"
+        app:tabIconTint="@color/dial_tab_icon"
+        app:tabRippleColor="?attr/foggRipple"
+        app:tabTextAppearance="@style/DialTabText"/>
 
-        <!-- Action Buttons top-right -->
-        <LinearLayout
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:layout_alignParentEnd="true"
-            android:layout_centerVertical="true">
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:layout_marginStart="?attr/foggScreenPadding"
+        android:layout_marginEnd="?attr/foggScreenPadding"
+        android:background="?attr/foggDivider"/>
 
-            <ImageView
-                android:id="@+id/btnDialStore"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:src="@drawable/ic_store"
-                android:padding="8dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:layout_marginEnd="4dp"
-                app:tint="?attr/foggTextSecondary"
-                android:contentDescription="@string/dial_store_open"/>
-
-            <ImageView
-                android:id="@+id/btnPickFile"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:src="@drawable/ic_folder"
-                android:padding="8dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:layout_marginEnd="8dp"
-                app:tint="?attr/foggTextSecondary"
-                android:contentDescription="@string/dials_select_local"/>
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnCreateDial"
-                style="@style/ButtonPrimary"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/dials_btn_new"
-                android:textAppearance="?attr/foggTextRowValue"
-                android:paddingStart="14dp"
-                android:paddingEnd="14dp"/>
-
-        </LinearLayout>
-
-    </RelativeLayout>
-
-    <!-- Dial grid -->
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/dialsGrid"
+    <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1"
-        android:paddingStart="?attr/foggScreenPadding"
-        android:paddingEnd="?attr/foggScreenPadding"
-        android:clipToPadding="false"
-        android:scrollbars="none"/>
+        android:layout_weight="1">
 
+        <!-- 1 · Store -->
+        <ScrollView
+            android:id="@+id/paneStore"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent">
+
+            <LinearLayout style="@style/Fogg.ScreenContent"
+                android:paddingTop="12dp">
+                <TextView android:id="@+id/txtDialSource" style="@style/Fogg.Caption"
+                    android:layout_marginBottom="10dp" android:visibility="gone"/>
+                <LinearLayout
+                    android:id="@+id/listDials"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"/>
+            </LinearLayout>
+        </ScrollView>
+
+        <!-- 2 · Create -->
+        <androidx.core.widget.NestedScrollView
+            android:id="@+id/paneCreate"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone">
+
+            <LinearLayout style="@style/Fogg.ScreenContent"
+                android:paddingTop="12dp">
+
+                <LinearLayout style="@style/Fogg.Card"
+                    android:gravity="center_horizontal"
+                    android:paddingTop="20dp"
+                    android:paddingBottom="18dp">
+                    <ImageView
+                        android:layout_width="36dp"
+                        android:layout_height="36dp"
+                        android:src="@drawable/ic_add"
+                        app:tint="?attr/foggAccent"
+                        android:importantForAccessibility="no"/>
+                    <TextView style="@style/Fogg.CardTitle"
+                        android:layout_marginTop="6dp"
+                        android:text="@string/dials_create_title"/>
+                    <TextView style="@style/Fogg.Caption"
+                        android:layout_marginTop="4dp"
+                        android:gravity="center"
+                        android:text="@string/dials_create_text"/>
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnCreateDial"
+                        style="@style/ButtonPrimary"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:paddingStart="24dp"
+                        android:paddingEnd="24dp"
+                        android:text="@string/dials_create_open"/>
+                </LinearLayout>
+
+                <TextView android:id="@+id/txtCreatedHeader"
+                    style="@style/Fogg.SectionHeader"
+                    android:layout_marginTop="8dp"
+                    android:text="@string/dials_created_header"/>
+                <TextView android:id="@+id/txtCreatedEmpty"
+                    style="@style/Fogg.Caption"
+                    android:text="@string/dials_created_empty"/>
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/createdGrid"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:nestedScrollingEnabled="false"/>
+            </LinearLayout>
+        </androidx.core.widget.NestedScrollView>
+
+        <!-- 3 · File -->
+        <androidx.core.widget.NestedScrollView
+            android:id="@+id/paneFile"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone">
+
+            <LinearLayout style="@style/Fogg.ScreenContent"
+                android:paddingTop="12dp">
+
+                <LinearLayout style="@style/Fogg.Card"
+                    android:gravity="center_horizontal"
+                    android:paddingTop="20dp"
+                    android:paddingBottom="18dp">
+                    <ImageView
+                        android:layout_width="36dp"
+                        android:layout_height="36dp"
+                        android:src="@drawable/ic_folder"
+                        app:tint="?attr/foggAccent"
+                        android:importantForAccessibility="no"/>
+                    <TextView style="@style/Fogg.CardTitle"
+                        android:layout_marginTop="6dp"
+                        android:text="@string/dials_file_title"/>
+                    <TextView style="@style/Fogg.Caption"
+                        android:layout_marginTop="4dp"
+                        android:gravity="center"
+                        android:text="@string/dials_file_text"/>
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnPickFile"
+                        style="@style/ButtonPrimary"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:paddingStart="24dp"
+                        android:paddingEnd="24dp"
+                        android:text="@string/dials_file_pick"/>
+                </LinearLayout>
+
+                <TextView
+                    style="@style/Fogg.SectionHeader"
+                    android:layout_marginTop="8dp"
+                    android:text="@string/dials_library_header"/>
+                <TextView android:id="@+id/txtLibraryEmpty"
+                    style="@style/Fogg.Caption"
+                    android:text="@string/dials_library_empty"/>
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/dialsGrid"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:nestedScrollingEnabled="false"/>
+            </LinearLayout>
+        </androidx.core.widget.NestedScrollView>
+    </FrameLayout>
 </LinearLayout>

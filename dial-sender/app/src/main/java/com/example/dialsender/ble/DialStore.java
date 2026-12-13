@@ -38,6 +38,10 @@ public final class DialStore {
     /** One dial of the index. */
     public static final class Dial {
         public final String id, name, author, about, aboutEs, file, sha256, preview, previewSha256;
+        /** The animated preview (WebP) of a dial with an animation, else null. */
+        public final String previewAnim, previewAnimSha256;
+        /** The Fogg firmware that draws this dial as designed ("1.1.0": inclined numbers), else null. */
+        public final String foggMin;
         public final int version, screen, size;
 
         Dial(JSONObject o) throws Exception {
@@ -53,6 +57,15 @@ public final class DialStore {
             sha256 = o.getString("sha256").toLowerCase(Locale.ROOT);
             preview = o.getString("preview");
             previewSha256 = o.getString("preview_sha256").toLowerCase(Locale.ROOT);
+            previewAnim = o.has("preview_anim") ? o.getString("preview_anim") : null;
+            previewAnimSha256 = previewAnim == null ? null
+                    : o.getString("preview_anim_sha256").toLowerCase(Locale.ROOT);
+            foggMin = o.has("fogg") ? o.getString("fogg") : null;
+            if (foggMin != null && !foggMin.matches("\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}"))
+                throw new IOException("bad fogg version " + foggMin);
+            if (previewAnim != null && (!previewAnim.equals(id + "-" + version + ".webp")
+                    || !previewAnimSha256.matches("[0-9a-f]{64}")))
+                throw new IOException("bad animated preview " + previewAnim);
             if (!id.matches("[a-z0-9]+(-[a-z0-9]+)*")) throw new IOException("bad dial id " + id);
             if (!file.equals(id + "-" + version + ".bin")) throw new IOException("bad file name " + file);
             if (!preview.equals(id + "-" + version + ".png")) throw new IOException("bad preview name " + preview);
@@ -202,6 +215,16 @@ public final class DialStore {
     /** The dial's preview (PNG) from the store, checked against the index; cached by hash. */
     public static byte[] fetchPreview(Dial dial, File cacheDir) throws IOException {
         return fetch(dial.preview, dial.previewSha256 + ".png", MAX_PREVIEW, cacheDir, d -> checkPreview(dial, d));
+    }
+
+    /** The dial's animated preview (WebP), checked against the index; cached by hash. Null if it has none. */
+    public static byte[] fetchPreviewAnim(Dial dial, File cacheDir) throws IOException {
+        if (dial.previewAnim == null) return null;
+        return fetch(dial.previewAnim, dial.previewAnimSha256 + ".webp", MAX_PREVIEW, cacheDir, d -> {
+            if (!FoggPatch.hex(FoggPatch.sha256(d)).equals(dial.previewAnimSha256))
+                throw new IOException(dial.previewAnim + ": SHA-256 differs from the index");
+            return d;
+        });
     }
 
     private interface Check {

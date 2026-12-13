@@ -5098,6 +5098,7 @@ public class DialEditorActivity extends AppCompatActivity {
                         userDialsDir.mkdirs();
                     File savedFile = new File(userDialsDir, filename);
                     copyFile(outFile, savedFile);
+                    DialLibrary.markCreated(this, filename); // the Dials screen's Create tab
 
                     // Checked against the compiled file rather than the estimate
                     // that ran before compiling: this is the number that decides

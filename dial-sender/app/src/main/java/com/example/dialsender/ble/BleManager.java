@@ -853,10 +853,16 @@ public class BleManager {
         if (!isAutoConnectEnabled())
             return;
         registerAdapterStateReceiver();
-        targetAddress = address;
-        autoReconnect = true;
+        // A link or an attempt already under way keeps its target. connect() starts the foreground
+        // service, whose start calls this with the remembered watch: assigning first replaced the watch
+        // the user had just picked with the previous one, so switching watches never worked.
         if (isConnected || isReconnecting)
             return;
+        // A watch picked by the user and not verified yet (the loop paused, e.g. Bluetooth off) is kept;
+        // disconnect() clears the target, so only then does the remembered watch take over.
+        if (targetAddress == null)
+            targetAddress = address;
+        autoReconnect = true;
         setReconnecting(true);
     }
 

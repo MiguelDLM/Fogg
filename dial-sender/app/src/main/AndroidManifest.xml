@@ -101,10 +101,6 @@
             android:exported="false"/>
 
         <activity
-            android:name=".DialStoreActivity"
-            android:exported="false"/>
-
-        <activity
             android:name=".WatchCardsActivity"
             android:exported="false"/>
         <activity

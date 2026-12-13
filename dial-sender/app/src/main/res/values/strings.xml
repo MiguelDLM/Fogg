@@ -1594,4 +1594,20 @@ El dial queda guardado. Para bajarlo, reduce el área o los fotogramas de la ani
     <string name="open_dial_later">Más tarde</string>
     <string name="open_dial_not_connected">%1$s está en tus carátulas. Conecta el reloj y tócala para enviarla.</string>
     <string name="open_app_waiting">Instalando %1$s cuando el reloj responda…</string>
+    <string name="dials_tab_store">Tienda</string>
+    <string name="dials_tab_create">Crear</string>
+    <string name="dials_tab_file">Archivo</string>
+    <string name="dials_create_title">Nueva carátula</string>
+    <string name="dials_create_text">Elige un fondo y coloca hora, fecha, pasos, batería y pulso. Se guarda en tu biblioteca.</string>
+    <string name="dials_create_open">Abrir el editor</string>
+    <string name="dials_created_header">Creadas en el teléfono</string>
+    <string name="dials_created_empty">Aún no has creado carátulas.</string>
+    <string name="dials_file_title">Elegir un archivo .bin</string>
+    <string name="dials_file_text">Se comprueba que sea una carátula, se guarda abajo y se ofrece enviarla. También puedes compartir el archivo con Fogg desde otra app.</string>
+    <string name="dials_file_pick">Elegir archivo</string>
+    <string name="dials_library_header">Biblioteca · toca para enviar</string>
+    <string name="dials_library_empty">La biblioteca está vacía: descarga una carátula de la tienda o elige un archivo.</string>
+    <string name="dials_file_not_dial">%1$s no es una carátula del reloj</string>
+    <string name="dial_store_needs_fogg">Esta carátula tiene números inclinados que dibuja el firmware Fogg %1$s o posterior. En tu reloj saldrán en una fila. ¿Enviarla igual?</string>
+    <string name="dial_store_send_anyway">Enviar igual</string>
 </resources>

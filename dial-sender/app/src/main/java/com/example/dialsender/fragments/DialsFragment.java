@@ -40,9 +40,18 @@ import java.util.List;
 
 public class DialsFragment extends Fragment {
 
-    private RecyclerView dialsGrid;
+    private RecyclerView dialsGrid, createdGrid;
+    /** The whole library (File tab) and the dials made with the editor (Create tab). */
     private List<DialEntry> dialEntries = new ArrayList<>();
-    private DialAdapter dialAdapter;
+    private final List<DialEntry> createdEntries = new ArrayList<>();
+    private DialAdapter dialAdapter, createdAdapter;
+    private TextView txtLibraryEmpty, txtCreatedEmpty;
+    private View[] panes;
+    private com.google.android.material.tabs.TabLayout tabs;
+    private View btnStoreRefresh;
+    private com.example.dialsender.DialStorePane storePane;
+    static final int TAB_STORE = 0, TAB_CREATE = 1, TAB_FILE = 2;
+    private static int lastTab = TAB_STORE;
     private androidx.activity.result.ActivityResultLauncher<Intent> filePickerLauncher;
 
     private static class DialEntry {
@@ -86,33 +95,65 @@ public class DialsFragment extends Fragment {
         View view = inflater.inflate(R.layout.fragment_dials, container, false);
 
         dialsGrid = view.findViewById(R.id.dialsGrid);
-        dialsGrid.setLayoutManager(new GridLayoutManager(requireContext(), 1));
+        dialsGrid.setLayoutManager(new GridLayoutManager(requireContext(), 3));
+        createdGrid = view.findViewById(R.id.createdGrid);
+        createdGrid.setLayoutManager(new GridLayoutManager(requireContext(), 3));
+        txtLibraryEmpty = view.findViewById(R.id.txtLibraryEmpty);
+        txtCreatedEmpty = view.findViewById(R.id.txtCreatedEmpty);
 
         view.findViewById(R.id.btnCreateDial).setOnClickListener(v -> {
             Intent intent = new Intent(requireContext(), DialEditorActivity.class);
             startActivity(intent);
         });
 
-        view.findViewById(R.id.btnDialStore).setOnClickListener(v ->
-                startActivity(new Intent(requireContext(), com.example.dialsender.DialStoreActivity.class)));
+        view.findViewById(R.id.btnPickFile).setOnClickListener(v -> {
+            Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+            intent.setType("*/*");
+            filePickerLauncher.launch(intent);
+        });
 
-        if (view.findViewById(R.id.btnPickFile) != null) {
-            view.findViewById(R.id.btnPickFile).setOnClickListener(v -> {
-                Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
-                intent.setType("*/*");
-                filePickerLauncher.launch(intent);
-            });
-        }
+        storePane = new com.example.dialsender.DialStorePane(this, view, this::loadDials);
+        btnStoreRefresh = view.findViewById(R.id.btnStoreRefresh);
+        btnStoreRefresh.setOnClickListener(v -> storePane.load());
+
+        // Tabs: Store opens first (or the last tab used while the app runs).
+        panes = new View[] { view.findViewById(R.id.paneStore), view.findViewById(R.id.paneCreate),
+                view.findViewById(R.id.paneFile) };
+        tabs = view.findViewById(R.id.dialTabs);
+        tabs.addTab(tabs.newTab().setText(R.string.dials_tab_store).setIcon(R.drawable.ic_store));
+        tabs.addTab(tabs.newTab().setText(R.string.dials_tab_create).setIcon(R.drawable.ic_edit));
+        tabs.addTab(tabs.newTab().setText(R.string.dials_tab_file).setIcon(R.drawable.ic_folder));
+        tabs.addOnTabSelectedListener(new com.google.android.material.tabs.TabLayout.OnTabSelectedListener() {
+            @Override public void onTabSelected(com.google.android.material.tabs.TabLayout.Tab t) { showTab(t.getPosition()); }
+            @Override public void onTabUnselected(com.google.android.material.tabs.TabLayout.Tab t) {}
+            @Override public void onTabReselected(com.google.android.material.tabs.TabLayout.Tab t) {}
+        });
+        selectTab(lastTab);
 
         if (!Python.isStarted()) {
             Python.start(new AndroidPlatform(requireContext()));
         }
 
-        dialAdapter = new DialAdapter();
+        dialAdapter = new DialAdapter(dialEntries);
         dialsGrid.setAdapter(dialAdapter);
+        createdAdapter = new DialAdapter(createdEntries);
+        createdGrid.setAdapter(createdAdapter);
         loadDials();
 
         return view;
+    }
+
+    private void selectTab(int i) {
+        com.google.android.material.tabs.TabLayout.Tab t = tabs.getTabAt(i);
+        if (t != null && !t.isSelected()) t.select();
+        showTab(i);
+    }
+
+    private void showTab(int i) {
+        lastTab = i;
+        for (int k = 0; k < panes.length; k++) panes[k].setVisibility(k == i ? View.VISIBLE : View.GONE);
+        btnStoreRefresh.setVisibility(i == TAB_STORE ? View.VISIBLE : View.INVISIBLE);
+        if (i == TAB_STORE) storePane.loadOnce();
     }
 
     @Override
@@ -131,36 +172,57 @@ public class DialsFragment extends Fragment {
         if (path == null) return;
         a.remove(com.example.dialsender.OpenFileActivity.EXTRA_PATH);
         String name = a.getString(com.example.dialsender.OpenFileActivity.EXTRA_NAME, "dial.bin");
-        String base = name.replaceAll("(?i)\\.(bin|dial)$", "").replaceAll("[^\\p{L}\\p{N} ._-]", "_").trim();
-        if (base.isEmpty() || base.startsWith(".")) base = "dial_" + System.currentTimeMillis();
+        selectTab(TAB_FILE);
         try {
-            File dir = new File(requireActivity().getFilesDir(), "user_dials");
-            dir.mkdirs();
-            File dest = new File(dir, base + ".bin");
-            for (int i = 2; dest.exists(); i++) dest = new File(dir, base + " (" + i + ").bin");
-            copyFile(new File(path), dest);
-            new File(path).delete();
-            loadDials();
-            DialEntry entry = new DialEntry(dest.getName(), dest.length(), false);
-            entry.path = dest.getAbsolutePath();
-            String shown = dest.getName().replace(".bin", "");
-            if (!com.example.dialsender.ble.BleManager.getInstance(requireContext()).isSessionReady()) {
-                new AlertDialog.Builder(requireContext())
-                        .setTitle(R.string.open_dial_title)
-                        .setMessage(getString(R.string.open_dial_not_connected, shown))
-                        .setPositiveButton(android.R.string.ok, null)
-                        .show();
-                return;
-            }
-            new AlertDialog.Builder(requireContext())
-                    .setTitle(R.string.open_dial_title)
-                    .setMessage(getString(R.string.open_dial_saved, shown))
-                    .setPositiveButton(R.string.open_dial_send, (d, w) -> sendDial(entry))
-                    .setNegativeButton(R.string.open_dial_later, null)
-                    .show();
+            File f = new File(path);
+            byte[] d = java.nio.file.Files.readAllBytes(f.toPath());
+            f.delete();
+            keepAndOffer(d, name);
         } catch (Exception e) {
             Toast.makeText(requireContext(), "Error: " + e.getMessage(), Toast.LENGTH_LONG).show();
         }
+    }
+
+    /**
+     * A dial from outside (picked in the File tab, or shared to Fogg): checked to be a dial, kept in the
+     * library under its own name (never over another), then offered for sending.
+     */
+    private void keepAndOffer(byte[] d, String name) throws java.io.IOException {
+        if (com.example.dialsender.ble.DialStore.headerProblem(d) != null) {
+            new AlertDialog.Builder(requireContext())
+                    .setTitle(R.string.open_dial_title)
+                    .setMessage(getString(R.string.dials_file_not_dial, name))
+                    .setPositiveButton(android.R.string.ok, null)
+                    .show();
+            return;
+        }
+        String base = name.replaceAll("(?i)\\.(bin|dial)$", "").replaceAll("[^\\p{L}\\p{N} ._-]", "_").trim();
+        if (base.isEmpty() || base.startsWith(".")) base = "dial_" + System.currentTimeMillis();
+        File dir = new File(requireActivity().getFilesDir(), "user_dials");
+        dir.mkdirs();
+        File dest = new File(dir, base + ".bin");
+        for (int i = 2; dest.exists(); i++) dest = new File(dir, base + " (" + i + ").bin");
+        try (FileOutputStream out = new FileOutputStream(dest)) {
+            out.write(d);
+        }
+        loadDials();
+        DialEntry entry = new DialEntry(dest.getName(), dest.length(), false);
+        entry.path = dest.getAbsolutePath();
+        String shown = dest.getName().replace(".bin", "");
+        if (!BleManager.getInstance(requireContext()).isSessionReady()) {
+            new AlertDialog.Builder(requireContext())
+                    .setTitle(R.string.open_dial_title)
+                    .setMessage(getString(R.string.open_dial_not_connected, shown))
+                    .setPositiveButton(android.R.string.ok, null)
+                    .show();
+            return;
+        }
+        new AlertDialog.Builder(requireContext())
+                .setTitle(R.string.open_dial_title)
+                .setMessage(getString(R.string.open_dial_saved, shown))
+                .setPositiveButton(R.string.open_dial_send, (x, w) -> sendDial(entry))
+                .setNegativeButton(R.string.open_dial_later, null)
+                .show();
     }
 
     @Override
@@ -205,7 +267,14 @@ public class DialsFragment extends Fragment {
             }
         }
 
+        createdEntries.clear();
+        for (DialEntry e : dialEntries)
+            if (!e.isPreset && com.example.dialsender.DialLibrary.isCreated(requireContext(), e.name))
+                createdEntries.add(e);
         dialAdapter.notifyDataSetChanged();
+        createdAdapter.notifyDataSetChanged();
+        txtLibraryEmpty.setVisibility(dialEntries.isEmpty() ? View.VISIBLE : View.GONE);
+        txtCreatedEmpty.setVisibility(createdEntries.isEmpty() ? View.VISIBLE : View.GONE);
         extractThumbnailsAsync();
     }
 
@@ -259,7 +328,10 @@ public class DialsFragment extends Fragment {
             }
 
             if (isAdded()) {
-                requireActivity().runOnUiThread(() -> dialAdapter.notifyDataSetChanged());
+                requireActivity().runOnUiThread(() -> {
+                    dialAdapter.notifyDataSetChanged();
+                    createdAdapter.notifyDataSetChanged();
+                });
             }
         }).start();
     }
@@ -370,135 +442,38 @@ public class DialsFragment extends Fragment {
         }
     }
 
+    /** File tab: the picked file, checked to be a dial, kept and offered for sending. */
     private void sendDialFromUri(android.net.Uri uri) {
-        try {
-            java.io.InputStream is = requireContext().getContentResolver().openInputStream(uri);
-            if (is == null)
-                return;
-            java.io.ByteArrayOutputStream byteBuffer = new java.io.ByteArrayOutputStream();
-            byte[] buffer = new byte[4096];
-            int len;
-            while ((len = is.read(buffer)) != -1)
-                byteBuffer.write(buffer, 0, len);
-            is.close();
-            byte[] fileBytesToSend = byteBuffer.toByteArray();
-
-            // ── Persist the dial so it appears in the library ──────────────
-            String rawName = null;
-            String uriPath = uri.getLastPathSegment();
-            if (uriPath != null) {
-                int slash = uriPath.lastIndexOf('/');
-                rawName = slash >= 0 ? uriPath.substring(slash + 1) : uriPath;
+        try (InputStream is = requireContext().getContentResolver().openInputStream(uri)) {
+            if (is == null) return;
+            java.io.ByteArrayOutputStream buf = new java.io.ByteArrayOutputStream();
+            byte[] b = new byte[64 * 1024];
+            int n;
+            while ((n = is.read(b)) != -1) {
+                buf.write(b, 0, n);
+                if (buf.size() > com.example.dialsender.ble.DialStore.SLOT) {
+                    // Larger than the watch's dial slot: not a dial, whatever it is.
+                    keepAndOffer(new byte[0], displayName(uri));
+                    return;
+                }
             }
-            if (rawName == null || rawName.isEmpty())
-                rawName = "dial_" + System.currentTimeMillis() + ".bin";
-            if (!rawName.toLowerCase().endsWith(".bin"))
-                rawName = rawName + ".bin";
-            rawName = rawName.replaceAll("[^a-zA-Z0-9_\\-.]", "_");
-            File userDialsDir = new File(requireActivity().getFilesDir(), "user_dials");
-            if (!userDialsDir.exists())
-                userDialsDir.mkdirs();
-            File savedFile = new File(userDialsDir, rawName);
-            // If a file with the same name already exists, skip overwriting but still send.
-            if (!savedFile.exists()) {
-                try (java.io.FileOutputStream fos = new java.io.FileOutputStream(savedFile)) {
-                    fos.write(fileBytesToSend);
-                }
-                loadDials(); // refresh the grid to show the newly saved dial
-            }
-            // ────────────────────────────────────────────────────────────────
-
-            com.example.dialsender.ble.BleManager bleManager = com.example.dialsender.ble.BleManager
-                    .getInstance(requireContext());
-
-            android.widget.ProgressBar progressBar = new android.widget.ProgressBar(
-                    requireContext(), null, android.R.attr.progressBarStyleHorizontal);
-            progressBar.setMax(100);
-            progressBar.setProgress(0);
-            int dp16 = (int) (16 * getResources().getDisplayMetrics().density);
-            progressBar.setPadding(dp16, dp16, dp16, 0);
-
-            android.widget.TextView msgView = new android.widget.TextView(requireContext());
-            msgView.setText(getString(R.string.waiting));
-            msgView.setPadding(dp16, dp16 / 2, dp16, dp16);
-
-            android.widget.LinearLayout layout = new android.widget.LinearLayout(requireContext());
-            layout.setOrientation(android.widget.LinearLayout.VERTICAL);
-            layout.addView(progressBar);
-            layout.addView(msgView);
-
-            final boolean[] done = {false};
-            // Boxed so the cancel lambda below, declared before the listener
-            // itself exists, can still unsubscribe it.
-            final com.example.dialsender.ble.BleManager.BleStateListener[] xferListener =
-                    new com.example.dialsender.ble.BleManager.BleStateListener[1];
-
-            androidx.appcompat.app.AlertDialog transferDialog = new AlertDialog.Builder(requireContext())
-                    .setTitle(getString(R.string.transfer))
-                    .setView(layout)
-                    .setNegativeButton(R.string.cancel, (d, w) -> {
-                        done[0] = true;
-                        bleManager.cancelTransfer();
-                        if (xferListener[0] != null)
-                            bleManager.removeListener(xferListener[0]);
-                    })
-                    .setCancelable(false)
-                    .create();
-            transferDialog.show();
-
-            xferListener[0] = new com.example.dialsender.ble.BleManager.BleStateListener() {
-                @Override
-                public void onConnectionStateChange(boolean connected, boolean sessionReady) {
-                }
-
-                @Override
-                public void onHealthDataReceived(String keyName, byte[] payload) {
-                }
-
-                @Override
-                public void onHealthSyncComplete() {
-                }
-
-                @Override
-                public void onTransferProgress(int percent, long bytesTransferred, long totalBytes) {
-                    if (done[0]) return;
-                    progressBar.setProgress(percent);
-                    msgView.setText(bytesTransferred + " / " + totalBytes + " bytes");
-                }
-
-                @Override
-                public void onTransferComplete() {
-                    if (done[0]) return;
-                    done[0] = true;
-                    bleManager.removeListener(xferListener[0]);
-                    transferDialog.dismiss();
-                    if (isAdded()) {
-                        Toast.makeText(requireContext(), R.string.dial_sent_ok, Toast.LENGTH_LONG).show();
-                    }
-                }
-
-                @Override
-                public void onTransferFailed(String reason) {
-                    if (done[0]) return;
-                    done[0] = true;
-                    bleManager.removeListener(xferListener[0]);
-                    transferDialog.dismiss();
-                    if (isAdded()) {
-                        Toast.makeText(requireContext(), getString(R.string.transfer_failed, reason), Toast.LENGTH_LONG).show();
-                    }
-                }
-
-                @Override
-                public void onLogUpdated() {
-                }
-            };
-            bleManager.addListener(xferListener[0]);
-
-            bleManager.startFileTransfer(fileBytesToSend);
-
+            keepAndOffer(buf.toByteArray(), displayName(uri));
         } catch (Exception e) {
             Toast.makeText(requireContext(), getString(R.string.dial_send_error, e.getMessage()), Toast.LENGTH_SHORT).show();
         }
+    }
+
+    private String displayName(android.net.Uri uri) {
+        String n = null;
+        try (android.database.Cursor c = requireContext().getContentResolver().query(uri,
+                new String[] { android.provider.OpenableColumns.DISPLAY_NAME }, null, null, null)) {
+            if (c != null && c.moveToFirst() && !c.isNull(0)) n = c.getString(0);
+        } catch (Exception ignored) {
+        }
+        if (n == null) n = uri.getLastPathSegment();
+        if (n == null) return "dial.bin";
+        int slash = n.lastIndexOf('/');
+        return slash >= 0 ? n.substring(slash + 1) : n;
     }
 
     private void editDial(DialEntry entry) {
@@ -590,10 +565,10 @@ public class DialsFragment extends Fragment {
                         if (oldThumb.exists())
                             oldThumb.renameTo(newThumb);
 
+                        com.example.dialsender.DialLibrary.renamed(requireContext(), entry.name, newName);
                         entry.name = newName;
                         entry.path = newFile.getAbsolutePath();
-                        int row = dialEntries.indexOf(entry);
-                        if (row >= 0) dialAdapter.notifyItemChanged(row);
+                        loadDials();
                         Toast.makeText(requireContext(), R.string.dial_renamed, Toast.LENGTH_SHORT).show();
                     }
                 })
@@ -619,13 +594,8 @@ public class DialsFragment extends Fragment {
                             "preview_" + entry.name.replace(".bin", ".png"));
                     thumbFile.delete();
 
-                    // Located now rather than when the menu opened, so the right
-                    // row goes even after an earlier delete shifted the list.
-                    int row = dialEntries.indexOf(entry);
-                    if (row >= 0) {
-                        dialEntries.remove(row);
-                        dialAdapter.notifyItemRemoved(row);
-                    }
+                    com.example.dialsender.DialLibrary.removed(requireContext(), entry.name);
+                    loadDials();
                     Toast.makeText(requireContext(), R.string.dial_deleted, Toast.LENGTH_SHORT).show();
                 })
                 .setNegativeButton(R.string.cancel, null)
@@ -697,27 +667,28 @@ public class DialsFragment extends Fragment {
     // --------- Adapter ---------
 
     private class DialAdapter extends RecyclerView.Adapter<DialAdapter.VH> {
+        private final List<DialEntry> items;
+
+        DialAdapter(List<DialEntry> items) {
+            this.items = items;
+        }
+
         @NonNull
         @Override
         public VH onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
             View v = LayoutInflater.from(parent.getContext())
-                    .inflate(R.layout.item_dial, parent, false);
+                    .inflate(R.layout.item_dial_tile, parent, false);
             return new VH(v);
         }
 
         @Override
         public void onBindViewHolder(@NonNull VH holder, int position) {
-            DialEntry entry = dialEntries.get(position);
+            DialEntry entry = items.get(position);
             holder.txtName.setText(entry.name.replace(".bin", ""));
             String sizeStr = entry.size > 1024
                     ? String.format("%.1f KB", entry.size / 1024.0)
                     : entry.size + " bytes";
             holder.txtSize.setText(sizeStr);
-            holder.txtSource.setText(entry.isPreset ? getString(R.string.preset) : getString(R.string.custom));
-            com.example.dialsender.theme.ThemeManager.AppTheme theme =
-                    com.example.dialsender.theme.ThemeManager.getTheme(requireContext());
-            holder.txtSource.setTextColor(
-                    entry.isPreset ? theme.accentPrimary : theme.accentSecondary);
 
             if (entry.thumb != null) {
                 holder.imgThumb.setImageBitmap(entry.thumb);
@@ -739,19 +710,18 @@ public class DialsFragment extends Fragment {
 
         @Override
         public int getItemCount() {
-            return dialEntries.size();
+            return items.size();
         }
 
         class VH extends RecyclerView.ViewHolder {
             android.widget.ImageView imgThumb;
-            TextView txtName, txtSize, txtSource;
+            TextView txtName, txtSize;
 
             VH(View v) {
                 super(v);
                 imgThumb = v.findViewById(R.id.imgDialThumb);
                 txtName = v.findViewById(R.id.txtDialName);
                 txtSize = v.findViewById(R.id.txtDialSize);
-                txtSource = v.findViewById(R.id.txtDialSource);
             }
         }
     }

@@ -1594,4 +1594,20 @@ The dial is saved either way. To bring it down, shrink the animation\'s area or 
     <string name="open_dial_later">Later</string>
     <string name="open_dial_not_connected">%1$s is in your dials. Connect the watch and tap it to send it.</string>
     <string name="open_app_waiting">Installing %1$s once the watch answers…</string>
+    <string name="dials_tab_store">Store</string>
+    <string name="dials_tab_create">Create</string>
+    <string name="dials_tab_file">File</string>
+    <string name="dials_create_title">New dial</string>
+    <string name="dials_create_text">Pick a background and place the time, date, steps, battery and pulse. It is kept in your library.</string>
+    <string name="dials_create_open">Open the editor</string>
+    <string name="dials_created_header">Made on this phone</string>
+    <string name="dials_created_empty">You have not made any dials yet.</string>
+    <string name="dials_file_title">Pick a .bin file</string>
+    <string name="dials_file_text">It is checked to be a dial, kept below and offered for sending. You can also share the file to Fogg from another app.</string>
+    <string name="dials_file_pick">Pick a file</string>
+    <string name="dials_library_header">Library · tap to send</string>
+    <string name="dials_library_empty">The library is empty: download a dial from the store or pick a file.</string>
+    <string name="dials_file_not_dial">%1$s is not a watch dial</string>
+    <string name="dial_store_needs_fogg">This dial has inclined numbers that Fogg firmware %1$s or later draws. On your watch they will show in one row. Send it anyway?</string>
+    <string name="dial_store_send_anyway">Send anyway</string>
 </resources>

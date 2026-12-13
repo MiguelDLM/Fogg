@@ -126,4 +126,28 @@ public class DialStoreTest {
         assertNotNull(DialStore.headerProblem(b));
         assertNotNull(DialStore.headerProblem(new byte[DialStore.SLOT + 1]));
     }
+
+    @Test
+    public void the_animated_preview_is_optional_and_named_by_id_and_version() throws Exception {
+        String h = "0".repeat(64);
+        String base = "{\"id\":\"a-b\",\"name\":\"A\",\"version\":2,\"screen\":466,\"file\":\"a-b-2.bin\","
+                + "\"size\":100,\"sha256\":\"" + h + "\",\"preview\":\"a-b-2.png\",\"preview_sha256\":\"" + h + "\"";
+        assertNull(new DialStore.Dial(new org.json.JSONObject(base + "}")).previewAnim);
+        DialStore.Dial d = new DialStore.Dial(new org.json.JSONObject(
+                base + ",\"preview_anim\":\"a-b-2.webp\",\"preview_anim_sha256\":\"" + h + "\"}"));
+        assertEquals("a-b-2.webp", d.previewAnim);
+        assertNull(d.foggMin);
+        assertEquals("1.1.0", new DialStore.Dial(new org.json.JSONObject(base + ",\"fogg\":\"1.1.0\"}")).foggMin);
+        try {
+            new DialStore.Dial(new org.json.JSONObject(base + ",\"fogg\":\"new\"}"));
+            fail("a malformed Fogg version was accepted");
+        } catch (IOException expected) {
+        }
+        try {
+            new DialStore.Dial(new org.json.JSONObject(
+                    base + ",\"preview_anim\":\"../x.webp\",\"preview_anim_sha256\":\"" + h + "\"}"));
+            fail("a preview outside the dial's own name was accepted");
+        } catch (IOException expected) {
+        }
+    }
 }
