@@ -142,7 +142,7 @@ def main():
 
     # Battery % and steps along their gauges, where the design prints them (r = 612 px of the design),
     # reading in the direction of the curved label. Anchored on the first digit, next to the label
-    # (139.5 and 27.5 degrees), so longer values grow away from it. On a Fogg firmware the dial-slant
+    # (139.5 and 27.5 degrees), so longer values grow away from it. On a Fogg firmware the dial-ext
     # mod lays the digits along that line; a stock firmware shows the same turned digits side by side.
     cap_g, pitch = 13, 10.5
     for type_, chars, ang, deg, name in (("BLK_BATTP", digits + ["%"], 139.5, 46.0, "batt_pct"),

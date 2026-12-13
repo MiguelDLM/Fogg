@@ -1608,6 +1608,6 @@ The dial is saved either way. To bring it down, shrink the animation\'s area or 
     <string name="dials_library_header">Library · tap to send</string>
     <string name="dials_library_empty">The library is empty: download a dial from the store or pick a file.</string>
     <string name="dials_file_not_dial">%1$s is not a watch dial</string>
-    <string name="dial_store_needs_fogg">This dial has inclined numbers that Fogg firmware %1$s or later draws. On your watch they will show in one row. Send it anyway?</string>
+    <string name="dial_store_needs_fogg">Part of this dial (inclined numbers, a second time zone) needs Fogg firmware %1$s or later. On your watch it will show without it. Send it anyway?</string>
     <string name="dial_store_send_anyway">Send anyway</string>
 </resources>

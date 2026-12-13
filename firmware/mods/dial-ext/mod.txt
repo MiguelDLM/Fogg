@@ -1,0 +1,5 @@
+name    Extensiones de la esfera personalizada
+target  thunder_v006
+source  main.c
+# Engancha el dibujo de la esfera .bin: números inclinados y segunda zona horaria.
+hook    dial_draw on_dial_draw

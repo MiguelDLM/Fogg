@@ -34,7 +34,7 @@ TARGETS = {
     },
 }
 
-MODS = ["mem-read", "static-image", "app-host", "menu", "cards", "dial-slant"]
+MODS = ["mem-read", "static-image", "app-host", "menu", "cards", "dial-ext"]
 VARIANTS = {
     # name: (code the watch announces in 07FE, languages). Code 0 is a hand-built firmware.
     # Every language that fits next to the mods (JP, ZH, AR, TH are dropped).

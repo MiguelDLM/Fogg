@@ -226,8 +226,9 @@ public class DialStorePane {
     }
 
     /**
-     * Whether the watch draws this dial as designed. A dial with inclined numbers needs the Fogg firmware
-     * that has dial-slant; a stock or older one shows those numbers in one row. A hand-built Fogg
+     * Whether the watch draws this dial as designed. A dial with inclined numbers or a second time zone
+     * needs the Fogg firmware whose dial-ext draws them (the index's foggMin); a stock or older one
+     * shows the numbers in one row and leaves the second zone out. A hand-built Fogg
      * firmware does not say which mods it has: given the benefit of the doubt.
      */
     private boolean watchDraws(DialStore.Dial d) {

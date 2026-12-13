@@ -100,14 +100,43 @@ frames = slant_frames(cap_frames(chars, FONT, cap, w, h, INK), deg)   # glyphs t
 dial.add("BLK_BATTP", frames, ax, ay, "batt_pct", alnx=1 | 16, ctx=dx, cty=dy)
 ```
 
-- Only steps, pulse, calories and battery % (`SLANT_TYPES`). The `dial-slant` mod of the Fogg
+- Only steps, pulse, calories and battery % (`SLANT_TYPES`). The `dial-ext` mod of the Fogg
   firmware draws glyph `i` at `anchor + (i − k) × (ctx, cty)`.
 - `alnx` picks `k`: first glyph (1, left), middle (2) or last (4); add 16 to anchor at mid-height.
   Anchor the first glyph next to a label so longer values grow away from it (Tour Vehicle).
 - A stock firmware shows the same turned glyphs side by side, one frame width apart. The dial still
   works, but it looks best on Fogg firmware.
-- `render.py` adds `mods=dial-slant` by itself for such a dial, and the emulator then runs 92 s
+- `render.py` adds `mods=dial-ext` by itself for such a dial, and the emulator then runs 92 s
   before drawing, past the mod's quiet period after boot.
+
+**Second time zone (Fogg firmware 1.2.0).** A dial can show the time of the **first city of the
+watch's world clock** (the user adds it in the app: World clock). There is no choice of city in the
+dial: it is always that one. A stock or older firmware draws none of these elements, so put nothing
+in the background that only makes sense with them (a label such as "TOKYO" is the name element's
+job).
+
+| Type | Frames | Behaviour |
+|---|---|---|
+| `BLK_ZONEH` | 10 | [E/T] The city's hour, two digits with a leading zero, in the watch's 12/24 h. |
+| `BLK_ZONEM` | 10 | [E/T] The city's minutes. |
+| `BLK_ZONEAP` | 2 | [E/T] 0 = AM, 1 = PM; not drawn in 24 h mode, like `BLK_AMPM`. |
+| `BLK_ZONED` | 3 | [E/T] The city's day against yours: 0 = the day before, 1 = the same day, 2 = the day after ("-1", "", "+1"). |
+| `BLK_ZONEN` | 1 | [E/T] The city's name, in the watch's **system font** (one size: capitals 26 px, line 51 px; no colour but one, no styling). Add it with `dial.zone_name(x, cap_y, w, color, alnx=10)`. |
+
+```python
+small = cap_frames(digits, FONT, 34, 28, 44, ORANGE)
+dial.add("BLK_ZONEH", small, 170, 260, "zone_hour")      # same placement rules as BLK_HOUR
+dial.add("BLK_ZONEM", small, 240, 260, "zone_min")
+dial.add("BLK_ZONED", cap_frames(["-1", "", "+1"], FONT, 14, 24, 20, ORANGE), 300, 262, "zone_day")
+dial.zone_name(233, 322, 220, ORANGE, alnx=10)           # centred at x 233, capitals from y 322
+```
+
+- Nothing of the second zone shows while the world clock has no city, nor in the first 90 s after
+  the watch starts (the mod's quiet period).
+- `render.py` adds `mods=dial-ext` and a city by itself: `tz=4` (the watch at UTC+1) and
+  `zone=36:Tokyo` (UTC+9). Check other cases with `zone=-20:New York`, `h12=0`, `time=…`.
+- `store.py` marks such a dial `"fogg": "1.2.0"`, and the app warns before sending it to an older
+  watch.
 
 ## 4. From a flat design to layers
 

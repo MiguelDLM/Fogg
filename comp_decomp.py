@@ -115,6 +115,12 @@ BLOCK_TYPE_NAMES = {
     0x28: ("hour_hi", "Hours high digit"),
     0x29: ("minute_hi", "Minutes high digit"),
     0x2A: ("minute_lo", "Minutes low digit"),
+    # Fogg firmware (mod dial-ext): second time zone, the first world-clock city. Stock draws nothing.
+    0x30: ("zone_hour", "Second zone hours"),
+    0x31: ("zone_min", "Second zone minutes"),
+    0x32: ("zone_ampm", "Second zone AM/PM"),
+    0x33: ("zone_day", "Second zone day (before / same / after)"),
+    0x34: ("zone_name", "Second zone city name"),
 }
 
 
@@ -1599,6 +1605,8 @@ def compile_dial(input_dir: str, output_file: Optional[str] = None) -> bool:
         'BLK_HOURH': 0x28, 'BLK_HOUR_HI': 0x28,
         'BLK_MINH': 0x29, 'BLK_MINUTE_HI': 0x29,
         'BLK_MINL': 0x2A, 'BLK_MINUTE_LO': 0x2A,
+        # Fogg firmware (mod dial-ext): second time zone
+        'BLK_ZONEH': 0x30, 'BLK_ZONEM': 0x31, 'BLK_ZONEAP': 0x32, 'BLK_ZONED': 0x33, 'BLK_ZONEN': 0x34,
         # Unknown types (empty in XDA tool - now identified as progress bars)
         'BLK_UNKNOWN': 0x1E,
         'BLK_UNKNOWN2': 0x20,

@@ -55,6 +55,12 @@ FRAMES = {
     "BLK_ANIM": tuple(range(2, MAX_FRAMES + 1)),
     "BLK_BIGYO": (1,),
     "BLK_ARMH": (1,), "BLK_ARMM": (1,), "BLK_ARMS": (1,),
+    # Fogg firmware (dial-ext mod), second time zone = the first city of the watch's world clock.
+    # A stock firmware draws none of them. See "Second time zone" below.
+    "BLK_ZONEH": (10,), "BLK_ZONEM": (10,),   # 2 digits, leading 0; hour follows 12 / 24 h
+    "BLK_ZONEAP": (2,),           # 0 = AM, 1 = PM; not drawn in 24 h mode
+    "BLK_ZONED": (3,),            # the city's day: 0 = the day before yours, 1 = same day, 2 = day after
+    "BLK_ZONEN": (1,),            # the city's name, system font, in the frame's box (Dial.zone_name)
 }
 
 
@@ -96,6 +102,19 @@ class Dial:
         self.blocks.append(dict(type=type_, frms=len(frames), fname=fname, colsp="RGBA" if rgba else "RGB",
                                 width=w, height=h, posx=int(x), posy=int(y), alnx=alnx, comp=comp,
                                 ctx=int(ctx) & 0xFF, cty=int(cty) & 0xFF))
+
+    def zone_name(self, x, cap_y, w, color, name="zone_name", alnx=9):
+        """The second zone's city name (BLK_ZONEN), drawn by the dial-ext mod in the watch's system
+        font, which has one size: capitals 26 px tall, a 51 px line [E]. `cap_y` is the top of the
+        capitals; descenders reach about cap_y + 34. `x` and `alnx` (9 left, 10 centre, 12 right) place
+        the text horizontally in a `w` px wide box; longer names are cut at its edges. `color` is RGB;
+        it travels as RGB565 in ctx / cty. Nothing of the frame itself is drawn."""
+        if alnx not in (9, 10, 12):
+            raise ValueError(f"{name}: alnx 9, 10 or 12 (the box's top is fixed by cap_y)")
+        r, g, b = color
+        c = (r >> 3) << 11 | (g >> 2) << 5 | b >> 3
+        self.add("BLK_ZONEN", np.zeros((ZONE_LINE, w, 3)), x, cap_y - ZONE_CAP_TOP, name, alnx=alnx,
+                 ctx=c & 0xFF, cty=c >> 8)
 
     def finish(self):
         """Preview first, checks, dial_desc.json, compile. Returns the path of build/dial.bin."""
@@ -441,9 +460,11 @@ class Slot:
 
 # ------------------------------------------------------------------ inclined numbers (Fogg firmware)
 
-# Number elements that the Fogg firmware's dial-slant mod can draw along a line: steps, pulse,
+# Number elements that the Fogg firmware's dial-ext mod can draw along a line: steps, pulse,
 # calories, battery %. Give them ctx / cty = the step from one digit to the next (signed px).
 SLANT_TYPES = ("BLK_STEPS", "BLK_PULS", "BLK_CALOR", "BLK_BATTP")
+ZONE_LINE, ZONE_CAP_TOP = 51, 12   # the system font: line height, capitals' top below the box's top [E]
+ZONE_TYPES = ("BLK_ZONEH", "BLK_ZONEM", "BLK_ZONEAP", "BLK_ZONED", "BLK_ZONEN")
 ALN_CENTRE = 2 | 16       # anchor = centre of the middle glyph (FW_HCENTER | FW_VCENTER)
 
 

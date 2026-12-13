@@ -5,9 +5,11 @@
 
 DIAL_DIR is a dial of dial-store/dials/ (its build/dial.bin is drawn; run its build.py first) or a
 .bin file. Keys set the watch state: time=YYYY-MM-DDTHH:MM:SS steps=N hr=N batt=N h12=0|1 conn=0|1
-ticks=MS (run the firmware MS ms first, to see other animation frames), mods=a,b (build these
+ticks=MS (run the firmware MS ms first, to see other animation frames), tz=Q (the watch's UTC
+offset in quarter-hours, default 4), zone=Q:Name (the first world-clock city, default 36:Tokyo),
+mods=a,b (build these
 firmware/mods into the firmware first). A dial with inclined numbers (ctx / cty on a number element)
-gets mods=dial-slant automatically, so it is drawn as on a Fogg firmware.
+or a second time zone gets mods=dial-ext automatically, so it is drawn as on a Fogg firmware.
 
 --preview also writes DIAL_DIR/preview.png (280 x 280, cut to the round screen) from the render
 and rebuilds the dial so the .bin carries it. Default state for a preview: 10:08:36, 6 420 steps,
@@ -71,12 +73,14 @@ def main():
     if not os.path.exists(EXE):
         subprocess.run(["cargo", "build", "--release", "-p", "jlufw-emu", "--example", "dial_render"],
                        cwd=CUSTOMIZER, check=True)
-    # A dial with inclined numbers is drawn as on a Fogg firmware: with the dial-slant mod.
+    # A dial with inclined numbers or a second time zone is drawn as on a Fogg firmware: with the
+    # dial-ext mod.
     desc = os.path.join(os.path.dirname(dial_bin), "dial_desc.json")
     if os.path.exists(desc) and not any(k.startswith("mods=") for k in state):
         slant = {"BLK_STEPS", "BLK_PULS", "BLK_CALOR", "BLK_BATTP"}
-        if any(b["type"] in slant and (b["ctx"] or b["cty"]) for b in json.load(open(desc))["blocks"]):
-            state = state + ["mods=dial-slant"]
+        blocks = json.load(open(desc))["blocks"]
+        if any(b["type"] in slant and (b["ctx"] or b["cty"]) or b["type"].startswith("BLK_ZONE") for b in blocks):
+            state = state + ["mods=dial-ext"]
     subprocess.run([EXE, tc, ufw, packs, dial_bin, out] + state, check=True)
     print(f"render: {out}")
 
