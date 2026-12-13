@@ -10,13 +10,16 @@ OUT_DIR gets:
     index.json.sig      ECDSA P-256 / SHA-256 signature of index.json, DER (only with --key)
     <id>-<version>.bin  each dial
     <id>-<version>.png  its 280 x 280 preview
+    <id>-<version>.webp the same preview animated, for dials with an animation (BLK_ANIM / ANIMPART)
 
 index.json:
     {"format": 1, "kind": "dials", "serial": N, "dials": [
         {"id": "time-circuits", "name": "Time Circuits", "version": 1, "author": "...",
          "screen": 466, "about": "...", "about_es": "...",
          "file": "time-circuits-1.bin", "size": 852228, "sha256": "...",
-         "preview": "time-circuits-1.png", "preview_sha256": "..."}, ...]}
+         "preview": "time-circuits-1.png", "preview_sha256": "...",
+         "preview_anim": "time-circuits-1.webp", "preview_anim_sha256": "..."}, ...]}
+    preview_anim / preview_anim_sha256 are present only for animated dials.
 
 Each dial directory holds dial.txt (id, name, version, author, screen, about, about_es), build.py
 (writes build/dial.bin) and preview.png. The build stops on: a dial.txt key missing, an id that is
@@ -29,11 +32,14 @@ served as the other. The phone (ble/DialStore.java) checks the signature, refuse
 than the last one it accepted, and checks every file against its sha256.
 """
 import hashlib
+import io
 import json
+import math
 import re
 import struct
 import subprocess
 import sys
+import tempfile
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -74,6 +80,45 @@ def check_bin(name, b):
     pl, n = struct.unpack_from("<H", b, 0)[0], b[2]
     if 4 + n * 20 + pl * 4 > len(b):
         fail(f"{name}: truncated")
+
+
+def anim_preview(bin_path, preview_png):
+    """preview.png (the dial as drawn, every animation on frame 0, which the background matches) with each
+    animation's frames pasted over it in turn, scaled to the preview: an animated WebP, or None."""
+    sys.path.insert(0, str(TOOLS.parent.parent))
+    import comp_decomp
+    from PIL import Image
+    with tempfile.TemporaryDirectory() as t:
+        if not comp_decomp.extract_dial(str(bin_path), t):
+            fail(f"{bin_path}: cannot be decompiled for the animated preview")
+        blocks = json.loads(Path(t, "dial_desc.json").read_text())["blocks"]
+        anims = [b for b in blocks if b["type"] in ("BLK_ANIM", "BLK_ANIMPART") and b["frms"] > 1]
+        if not anims:
+            return None
+        base = Image.open(io.BytesIO(preview_png)).convert("RGB")
+        k = base.size[0] / 466
+        step = min(max(b["ctx"], 1) for b in anims)                     # 20 ms units
+        n = 1
+        for b in anims:
+            n = n * (b["frms"] * max(b["ctx"], 1) // step) // math.gcd(n, b["frms"] * max(b["ctx"], 1) // step)
+        n = min(n, 96)
+        strips = [(b, Image.open(Path(t, b["fname"])).convert("RGBA")) for b in anims]
+        frames = []
+        for i in range(n):
+            f = base.copy()
+            for b, strip in strips:
+                j = (i * step // max(b["ctx"], 1)) % b["frms"]
+                w, h = b["width"], b["height"]
+                cell = strip.crop((0, j * h, w, (j + 1) * h))
+                x0, y0 = round(b["posx"] * k), round(b["posy"] * k)
+                x1, y1 = round((b["posx"] + w) * k), round((b["posy"] + h) * k)
+                cell = cell.resize((x1 - x0, y1 - y0), Image.LANCZOS)
+                f.paste(cell, (x0, y0), cell)
+            frames.append(f)
+        out = io.BytesIO()
+        frames[0].save(out, "WEBP", save_all=True, append_images=frames[1:], duration=step * 20, loop=0,
+                       quality=88, method=6)
+        return out.getvalue()
 
 
 def previous(src):
@@ -120,6 +165,11 @@ def main():
         e["preview_sha256"] = hashlib.sha256(p).hexdigest()
         (out / e["file"]).write_bytes(b)
         (out / e["preview"]).write_bytes(p)
+        a = anim_preview(d / "build" / "dial.bin", p)
+        if a:
+            e["preview_anim"] = f"{m['id']}-{m['version']}.webp"
+            e["preview_anim_sha256"] = hashlib.sha256(a).hexdigest()
+            (out / e["preview_anim"]).write_bytes(a)
         dials.append(e)
 
     for k in ("id", "name"):

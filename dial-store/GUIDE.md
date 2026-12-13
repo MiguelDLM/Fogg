@@ -42,6 +42,8 @@ A dial directory holds:
 | `build.py` | yes | Makes the layers with `dialkit` and calls `Dial.finish()`. It must be deterministic: no clock, no unseeded randomness. |
 | `src/` | yes | Design and other sources. Only what you have the right to publish (§10). |
 | `preview.png` | yes | 280 × 280, made by `render.py --preview`. CI cannot run the emulator, so it is committed. |
+
+A dial with a `BLK_ANIM` / `BLK_ANIMPART` also gets an animated preview (`<id>-<version>.webp`, `preview_anim` in the index), which the app plays in the store. `store.py` builds it from `preview.png` and the animation frames in the `.bin`, so there is nothing to commit for it. It is only right if `preview.png` shows the animation on frame 0, which it does when the background matches frame 0 (§6).
 | `build/` | no | Layers, `dial_desc.json`, `dial.bin` |
 
 ## 3. Elements (`Dial.add(type, frames, x, y, name, alnx, ctx)`)
