@@ -7,6 +7,7 @@ is shown in the phone app when it offers the update. Newest first.
 - Menú principal: la misma lista en los 5 estilos (Lista, Panal, Burbujas, Cuadrícula, Rodillo). Todos tienen ahora los atajos (Ajustes, brillo, no molestar…), Herramientas (la linterna) y Apps, sin el Altímetro repetido. Fuera Tensión y Estrés, que no miden nada.
 - Apps de la tienda en el menú principal: desde la app (Dispositivo → Menú principal) se fijan apps instaladas, que se abren directamente con su icono; también se ordena y se elige qué apps del reloj salen. Fuera también la Bolsa.
 - Tarjetas junto a la esfera: desde la app se eligen cuáles se muestran y en qué orden (Dispositivo → Tarjetas).
+- Esferas: los números de batería, pasos, pulso y calorías pueden ir inclinados, siguiendo los medidores, como en los diales de la tienda que lo usan.
 
 ## 1.0.0
 Primera versión numerada. El reloj anuncia la versión Fogg y la app ofrece las actualizaciones.

@@ -88,6 +88,7 @@ There is no wired recovery for the reference watch. A firmware is lost only if i
 | Data read at boot: custom dial slot | Doom's image there loads 0 elements; the face draws empty, also always-on | `[T]` `tests/boot_safety.rs` |
 | A mod crashes when used | CPU exception, reset, normal boot (nothing starts a mod on its own) | `[L]` |
 | A mod hangs when used | Not certain to reset: the watchdog (`wdt_init(14)`) is fed by screen drawing (`0x600E886`) and the power-down path (`0x17569C`), not by the UI task. Holding the top button about 8 s powers off (`[H]`; software, doc 05 §3 "Buttons", so it needs the main app task alive), or the battery runs out; the next boot is normal | `[L/H]` |
+| `dial-slant` hooks the face's drawing, which runs at boot | For its first 90 s after boot it only compares the uptime and calls the firmware's own drawing: 12 instructions, no reads of the dial (`[T]` `tests/dial_slant.rs`). Its drawing runs later, when the phone can already connect and replace the dial | `[T]` |
 | Apps of the app store (`app-host`) | Run only when opened from the launcher; nothing at boot (`[T]` `boot_safety.rs` with `app-host`). A bad app is refused before running (CRC, ABI, callbacks in range); one that crashes resets the watch, which boots normally | `[T]` |
 | Patching OEM code that runs at boot (`debug_init`, heap set-up) | **Could stop every boot**. Not done; avoid | — |
 

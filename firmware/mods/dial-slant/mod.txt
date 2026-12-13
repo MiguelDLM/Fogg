@@ -1,0 +1,5 @@
+name    Números inclinados en la esfera personalizada
+target  thunder_v006
+source  main.c
+# Engancha el dibujo de la esfera: los números marcados de la esfera .bin se dibujan en diagonal.
+hook    dial_draw on_dial_draw

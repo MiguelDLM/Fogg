@@ -2,8 +2,10 @@
 //!
 //! Draws a custom `.bin` dial with the real firmware and saves the frame (466×466 PNG).
 //! Keys: `time=YYYY-MM-DDTHH:MM:SS`, `steps`, `hr`, `batt`, `h12=0|1`, `conn=0|1`, `ticks` (ms
-//! to run after loading, so animations advance). Also prints the GPU jobs (source address,
-//! position, size) so element placement can be checked without looking at the picture.
+//! to run after loading, so animations advance), `mods=a,b` (build these firmware/mods into the app
+//! first; the watch then runs 92 s before drawing, past dial-slant's quiet period). Also prints the
+//! GPU jobs (source address, position, size) so element placement can be checked without looking at
+//! the picture.
 use jlufw_emu::watch::*;
 
 fn main() {
@@ -13,8 +15,19 @@ fn main() {
         std::process::exit(2);
     }
     let fw = jlufw::Firmware::open(&a[2]).unwrap();
-    let app = fw.file_bytes("app", "app.bin", fw.chipkey()).unwrap();
+    let mut app = fw.file_bytes("app", "app.bin", fw.chipkey()).unwrap();
     let cfg = fw.config_items(fw.chipkey());
+    // mods=a,b: build these firmware/mods into the app first (e.g. mods=dial-slant).
+    if let Some(list) = a[6..].iter().find_map(|kv| kv.strip_prefix("mods=")) {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../mods");
+        let tc = std::path::Path::new(&a[1]).parent().and_then(|p| p.parent()).unwrap();
+        let tc = jlufw_mods::find_toolchain(tc).expect("pi32v2 toolchain");
+        let target = jlufw_mods::Target::load(&root.join("targets/thunder_v006.txt")).unwrap();
+        let mods: Vec<_> = list.split(',').map(|m| jlufw_mods::Mod::load(&root.join(m)).unwrap()).collect();
+        let work = std::env::temp_dir().join(format!("dial-render-mods-{}", std::process::id()));
+        jlufw_mods::build(&mut app, &target, &mods, &["EN".into(), "ES".into()], &tc, &work).unwrap();
+        let _ = std::fs::remove_dir_all(&work);
+    }
     let packs: Vec<_> = ["G6_v0.2.2"]
         .iter()
         .filter_map(|p| jlufw::uipack::UiPack::open(format!("{}/{p}_UI.bin", a[3])).ok())
@@ -39,13 +52,20 @@ fn main() {
             "h12" => h12 = v.parse().unwrap(),
             "conn" => conn = v.parse().unwrap(),
             "ticks" => ticks = v.parse().unwrap(),
+            "mods" => {}
             _ => panic!("unknown key {key}"),
         }
     }
 
     let mut w = Watch::new(&app, cfg, a[1].as_ref()).unwrap();
     w.boot(ext, true).unwrap();
-    w.tick(2500).unwrap();
+    // dial-slant does nothing in its first 90 s after boot (QUIET_MS): wait it out.
+    let modded = a[6..].iter().any(|kv| kv.starts_with("mods="));
+    w.tick(if modded { 92_000 } else { 2500 }).unwrap();
+    if !w.screen_on() {
+        w.wake().unwrap();
+        w.tick(500).unwrap();
+    }
     w.set_steps(steps);
     w.tick(1000).unwrap();
     w.cpu.store(0x15_8058 + 1429, 1, hr).unwrap();
