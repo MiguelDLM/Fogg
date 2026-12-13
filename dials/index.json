@@ -1,7 +1,7 @@
 {
  "format": 1,
  "kind": "dials",
- "serial": 6,
+ "serial": 7,
  "dials": [
   {
    "id": "destination-time",
@@ -85,6 +85,23 @@
    "fogg": "1.1.0",
    "preview_anim": "sentinel-1.webp",
    "preview_anim_sha256": "902d1dbf9ca3d3d7a4f4b32a8d115ee0996d937dc9f14ed92131d46855b5c28b"
+  },
+  {
+   "id": "the-swan",
+   "name": "The Swan",
+   "version": 1,
+   "author": "Fogg",
+   "screen": 466,
+   "about": "Research station console: amber segment clock and date, power and steps gauges, a live status light and a running heart trace.",
+   "about_es": "Consola de estación de investigación: reloj y fecha de segmentos ámbar, medidores de energía y pasos, luz de estado y un trazo de pulso en marcha.",
+   "file": "the-swan-1.bin",
+   "size": 660192,
+   "sha256": "14b2a2d4e7a5327533bcd0c0bfe2042009a0c4418b3e63c367c557399a0be615",
+   "preview": "the-swan-1.png",
+   "preview_sha256": "38960bfa044a2540f8159634cdbd0e4894b378d9f7a77127b7b63b89a8e02f2e",
+   "fogg": "1.1.0",
+   "preview_anim": "the-swan-1.webp",
+   "preview_anim_sha256": "cffd04e1a8aad85d36afb06844b55c4b648b0eeabaf098d5544bf8ffc460b1c9"
   },
   {
    "id": "time-circuits",
