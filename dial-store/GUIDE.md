@@ -2,6 +2,8 @@
 
 This guide takes you from a design to a dial in the phone app's **Dial store**. It is based on
 building `dials/time-circuits/`, the reference dial: read its `build.py` next to this guide.
+`dials/police-box/` is a second example: upright DSEG, two animations (a rotating crop and a light
+pulse), numbers moved off a curved gauge, and a sign that lights up while connected (`BLK_CONN`).
 Evidence tags follow `AGENTS.md`: **[E]** means checked in `jlufw-emu` with the stock Thunder V006
 firmware, **[H]** means seen on the watch.
 
@@ -42,9 +44,9 @@ A dial directory holds:
 | `build.py` | yes | Makes the layers with `dialkit` and calls `Dial.finish()`. It must be deterministic: no clock, no unseeded randomness. |
 | `src/` | yes | Design and other sources. Only what you have the right to publish (§10). |
 | `preview.png` | yes | 280 × 280, made by `render.py --preview`. CI cannot run the emulator, so it is committed. |
+| `build/` | no | Layers, `dial_desc.json`, `dial.bin` |
 
 A dial with a `BLK_ANIM` / `BLK_ANIMPART` also gets an animated preview (`<id>-<version>.webp`, `preview_anim` in the index), which the app plays in the store. `store.py` builds it from `preview.png` and the animation frames in the `.bin`, so there is nothing to commit for it. It is only right if `preview.png` shows the animation on frame 0, which it does when the background matches frame 0 (§6).
-| `build/` | no | Layers, `dial_desc.json`, `dial.bin` |
 
 ## 3. Elements (`Dial.add(type, frames, x, y, name, alnx, ctx)`)
 
@@ -85,8 +87,27 @@ check the longest value fits (`100%`, `12345`, `105`).
 opaque RGB565. Use RGB for anything that covers a full rectangle (background, animation crops,
 LEDs), because it is smaller and has no edge artefacts.
 
-The firmware **never rotates or scales** number elements. Text that follows a curve in a design has to
-become straight text.
+The stock firmware **never rotates or scales** number elements: it lays the frames out in one row
+(firmware doc 03 §6 [L]).
+
+**Inclined numbers (Fogg firmware).** When a design prints a value along a gauge or at an angle, keep
+it there:
+
+```python
+from dialkit import slant_frames, slant_step
+dx, dy = slant_step(pitch, deg)          # deg: reading direction, 0 = right, positive = clockwise
+frames = slant_frames(cap_frames(chars, FONT, cap, w, h, INK), deg)   # glyphs turned in their frames
+dial.add("BLK_BATTP", frames, ax, ay, "batt_pct", alnx=1 | 16, ctx=dx, cty=dy)
+```
+
+- Only steps, pulse, calories and battery % (`SLANT_TYPES`). The `dial-slant` mod of the Fogg
+  firmware draws glyph `i` at `anchor + (i − k) × (ctx, cty)`.
+- `alnx` picks `k`: first glyph (1, left), middle (2) or last (4); add 16 to anchor at mid-height.
+  Anchor the first glyph next to a label so longer values grow away from it (Tour Vehicle).
+- A stock firmware shows the same turned glyphs side by side, one frame width apart. The dial still
+  works, but it looks best on Fogg firmware.
+- `render.py` adds `mods=dial-slant` by itself for such a dial, and the emulator then runs 92 s
+  before drawing, past the mod's quiet period after boot.
 
 ## 4. From a flat design to layers
 
@@ -119,6 +140,8 @@ value:
   automatically free to publish. Good sources:
   - [DSEG](https://github.com/keshikan/DSEG) (OFL): 7- and 14-segment, already here.
   - Google Fonts / [Noto](https://github.com/notofonts) (OFL): Noto Sans Bold is already here.
+- **Match the design's slant.** DSEG comes italic (`SEG7`, `SEG14`) and upright (`SEG7_UP`, `SEG14_UP`).
+  Same advance and glyph height in both. Time Circuits is italic; Police Box is upright.
 - **DSEG specifics:**
   - The advance is **0.816 × the size**, and glyphs fill the cell; `seg_geom(size)` returns the frame.
   - `8` (DSEG7) and `~` (DSEG14) light every segment: use them for the ghost.
@@ -184,7 +207,7 @@ Render at least these states and look at each one:
 | `batt=4`, `batt=17`, `batt=100` | low-battery colours, "100%" width |
 | `hr=0`, `hr=105` | missing and 3-digit pulse |
 | a long month name (`MAY` in DSEG14 looks odd) and every weekday frame (look at `build/weekday.png`) | glyph shapes |
-| `ticks=0,80,160…` | the animation advances and has no seam |
+| `ticks=0`, `ticks=1000`, `ticks=1500` | the animation advances and has no seam. The emulator's animation steps are coarse: `ticks=160` showed no change on either reference dial, `1000` did. Compare the animation's box between renders rather than looking. |
 
 Emulator caveats:
 - The weekday frame is stuck.
@@ -195,16 +218,18 @@ Emulator caveats:
 
 ## 9. Publishing
 
-1. Set `dial.txt`. **Raise `version` whenever the `.bin` or `preview.png` changes.** CI compares the
-   bytes with the published index and stops when they changed without a new version, or when the
-   version went down.
+1. Set `dial.txt`. **Raise `version` whenever the `.bin` or `preview.png` changes.** CI stops when
+   the version went down or `preview.png` changed without a new version. With the same version, CI
+   keeps the published `.bin` (downloaded and checked against the previous index) and only warns if
+   its rebuild differs: a rebuild is not bit-identical across CI machines, because Pillow and NumPy
+   round differently on different CPUs. So an unversioned change is never published.
 2. Run `render.py --preview` after the last visual change, then `store.py` locally.
 3. Push to `main`. The workflow:
-   - pins Pillow, NumPy and SciPy, because another version may round a pixel differently and look
-     like an unversioned change;
+   - pins Pillow, NumPy and SciPy;
    - builds every dial and signs `index.json` with `STORE_SIGNING_KEY`, the same key as the app store;
    - deploys to `gh-pages:/dials`.
-4. In the phone app, open Dials → store icon (`DialStoreActivity`).
+4. In the phone app, open Dials: the Store tab (`DialStorePane`) shows two dials per row, animated
+   when they have an animation; tapping one shows it large.
    - The app verifies the signature, the serial, the `"kind": "dials"`, and each file's SHA-256 and
      dial header.
    - **Download** keeps the dial in the Dials list (`files/user_dials/<name>.bin`).

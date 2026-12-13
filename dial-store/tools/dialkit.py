@@ -23,6 +23,8 @@ REPO = os.path.dirname(ROOT)
 FONTS = os.path.join(ROOT, "fonts")
 SEG7 = os.path.join(FONTS, "DSEG7Classic-BoldItalic.ttf")
 SEG14 = os.path.join(FONTS, "DSEG14Classic-BoldItalic.ttf")
+SEG7_UP = os.path.join(FONTS, "DSEG7Classic-Bold.ttf")      # upright
+SEG14_UP = os.path.join(FONTS, "DSEG14Classic-Bold.ttf")
 SANS = os.path.join(FONTS, "NotoSans-Bold.ttf")
 COMPILER = os.path.join(REPO, "dial-designer", "public", "comp_decomp.py")
 
@@ -89,9 +91,11 @@ class Dial:
         arr = np.clip(np.concatenate(frames, axis=0), 0, 255).astype(np.uint8)
         fname = f"{name}.png"
         Image.fromarray(arr, "RGBA" if rgba else "RGB").save(os.path.join(self.out, fname))
+        if not (-128 <= ctx <= 255 and -128 <= cty <= 255):
+            raise ValueError(f"{name}: ctx / cty are one byte")
         self.blocks.append(dict(type=type_, frms=len(frames), fname=fname, colsp="RGBA" if rgba else "RGB",
                                 width=w, height=h, posx=int(x), posy=int(y), alnx=alnx, comp=comp,
-                                ctx=ctx, cty=cty))
+                                ctx=int(ctx) & 0xFF, cty=int(cty) & 0xFF))
 
     def finish(self):
         """Preview first, checks, dial_desc.json, compile. Returns the path of build/dial.bin."""
@@ -101,7 +105,7 @@ class Dial:
         else:
             bg = next(b for b in self.blocks if b["type"] == "BLK_BGIMG")
             p = Image.open(os.path.join(self.out, bg["fname"])).convert("RGB")
-            print("preview.png missing: using the background (make one with tools/preview.py)")
+            print("preview.png missing: using the background (make one with tools/render.py DIAL_DIR --preview)")
         if p.size != (PREVIEW, PREVIEW):
             p = p.resize((PREVIEW, PREVIEW), Image.LANCZOS)
         p.save(os.path.join(self.out, "preview.png"))
@@ -173,11 +177,24 @@ def coons_fill(img, box):
     img[y0:y1 + 1, x0:x1 + 1] = np.clip(p, 0, 255)
 
 
-def inpaint(img, mask, iters=600, noise=0.0, seed=1):
-    """Harmonic fill of the masked pixels from their surroundings (text printed on metal)."""
+def inpaint(img, mask, iters=600, noise=0.0, seed=1, smooth_start=False):
+    """Harmonic fill of the masked pixels from their surroundings (text printed on metal).
+
+    smooth_start: begin from a normalized-convolution guess instead of black. Needed for holes wider
+    than about 20 px (a big printed time), where 600 iterations from black leave a dark core."""
     f = img.astype(float)
     m = mask.astype(bool)
     f[m] = 0
+    if smooth_start:
+        known = (~m).astype(float)
+        guess = np.zeros_like(f)
+        for sigma in (4, 12, 32):
+            wk = nd.gaussian_filter(known, sigma)
+            for c in range(f.shape[2]):
+                g = nd.gaussian_filter(f[..., c] * known, sigma) / np.maximum(wk, 1e-6)
+                fill = (guess[..., c] == 0) & (wk > 0.02)
+                guess[..., c] = np.where(fill, g, guess[..., c])
+        f[m] = guess[m]
     for _ in range(iters):
         avg = (np.roll(f, 1, 0) + np.roll(f, -1, 0) + np.roll(f, 1, 1) + np.roll(f, -1, 1)) / 4
         f[m] = avg[m]
@@ -259,6 +276,45 @@ def print_frames(chars, w, h, size, fg=(236, 238, 236), shadow=(10, 10, 10), fon
     return out
 
 
+def cap_ratio(font_path):
+    """Cap height / font size, measured on 'H'."""
+    f = ImageFont.truetype(font_path, 1000)
+    b = f.getbbox("H")
+    return (b[3] - b[1]) / 1000
+
+
+def cap_mask(text, font_path, cap, w, h, align="m", stroke=0):
+    """Text as a float mask (SS scale) in a w x h box, caps `cap` px tall and centred vertically.
+    align: "l", "m" or "r" in the box. stroke: outline width in px (PIL stroke)."""
+    size = cap / cap_ratio(font_path)
+    im = Image.new("L", (w * SS, h * SS), 0)
+    f = ImageFont.truetype(font_path, max(1, int(round(size * SS))))
+    x = {"l": stroke, "m": w / 2, "r": w - stroke}[align] * SS
+    ImageDraw.Draw(im).text((x, (h + cap) / 2 * SS), text, fill=255, font=f, anchor=align + "s",
+                            stroke_width=int(round(stroke * SS)), stroke_fill=255)
+    return np.asarray(im, float) / 255
+
+
+def cap_frames(texts, font_path, cap, w, h, fg, align="m", outline=None, outline_w=0.0, shadow=None):
+    """Flat text frames (RGBA), caps `cap` px tall, centred vertically in w x h. Optional outline
+    (colour, width px) behind the fill and a 1 px drop shadow. Flat colour keeps the RLE small."""
+    out = []
+    for t in texts:
+        fill = cap_mask(t, font_path, cap, w, h, align)
+        rgb = np.zeros(fill.shape + (3,)) + fg
+        a = fill.copy()
+        if outline is not None and outline_w > 0:
+            o = cap_mask(t, font_path, cap, w, h, align, stroke=outline_w)
+            rgb = fill[..., None] * np.array(fg, float) + (1 - fill[..., None]) * np.array(outline, float)
+            a = np.maximum(fill, o)
+        if shadow is not None:
+            sh = nd.shift(a, (SS, SS), order=1) * (1 - a)
+            rgb = (rgb * a[..., None] + np.array(shadow, float) * 0.6 * sh[..., None]) / np.maximum(a + 0.6 * sh, 1e-6)[..., None]
+            a = np.clip(a + 0.6 * sh, 0, 1)
+        out.append(down(np.dstack([rgb, a * 255])))
+    return out
+
+
 def composite(base, layer, x, y):
     """Alpha-composite an RGBA uint8 layer onto an RGB float base at (x, y)."""
     h, w = layer.shape[:2]
@@ -325,3 +381,96 @@ class Arc:
         for c in range(3):
             rgb[..., c] = (col[..., c] + ga * glow[c]) / np.maximum(alpha, 1e-6)
         return down(np.dstack([rgb, alpha * 255]))
+
+
+class Slot:
+    """A continuous bar along a ring concentric with the screen, with round ends: a groove drawn into
+    the background and, per level, an RGBA overlay filled from `start` ("a0" or "a1") for a fraction.
+    span: (a0, a1) degrees, 0 = 3 o'clock, positive = clockwise (lower half). r: (inner, outer) px.
+    Use it for gauges drawn as one bar; Arc is for gauges of separate bars."""
+
+    def __init__(self, span, r, start="a0"):
+        self.span, self.r, self.start = span, r, start
+        rm, hw = (r[0] + r[1]) / 2, (r[1] - r[0]) / 2
+        pts = []
+        for a in np.linspace(span[0], span[1], 64):
+            for rr in (r[0] - hw - 2, r[1] + hw + 2):
+                pts.append((C + rr * np.cos(np.radians(a)), C + rr * np.sin(np.radians(a))))
+        xs, ys = zip(*pts)
+        self.box = int(min(xs)) - 2, int(min(ys)) - 2, int(np.ceil(max(xs))) + 2, int(np.ceil(max(ys))) + 2
+        x0, y0, x1, y1 = self.box
+        yy, xx = np.mgrid[0:(y1 - y0) * SS, 0:(x1 - x0) * SS]
+        self.x = (xx + 0.5) / SS + x0 - C
+        self.y = (yy + 0.5) / SS + y0 - C
+        self.rad = np.hypot(self.x, self.y)
+        self.th = np.degrees(np.arctan2(self.y, self.x))
+        self.rm, self.hw = rm, hw
+
+    def _capsule(self, b0, b1, hw):
+        """Pixels within hw of the arc's centre line between angles b0..b1 (round ends)."""
+        lo, hi = min(b0, b1), max(b0, b1)
+        on = (self.th >= lo) & (self.th <= hi) & (np.abs(self.rad - self.rm) <= hw)
+        for b in (b0, b1):
+            cx, cy = self.rm * np.cos(np.radians(b)), self.rm * np.sin(np.radians(b))
+            on |= np.hypot(self.x - cx, self.y - cy) <= hw
+        return on.astype(float)
+
+    def background(self, base, fill, edge, edge_w=1.5):
+        """The empty groove: `edge` at the rim, `fill` inside."""
+        a0, a1 = self.span
+        outer = self._capsule(a0, a1, self.hw)
+        inner = self._capsule(a0, a1, max(self.hw - edge_w, 0.5))
+        lay = np.zeros(outer.shape + (4,))
+        lay[..., :3] = inner[..., None] * np.array(fill, float) + (1 - inner[..., None]) * np.array(edge, float)
+        lay[..., 3] = outer * 255
+        composite(base, down(lay), *self.box[:2])
+
+    def lit(self, frac, color, inset=0.0):
+        """RGBA overlay: the bar filled for `frac` (0..1) of its length, flat `color`."""
+        a0, a1 = self.span
+        if frac <= 0:
+            m = np.zeros_like(self.rad)
+        else:
+            if self.start == "a0":
+                b0, b1 = a0, a0 + (a1 - a0) * frac
+            else:
+                b0, b1 = a1 - (a1 - a0) * frac, a1
+            m = self._capsule(b0, b1, self.hw - inset)
+        return down(np.dstack([np.zeros(m.shape + (3,)) + color, m * 255]))
+
+
+# ------------------------------------------------------------------ inclined numbers (Fogg firmware)
+
+# Number elements that the Fogg firmware's dial-slant mod can draw along a line: steps, pulse,
+# calories, battery %. Give them ctx / cty = the step from one digit to the next (signed px).
+SLANT_TYPES = ("BLK_STEPS", "BLK_PULS", "BLK_CALOR", "BLK_BATTP")
+ALN_CENTRE = 2 | 16       # anchor = centre of the middle glyph (FW_HCENTER | FW_VCENTER)
+
+
+def slant_step(pitch, angle):
+    """(ctx, cty): one digit to the next along `angle` degrees (0 = right, positive = clockwise)."""
+    a = np.radians(angle)
+    return int(round(pitch * np.cos(a))), int(round(pitch * np.sin(a)))
+
+
+def slant_frames(frames, angle):
+    """The same RGBA frames, each glyph turned by `angle` degrees (clockwise, as slant_step) about its
+    centre, on a square canvas big enough for any of them. Draw the glyphs upright first."""
+    h, w = frames[0].shape[:2]
+    side = int(np.ceil(np.hypot(w, h))) + 2
+    out = []
+    for f in frames:
+        im = Image.fromarray(np.clip(f, 0, 255).astype(np.uint8), "RGBA")
+        canvas = Image.new("RGBA", (side, side), (0, 0, 0, 0))
+        canvas.paste(im, ((side - w) // 2, (side - h) // 2))
+        # premultiply so the turned edges do not pick up the transparent pixels' colour
+        a = np.asarray(canvas, float)
+        pm = np.dstack([a[..., :3] * a[..., 3:] / 255, a[..., 3:]])
+        rot = [Image.fromarray(pm[..., c].astype(np.float32), "F").rotate(-angle, resample=Image.BICUBIC)
+               for c in range(4)]
+        r = np.dstack([np.asarray(x, float) for x in rot])
+        al = np.clip(r[..., 3], 0, 255)
+        rgb = r[..., :3] * 255 / np.maximum(al, 1e-6)[..., None]
+        out.append(np.dstack([np.clip(rgb, 0, 255), al]))
+    return out
+

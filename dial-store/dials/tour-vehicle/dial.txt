@@ -1,0 +1,8 @@
+# Store entry (dial-store/tools/store.py). Bump `version` for any change to the dial or its preview.
+id tour-vehicle
+name Tour Vehicle
+version 1
+author Fogg
+screen 466
+about Jungle-tour dashboard: bold time and date, battery and steps gauges with their numbers along them, and a beating heart.
+about_es Tablero de tour por la jungla: hora y fecha grandes, medidores de batería y pasos con sus números a lo largo, y un corazón que late.

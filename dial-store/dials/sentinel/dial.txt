@@ -1,0 +1,8 @@
+# Store entry (dial-store/tools/store.py). Bump `version` for any change to the dial or its preview.
+id sentinel
+name Sentinel
+version 1
+author Fogg
+screen 466
+about Brushed-metal sentinel with a breathing blue lens, silver time, and battery and steps slots with their numbers along them.
+about_es Centinela de metal cepillado con una lente azul que respira, hora plateada y ranuras de batería y pasos con sus números a lo largo.

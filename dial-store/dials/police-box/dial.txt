@@ -1,0 +1,8 @@
+# Store entry (dial-store/tools/store.py). Bump `version` for any change to the dial or its preview.
+id police-box
+name Police Box
+version 1
+author Fogg
+screen 466
+about Time-travel console: 7-segment date and time, energy and steps gauges, a turning time vortex and two beating hearts.
+about_es Consola de viaje en el tiempo: fecha y hora de 7 segmentos, medidores de energía y pasos, un vórtice temporal que gira y dos corazones que laten.

@@ -1,0 +1,8 @@
+# Store entry (dial-store/tools/store.py). Bump `version` for any change to the dial or its preview.
+id restricted-area
+name Restricted Area
+version 1
+author Fogg
+screen 466
+about Park control panel: amber 7-segment time, power and tracking gauges, a beating heart and a status light that shows when the phone is connected.
+about_es Panel de control del parque: hora ámbar de 7 segmentos, medidores de energía y rastreo, un corazón que late y un indicador que muestra si el teléfono está conectado.

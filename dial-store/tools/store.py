@@ -20,6 +20,8 @@ index.json:
          "preview": "time-circuits-1.png", "preview_sha256": "...",
          "preview_anim": "time-circuits-1.webp", "preview_anim_sha256": "..."}, ...]}
     preview_anim / preview_anim_sha256 are present only for animated dials.
+    "fogg": "1.1.0" is present when the dial has inclined numbers (ctx / cty on a number element):
+    the Fogg firmware that draws them (dial-slant). Older firmware shows them in one row; the app says so.
 
 Each dial directory holds dial.txt (id, name, version, author, screen, about, about_es), build.py
 (writes build/dial.bin) and preview.png. The build stops on: a dial.txt key missing, an id that is
@@ -48,6 +50,8 @@ from pathlib import Path
 TOOLS = Path(__file__).resolve().parent
 DIALS = TOOLS.parent / "dials"
 FORMAT = 1
+SLANT_FOGG = "1.1.0"      # first Fogg firmware with the dial-slant mod
+SLANT_TYPES = {"BLK_STEPS", "BLK_PULS", "BLK_CALOR", "BLK_BATTP"}
 SLOT = 0xF0000
 KEYS = ("id", "name", "version", "author", "screen", "about", "about_es")
 
@@ -181,6 +185,9 @@ def main():
         e["sha256"] = hashlib.sha256(b).hexdigest()
         e["preview"] = f"{m['id']}-{m['version']}.png"
         e["preview_sha256"] = hashlib.sha256(p).hexdigest()
+        desc = json.loads((d / "build" / "dial_desc.json").read_text())["blocks"]
+        if any(b["type"] in SLANT_TYPES and (b["ctx"] or b["cty"]) for b in desc):
+            e["fogg"] = SLANT_FOGG
         a = anim_preview(d / "build" / "dial.bin", p)
         if a:
             e["preview_anim"] = f"{m['id']}-{m['version']}.webp"
