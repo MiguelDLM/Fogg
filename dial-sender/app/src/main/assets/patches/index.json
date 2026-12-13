@@ -11,8 +11,8 @@
       "oem_size": 2003744,
       "variant": "es-en",
       "variant_code": 2,
-      "fogg_version": "1.0.0",
-      "notes": "Primera versi\u00f3n numerada. El reloj anuncia la versi\u00f3n Fogg y la app ofrece las actualizaciones.\n- Men\u00fa de apps: una app por fila, con el nombre completo junto a su icono (la rejilla cortaba los nombres).\n- Incluye: lectura de memoria para copias (mem-read), imagen propia (static-image) y tienda de apps (app-host, ABI 4).",
+      "fogg_version": "1.1.0",
+      "notes": "- Men\u00fa principal: la misma lista en los 5 estilos (Lista, Panal, Burbujas, Cuadr\u00edcula, Rodillo). Todos tienen ahora los atajos (Ajustes, brillo, no molestar\u2026), Herramientas (la linterna) y Apps, sin el Alt\u00edmetro repetido. Fuera Tensi\u00f3n y Estr\u00e9s, que no miden nada.\n- Apps de la tienda en el men\u00fa principal: desde la app (Dispositivo \u2192 Men\u00fa principal) se fijan apps instaladas, que se abren directamente con su icono; tambi\u00e9n se ordena y se elige qu\u00e9 apps del reloj salen. Fuera tambi\u00e9n la Bolsa.\n- Tarjetas junto a la esfera: desde la app se eligen cu\u00e1les se muestran y en qu\u00e9 orden (Dispositivo \u2192 Tarjetas).\n- Esferas: los n\u00fameros de bater\u00eda, pasos, pulso y calor\u00edas pueden ir inclinados, siguiendo los medidores, como en los diales de la tienda que lo usan.",
       "languages": [
         "EN",
         "ES"
@@ -20,12 +20,15 @@
       "mods": [
         "mem-read",
         "static-image",
-        "app-host"
+        "app-host",
+        "menu",
+        "cards",
+        "dial-slant"
       ],
       "file": "thunder_v006/es-en.fpatch",
-      "size": 121896,
-      "sha256": "427827006c13fe9fbdced871c0dfddc0ad7d693e71011797c129b32c6a6d2006",
-      "result_sha256": "322b7199514faf889faf5b20b55125875425da7ee703b9c5ad488d542e14dff7"
+      "size": 124238,
+      "sha256": "1e4f8ef7f87d15b245ccb10624a717162e6143e29953c2964940f4823749ede4",
+      "result_sha256": "e87bc06fc78954152834b75100bb2babc13682befaf7b3cd2f32ca3b4505c329"
     },
     {
       "id": "thunder_v006/intl",
@@ -37,8 +40,8 @@
       "oem_size": 2003744,
       "variant": "intl",
       "variant_code": 1,
-      "fogg_version": "1.0.0",
-      "notes": "Primera versi\u00f3n numerada. El reloj anuncia la versi\u00f3n Fogg y la app ofrece las actualizaciones.\n- Men\u00fa de apps: una app por fila, con el nombre completo junto a su icono (la rejilla cortaba los nombres).\n- Incluye: lectura de memoria para copias (mem-read), imagen propia (static-image) y tienda de apps (app-host, ABI 4).",
+      "fogg_version": "1.1.0",
+      "notes": "- Men\u00fa principal: la misma lista en los 5 estilos (Lista, Panal, Burbujas, Cuadr\u00edcula, Rodillo). Todos tienen ahora los atajos (Ajustes, brillo, no molestar\u2026), Herramientas (la linterna) y Apps, sin el Alt\u00edmetro repetido. Fuera Tensi\u00f3n y Estr\u00e9s, que no miden nada.\n- Apps de la tienda en el men\u00fa principal: desde la app (Dispositivo \u2192 Men\u00fa principal) se fijan apps instaladas, que se abren directamente con su icono; tambi\u00e9n se ordena y se elige qu\u00e9 apps del reloj salen. Fuera tambi\u00e9n la Bolsa.\n- Tarjetas junto a la esfera: desde la app se eligen cu\u00e1les se muestran y en qu\u00e9 orden (Dispositivo \u2192 Tarjetas).\n- Esferas: los n\u00fameros de bater\u00eda, pasos, pulso y calor\u00edas pueden ir inclinados, siguiendo los medidores, como en los diales de la tienda que lo usan.",
       "languages": [
         "EN",
         "ES",
@@ -58,13 +61,16 @@
       "mods": [
         "mem-read",
         "static-image",
-        "app-host"
+        "app-host",
+        "menu",
+        "cards",
+        "dial-slant"
       ],
       "file": "thunder_v006/intl.fpatch",
-      "size": 57589,
-      "sha256": "75e7a90cd1f60934f5c932021082d2f4d14130a54b3770c015a5b7644e99b07e",
-      "result_sha256": "8faabe02ee2acbc53e4440ac2df1bc0f0a769b9f043cce34f47849a47b3ba106"
+      "size": 59945,
+      "sha256": "1c50b883921f6b18d5892db713230aaea409fb6d65ae3a1b626c769e5cab5266",
+      "result_sha256": "77ae97025b5d86be79c919c5fd3e22baa195af509f62317ac91146b4fe18d833"
     }
   ],
-  "fogg_version": "1.0.0"
+  "fogg_version": "1.1.0"
 }
