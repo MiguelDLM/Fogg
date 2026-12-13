@@ -145,7 +145,7 @@ public final class DialStore {
         if (format > 2 || elements == 0 || elements >= 25) return "not a dial (header)";
         if (4L + elements * 20L + pl * 4L > d.length) return "truncated";
         // Each descriptor: image offset inside the file, a size that fits the screen, 1..24 frames and
-        // a known element type (low 7 bits; bit 7 = alpha). Keeps other .bin files (UI packs, flash
+        // a known element type (low 7 bits; bit 7 = alpha), the Fogg ones included. Keeps other .bin files (UI packs, flash
         // dumps) from passing for a dial.
         for (int i = 0; i < elements; i++) {
             int o = 4 + i * 20;
@@ -156,7 +156,9 @@ public final class DialStore {
             if (off < 4L + elements * 20L + pl * 4L || off >= d.length) return "element " + i + ": offset";
             if (w == 0 || h == 0 || w > 466 || h > 466) return "element " + i + ": size";
             if (frames == 0 || frames > 24) return "element " + i + ": frames";
-            if (type == 0 || type > 0x2A) return "element " + i + ": type";
+            // 0x01..0x2A: the firmware's own types; 0x30..0x34: the second time zone of the Fogg
+            // firmware's dial-ext mod (BLK_ZONE*, stock firmware skips them).
+            if (type == 0 || (type > 0x2A && (type < 0x30 || type > 0x34))) return "element " + i + ": type";
         }
         return null;
     }
@@ -187,23 +189,43 @@ public final class DialStore {
      * when the download does not verify. {@code null} when there is neither.
      */
     public static Index load(File cacheDir, StringBuilder why) {
+        Index cached = cached(cacheDir);
         File j = new File(cacheDir, "index.json"), s = new File(cacheDir, "index.json.sig");
-        Index cached = null;
-        try {
-            cached = verify(FoggStore.readFile(j), FoggStore.readFile(s), FoggStore.PUBLIC_KEY, 0);
-        } catch (IOException ignored) {
+        IOException last = null;
+        // The index and its signature are two files on a CDN: right after a release one can be served
+        // new and the other old for a moment, and a mobile link can drop one request. One more try.
+        for (int attempt = 0; attempt < 2; attempt++) {
+            try {
+                byte[] json = FoggStore.get(BASE_URL + "index.json", MAX_INDEX);
+                byte[] sig = FoggStore.get(BASE_URL + "index.json.sig", 1024);
+                Index fresh = verify(json, sig, FoggStore.PUBLIC_KEY, cached == null ? 0 : cached.serial);
+                cacheDir.mkdirs();
+                FoggStore.writeFile(j, json);
+                FoggStore.writeFile(s, sig);
+                return fresh;
+            } catch (IOException e) {
+                last = e;
+                if (attempt == 0) {
+                    try {
+                        Thread.sleep(1500);
+                    } catch (InterruptedException ie) {
+                        Thread.currentThread().interrupt();
+                        break;
+                    }
+                }
+            }
         }
+        if (why != null && last != null) why.append(last.getMessage());
+        return cached;
+    }
+
+    /** The last index accepted (no network), or {@code null}. */
+    public static Index cached(File cacheDir) {
         try {
-            byte[] json = FoggStore.get(BASE_URL + "index.json", MAX_INDEX);
-            byte[] sig = FoggStore.get(BASE_URL + "index.json.sig", 1024);
-            Index fresh = verify(json, sig, FoggStore.PUBLIC_KEY, cached == null ? 0 : cached.serial);
-            cacheDir.mkdirs();
-            FoggStore.writeFile(j, json);
-            FoggStore.writeFile(s, sig);
-            return fresh;
+            return verify(FoggStore.readFile(new File(cacheDir, "index.json")),
+                    FoggStore.readFile(new File(cacheDir, "index.json.sig")), FoggStore.PUBLIC_KEY, 0);
         } catch (IOException e) {
-            if (why != null) why.append(e.getMessage());
-            return cached;
+            return null;
         }
     }
 

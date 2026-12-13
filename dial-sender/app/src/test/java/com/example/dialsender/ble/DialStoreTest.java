@@ -128,6 +128,23 @@ public class DialStoreTest {
     }
 
     @Test
+    public void second_zone_types_are_dial_types() throws Exception {
+        // The last element's type byte (low 7 bits): the Fogg second-time-zone types 0x30..0x34 pass
+        // (Destination Time was refused with "element 7: type"); the gap 0x2B..0x2F and 0x35 do not.
+        byte[] b = res("test-dial-3.bin");
+        int t = 4 + ((b[2] & 0xFF) - 1) * 20 + 15;
+        int alpha = b[t] & 0x80;
+        for (int type : new int[] {0x30, 0x31, 0x32, 0x33, 0x34}) {
+            b[t] = (byte) (alpha | type);
+            assertNull(Integer.toHexString(type), DialStore.headerProblem(b));
+        }
+        for (int type : new int[] {0x2B, 0x2F, 0x35, 0x7F}) {
+            b[t] = (byte) (alpha | type);
+            assertNotNull(Integer.toHexString(type), DialStore.headerProblem(b));
+        }
+    }
+
+    @Test
     public void the_animated_preview_is_optional_and_named_by_id_and_version() throws Exception {
         String h = "0".repeat(64);
         String base = "{\"id\":\"a-b\",\"name\":\"A\",\"version\":2,\"screen\":466,\"file\":\"a-b-2.bin\","

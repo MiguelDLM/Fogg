@@ -91,13 +91,25 @@ public class DialStorePane {
         return act().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
-    /** The index (network, else the last verified one), then each preview. */
+    /**
+     * The last verified list at once (no network), then the published one; then the still previews
+     * of every dial, then the animated ones (the larger downloads) last.
+     */
     public void load() {
         loaded = true;
         txtSource.setText(R.string.dial_store_checking);
         txtSource.setVisibility(View.VISIBLE);
         File cacheDir = cache();
         new Thread(() -> {
+            DialStore.Index old = DialStore.cached(cacheDir);
+            if (old != null) {
+                handler.post(() -> {
+                    if (gone() || index != null) return;
+                    index = old;
+                    render();
+                });
+                loadPreviews(old, cacheDir, false);
+            }
             StringBuilder why = new StringBuilder();
             DialStore.Index idx = DialStore.load(cacheDir, why);
             if (why.length() > 0) bleManager.log("Dial store: index: " + why);
@@ -107,35 +119,44 @@ public class DialStorePane {
                 index = idx;
                 // Only a problem is worth a line: a fresh list speaks for itself.
                 txtSource.setVisibility(fresh ? View.GONE : View.VISIBLE);
-                if (!fresh) txtSource.setText(idx == null ? getString(R.string.dial_store_offline)
-                        : getString(R.string.dial_store_cached, idx.serial));
+                if (!fresh) txtSource.setText(idx == null ? getString(R.string.dial_store_offline, why)
+                        : getString(R.string.dial_store_cached, idx.serial, why));
                 render();
             });
             if (idx == null) return;
-            for (DialStore.Dial d : idx.dials) {
-                try {
+            loadPreviews(idx, cacheDir, false);
+            if (Build.VERSION.SDK_INT >= 28) loadPreviews(idx, cacheDir, true);
+        }).start();
+    }
+
+    /** Still (PNG) or animated (WebP) previews of the index's dials, each shown as it arrives. */
+    private void loadPreviews(DialStore.Index idx, File cacheDir, boolean anim) {
+        for (DialStore.Dial d : idx.dials) {
+            if (gone()) return;
+            if (!anim && previews.containsKey(d.id)) continue;
+            if (anim && (d.previewAnim == null || animated.containsKey(d.id))) continue;
+            try {
+                if (anim) {
+                    byte[] a = DialStore.fetchPreviewAnim(d, cacheDir);
+                    if (a == null) continue;
+                    handler.post(() -> {
+                        if (gone()) return;
+                        animated.put(d.id, a);
+                        render();
+                    });
+                } else {
                     byte[] png = DialStore.fetchPreview(d, cacheDir);
                     Bitmap b = BitmapFactory.decodeByteArray(png, 0, png.length);
-                    byte[] anim = null;
-                    if (Build.VERSION.SDK_INT >= 28) {
-                        try {
-                            anim = DialStore.fetchPreviewAnim(d, cacheDir);
-                        } catch (Exception e) {
-                            bleManager.log("Dial store: " + d.previewAnim + ": " + e.getMessage());
-                        }
-                    }
-                    byte[] a = anim;
                     handler.post(() -> {
                         if (gone()) return;
                         previews.put(d.id, b);
-                        if (a != null) animated.put(d.id, a);
                         render();
                     });
-                } catch (Exception e) {
-                    bleManager.log("Dial store: " + d.preview + ": " + e.getMessage());
                 }
+            } catch (Exception e) {
+                bleManager.log("Dial store: " + (anim ? d.previewAnim : d.preview) + ": " + e.getMessage());
             }
-        }).start();
+        }
     }
 
     /** The preview into {@code v}: animated (WebP, Android 9+) when the dial has an animation. */

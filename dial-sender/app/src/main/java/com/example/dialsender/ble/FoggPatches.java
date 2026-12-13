@@ -181,9 +181,30 @@ public final class FoggPatches {
     public static boolean refresh(Context c, StringBuilder why) {
         Index old = cached(c);
         try {
-            byte[] json = FoggStore.get(BASE_URL + "index.json", MAX_INDEX);
-            byte[] sig = FoggStore.get(BASE_URL + "index.json.sig", 1024);
-            verify(json, sig, FoggStore.PUBLIC_KEY, old == null ? 0 : old.serial);
+            byte[] json = null, sig = null;
+            IOException last = null;
+            // The index and its signature are two files on a CDN: right after a release one can be
+            // served new and the other old for a moment. One more try before giving up.
+            for (int attempt = 0; attempt < 2; attempt++) {
+                try {
+                    json = FoggStore.get(BASE_URL + "index.json", MAX_INDEX);
+                    sig = FoggStore.get(BASE_URL + "index.json.sig", 1024);
+                    verify(json, sig, FoggStore.PUBLIC_KEY, old == null ? 0 : old.serial);
+                    last = null;
+                    break;
+                } catch (IOException e) {
+                    last = e;
+                    if (attempt == 0) {
+                        try {
+                            Thread.sleep(1500);
+                        } catch (InterruptedException ie) {
+                            Thread.currentThread().interrupt();
+                            break;
+                        }
+                    }
+                }
+            }
+            if (last != null) throw last;
             File d = cacheDir(c);
             d.mkdirs();
             FoggStore.writeFile(new File(d, "index.json"), json);

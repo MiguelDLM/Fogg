@@ -1175,7 +1175,8 @@ public class DeviceFragment extends Fragment implements BleManager.BleStateListe
     /** Checks the published patches in the background now and then; redraws the row if they changed. */
     private void refreshFoggPatches() {
         long now = System.currentTimeMillis();
-        if (now - foggPatchesChecked < 6 * 3600_000L) return;
+        // GitHub Pages caches for 10 min (max-age=600): checking more often finds nothing new.
+        if (now - foggPatchesChecked < 10 * 60_000L) return;
         foggPatchesChecked = now;
         android.content.Context app = requireContext().getApplicationContext();
         new Thread(() -> {
@@ -1197,11 +1198,18 @@ public class DeviceFragment extends Fragment implements BleManager.BleStateListe
         wait.show();
         android.content.Context app = requireContext().getApplicationContext();
         new Thread(() -> {
-            com.example.dialsender.ble.FoggPatches.refresh(app, null);   // offline: the copies it has
+            StringBuilder why = new StringBuilder();
+            boolean fresh = com.example.dialsender.ble.FoggPatches.refresh(app, why);   // offline: the copies it has
             foggPatchesChecked = System.currentTimeMillis();
             handler.post(() -> {
                 wait.dismiss();
-                if (isAdded()) chooseFoggFirmware();
+                if (!isAdded()) return;
+                if (!fresh) {
+                    // Say so: the list then only has what the app carries and what it accepted before.
+                    Toast.makeText(requireContext(), getString(R.string.fogg_fw_check_failed, why), Toast.LENGTH_LONG).show();
+                }
+                syncConnectionUi();
+                chooseFoggFirmware();
             });
         }).start();
     }

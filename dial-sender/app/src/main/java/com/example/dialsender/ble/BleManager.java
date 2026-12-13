@@ -135,6 +135,15 @@ public class BleManager {
     // live GATT link — there was no timeout on this state at all.
     private static final long HANDSHAKE_TIMEOUT_MS = 6000;
     private final Runnable handshakeTimeoutRunnable = this::handleHandshakeTimeout;
+    /** From CONNECTED to the handshake: service discovery and enabling notifications. */
+    private static final long SETUP_TIMEOUT_MS = 15000;
+    private final Runnable setupTimeoutRunnable = this::handleSetupTimeout;
+    /**
+     * Ask Android to forget its cached GATT table before the next discovery. After the watch is
+     * flashed or restarts, the phone's cached table can be stale or empty; discovery then fails or
+     * finds no service, and nothing but a fresh pairing (the QR) used to bring the link back.
+     */
+    private boolean refreshGattCacheNext = false;
 
     private int writeRetryCount = 0;
     private static final int MAX_WRITE_RETRIES = 3;
@@ -537,6 +546,7 @@ public class BleManager {
         failAppsQueries();
         handler.removeCallbacks(writeWatchdogRunnable);
         handler.removeCallbacks(handshakeTimeoutRunnable);
+        handler.removeCallbacks(setupTimeoutRunnable);
 
         if (bluetoothGatt != null) {
             try {
@@ -818,10 +828,17 @@ public class BleManager {
                 name = device.getName();
         } catch (Exception ignored) {
         }
-        log("Not a compatible watch: " + name + " - forgetting it");
-
         String address = device != null ? device.getAddress() : null;
         String remembered = prefs.getString("last_device_address", null);
+        // The watch this phone already verified (it answered our protocol) does not stop being one:
+        // right after it is flashed or restarts, or with a stale cached table, discovery can come back
+        // without its service. Retry with the cache cleared instead of forgetting it.
+        if (address != null && address.equalsIgnoreCase(remembered) && prefs.getBoolean(PREF_DEVICE_VERIFIED, false)) {
+            dropForRetry("the remembered watch " + name + " showed no usable service (" + reason + ")", true);
+            return;
+        }
+        log("Not a compatible watch: " + name + " - forgetting it");
+
         if (address != null && address.equalsIgnoreCase(remembered)) {
             prefs.edit()
                     .remove("last_device_address")
@@ -884,6 +901,12 @@ public class BleManager {
                 targetAddress = gatt.getDevice().getAddress();
                 log("Connected (status=" + status + "). Discovering services...");
                 notifyConnectionState(true, false);
+                if (refreshGattCacheNext) {
+                    refreshGattCacheNext = false;
+                    refreshGattCache(gatt);
+                }
+                handler.removeCallbacks(setupTimeoutRunnable);
+                handler.postDelayed(setupTimeoutRunnable, SETUP_TIMEOUT_MS);
                 gatt.discoverServices();
             } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
                 boolean wasConnected = isConnected;
@@ -895,6 +918,7 @@ public class BleManager {
                 isFileTransferActive = false;
                 handler.removeCallbacks(rxAssemblyTimeout);
                 handler.removeCallbacks(handshakeTimeoutRunnable);
+                handler.removeCallbacks(setupTimeoutRunnable);
                 rxAssembly = null;
                 rxFilled = 0;
                 handler.removeCallbacks(healthTimeoutRunnable);
@@ -957,6 +981,7 @@ public class BleManager {
                 }
             } else {
                 log("ERROR: Service discovery failed, status=" + status);
+                dropForRetry("service discovery failed", true);
             }
         }
 
@@ -1020,8 +1045,49 @@ public class BleManager {
         enqueueLogicalFrame(HANDSHAKE_CMD);
         isSending = true;
         sendNextChunk();
+        handler.removeCallbacks(setupTimeoutRunnable);
         handler.removeCallbacks(handshakeTimeoutRunnable);
         handler.postDelayed(handshakeTimeoutRunnable, HANDSHAKE_TIMEOUT_MS);
+    }
+
+    /** Connected, but no handshake sent in time: discovery or the notification set-up hung. */
+    private void handleSetupTimeout() {
+        if (!isConnected || connectionState == ConnectionState.HANDSHAKE_SENT
+                || connectionState == ConnectionState.SESSION_READY)
+            return;
+        dropForRetry("no services / notifications after " + SETUP_TIMEOUT_MS + "ms", true);
+    }
+
+    /**
+     * Drops the link and lets the back-off loop try again, optionally with Android's GATT cache
+     * cleared first. Never forgets the watch.
+     */
+    private void dropForRetry(String why, boolean refreshCache) {
+        log("ERROR: " + why + " — dropping the link to retry"
+                + (refreshCache ? " with the GATT cache cleared" : ""));
+        if (refreshCache) {
+            BluetoothGatt g = bluetoothGatt;
+            if (g != null)
+                refreshGattCache(g);
+            refreshGattCacheNext = true;
+        }
+        connectionState = ConnectionState.DISCONNECTED;
+        isConnected = false;
+        closeConnection(false);
+        notifyConnectionState(false, false);
+        if (autoReconnect && shouldReconnect())
+            setReconnecting(true);
+    }
+
+    /** BluetoothGatt.refresh() (hidden API): clears Android's cached service table for the device. */
+    private void refreshGattCache(BluetoothGatt gatt) {
+        try {
+            java.lang.reflect.Method m = gatt.getClass().getMethod("refresh");
+            Object ok = m.invoke(gatt);
+            log("GATT cache refresh: " + ok);
+        } catch (Exception e) {
+            log("GATT cache refresh unavailable: " + e.getMessage());
+        }
     }
 
     /**
