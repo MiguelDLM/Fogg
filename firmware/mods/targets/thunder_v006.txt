@@ -176,3 +176,22 @@ slot grid_count       0x000ed7fc 0x0605fdb2
 slot roll_draw        0x000ed800 0x0605fdb6
 slot roll_click       0x000ed804 0x0605fe16
 slot roll_count       0x000ed808 0x0605fe44
+
+# --- Selector de esferas y esfera de inicio (mod dial-slots) [L] ---
+# Ventana del selector (0x152120): open = sub_6064b9a (cuenta = CFG+1332, lista SYS+8460).
+slot  picker_open      0x00178614 0x06064b9a
+# Adaptador de la lista del selector: dibujar el elemento i (i, x0, y0) y elegirlo (i).
+slot  picker_item      0x00177fe4 0x06064c66
+slot  picker_click     0x00177fe8 0x06064d5e
+# Eventos de la esfera de inicio (ventana 0x1520ec): 26 / 27 = siguiente / anterior esfera.
+slot  home_event       0x001785e8 0x06062cf2
+sym fw_list_create        0x06013234
+sym fw_list_select        0x06016240
+sym fw_picker_leave       0x060164a2
+sym fw_window_post        0x0601622c
+sym fw_dial_load_header   0x060551ec
+sym fw_dial_select_period 0x06062bea
+sym fw_dial_anim_stop     0x06004b5a
+sym fw_dial_anim_reset    0x06004c32
+sym fw_dial_timer         0x06004f68
+sym fw_window_refresh     0x060150a4

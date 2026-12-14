@@ -1,0 +1,15 @@
+name    Varias esferas propias en lugar de las de fábrica
+target  thunder_v006
+source  main.c
+# Tabla del almacén de esferas: un sector libre de la cola de la flash (docs/01 §2).
+define  TABLE 0xFE7000
+# Selector de esferas, esfera de inicio y su dibujo (ver main.c).
+hook    dial_draw on_dial_draw
+hook    picker_open on_picker_open
+hook    picker_item on_picker_item
+hook    picker_click on_picker_click
+hook    home_event on_home_event
+# Clave BLE del almacén (consultas y órdenes como lecturas, la esfera como archivo 07F7).
+define  DIALS_KEY 0x07F7
+hook    io_read on_io_read
+hook    io_write on_io_write

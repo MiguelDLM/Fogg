@@ -104,6 +104,18 @@ extern u32 fw_battery_percent(void);
 // RAM exclusiva de la app de Tensión (0x15c640, 12 B = 3 u32; [2] es el slot de temporizador).
 // Segura para cualquier app que sustituya a Tensión (ventana 0x152598).
 extern volatile u32 fw_bp_ram[3];
+
+// Selector de esferas y esfera de inicio (mod dial-slots) [L].
+extern void fw_list_create(u32 widget, u32 count, u32 a, u32 b, u32 c, u32 adapter); // sub_6013234
+extern void fw_list_select(u32 widget, u32 index);                                 // sub_6016240
+extern void fw_picker_leave(u32 a, u32 b, u32 c);        // sub_60164a2(150, 100, 0) al elegir
+extern void fw_window_post(u32 win, u32 arg);             // sub_601622c(SYS+2108, 0)
+extern void fw_dial_load_header(void);                    // carga la cabecera de 0x4A4000
+extern void fw_dial_select_period(void);                  // periodo de la animación de la esfera
+extern void fw_dial_anim_stop(void);                      // sub_6004b5a
+extern void fw_dial_anim_reset(void);                     // sub_6004c32
+extern void fw_dial_timer(void);                          // sub_6004f68
+extern void fw_window_refresh(u32 win);                   // sub_60150a4(SYS+2108)
 // Identificadores de widget de la ventana de Tensión (para comparar en draw/touch).
 #define FW_BP_WIDGET_BG  ((fw_widget_t *)0x153a3c)
 #define FW_BP_WIDGET_BTN ((fw_widget_t *)0x153a5c)

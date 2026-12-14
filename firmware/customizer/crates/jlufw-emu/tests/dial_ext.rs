@@ -269,7 +269,7 @@ fn mark(c: &mut Core) -> Result<(), String> {
 fn at_boot_only_the_quiet_check_runs() {
     // Alone, and with every mod of the Fogg firmware (firmware/patches/make.py MODS).
     boot_check(&["dial-ext"]);
-    boot_check(&["mem-read", "static-image", "app-host", "menu", "cards", "dial-ext"]);
+    boot_check(&["mem-read", "static-image", "app-host", "menu", "cards", "dial-ext", "dial-slots"]);
 }
 
 fn boot_check(mods: &[&str]) {
@@ -304,7 +304,10 @@ fn boot_check(mods: &[&str]) {
     let ran: std::collections::BTreeSet<String> = w.cpu.host.log.iter().filter(|l| l.starts_with("MOD")).cloned().collect();
     eprintln!("{mods:?}: {watched} mod addresses watched; {} distinct ran in boot + 60 s: {ran:?}", ran.len());
     assert!(!ran.is_empty(), "the hook is expected to run when the face is drawn");
-    assert!(ran.len() <= 24, "more than the quiet check ran at boot");
+    // dial-ext's quiet check is 12; dial-slots adds its index check and the table header read (no
+    // copy at boot: tests/dial_slots.rs at_boot_nothing_is_copied).
+    let limit = if mods.contains(&"dial-slots") { 48 } else { 24 };
+    assert!(ran.len() <= limit, "more than the quiet checks ran at boot ({} > {limit})", ran.len());
     // After the quiet period the same instrumentation sees the drawing code run.
     w.tick(31_000).unwrap();
     if !w.screen_on() {
