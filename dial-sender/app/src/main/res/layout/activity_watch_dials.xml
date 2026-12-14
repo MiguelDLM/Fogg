@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The watch's own dials in place of the factory ones (mod dial-slots, 07F7). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="?attr/foggBgPrimary">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="?attr/actionBarSize"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:background="?attr/foggBgSurface">
+
+        <ImageView
+            android:id="@+id/btnBack"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:padding="6dp"
+            android:src="@drawable/ic_back"
+            app:tint="?attr/foggTextPrimary"
+            android:contentDescription="@string/fogg_back"/>
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="16dp"
+            android:text="@string/dials_title"
+            android:textColor="?attr/foggTextPrimary"
+            android:textSize="20sp"
+            android:textStyle="bold"/>
+    </LinearLayout>
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <LinearLayout style="@style/Fogg.ScreenContent">
+
+            <TextView
+                android:id="@+id/txtDialsStatus"
+                style="@style/Fogg.Caption"
+                android:layout_marginBottom="8dp"
+                android:visibility="gone"/>
+
+            <!-- Off: what it does, and the button (after a backup). -->
+            <LinearLayout
+                android:id="@+id/boxOff"
+                style="?attr/foggCardStyle"
+                android:visibility="gone">
+                <TextView style="@style/Fogg.CardTitle" android:text="@string/dials_off_title"/>
+                <TextView
+                    android:id="@+id/txtDialsOffHelp"
+                    style="@style/Fogg.Caption"
+                    android:layout_marginBottom="12dp"
+                    android:text="@string/dials_off_help"/>
+                <Button
+                    android:id="@+id/btnDialsEnable"
+                    style="?attr/foggButtonPrimaryStyle"
+                    android:text="@string/dials_enable"/>
+            </LinearLayout>
+
+            <!-- On: the dials on the watch, then more room from the font. -->
+            <LinearLayout
+                android:id="@+id/boxOn"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <LinearLayout style="?attr/foggCardStyle">
+                    <TextView style="@style/Fogg.CardTitle" android:text="@string/dials_on_watch"/>
+                    <TextView
+                        android:id="@+id/txtDialsFree"
+                        style="@style/Fogg.Caption"
+                        android:layout_marginBottom="4dp"/>
+                    <LinearLayout
+                        android:id="@+id/listWatchDials"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"/>
+                    <Button
+                        android:id="@+id/btnDialsAdd"
+                        style="?attr/foggButtonPrimaryStyle"
+                        android:layout_marginTop="12dp"
+                        android:text="@string/dials_add"/>
+                </LinearLayout>
+
+                <LinearLayout style="?attr/foggCardStyle" android:layout_marginTop="12dp">
+                    <TextView style="@style/Fogg.CardTitle" android:text="@string/dials_cjk"/>
+                    <TextView
+                        android:id="@+id/txtDialsCjk"
+                        style="@style/Fogg.Caption"
+                        android:layout_marginBottom="12dp"/>
+                    <Button
+                        android:id="@+id/btnDialsCjk"
+                        style="?attr/foggButtonGhostStyle"
+                        android:text="@string/dials_cjk_free"/>
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

@@ -527,6 +527,18 @@
                 </LinearLayout>
                 <ImageView style="@style/Fogg.Row.Chevron" android:contentDescription="@null"/>
             </LinearLayout>
+            <View android:id="@+id/dividerWatchDials" style="?attr/foggDividerStyle" android:visibility="gone"/>
+
+            <LinearLayout android:id="@+id/rowWatchDials" style="?attr/foggRowStyle" android:visibility="gone">
+                <ImageView style="?attr/foggRowIconStyle" android:src="@drawable/ic_watchface"
+                    android:contentDescription="@null"/>
+                <LinearLayout style="@style/Fogg.Row.Column">
+                    <TextView style="@style/Fogg.Row.Title" android:text="@string/dials_title"/>
+                    <TextView android:id="@+id/txtWatchDialsSub" style="@style/Fogg.Row.Subtitle"
+                        android:text=""/>
+                </LinearLayout>
+                <ImageView style="@style/Fogg.Row.Chevron" android:contentDescription="@null"/>
+            </LinearLayout>
             <View android:id="@+id/dividerMenu" style="?attr/foggDividerStyle" android:visibility="gone"/>
 
             <LinearLayout android:id="@+id/rowMenu" style="?attr/foggRowStyle" android:visibility="gone">

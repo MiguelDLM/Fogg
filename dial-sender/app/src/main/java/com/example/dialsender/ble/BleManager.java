@@ -104,6 +104,8 @@ public class BleManager {
     private volatile WatchCards.State watchCards = null;
     /** The main menu as the {@code menu} mod last reported it (07F6), {@code null} without the mod. */
     private volatile WatchMenu.State watchMenu = null;
+    /** The watch's own dials (mod dial-slots, 07F7) as INFO last reported, {@code null} without the mod. */
+    private volatile WatchDials.Info watchDials = null;
     /** 07F4 queries, one in flight at a time (the watch answers them in order). */
     private final java.util.ArrayDeque<Object[]> appsQueries = new java.util.ArrayDeque<>();
     private AppsReply appsPending = null;
@@ -545,6 +547,7 @@ public class BleManager {
         customCapsKnown = false;
         appStoreMemory = null;
         watchCards = null;
+        watchDials = null;
         watchMenu = null;
         failAppsQueries();
         handler.removeCallbacks(writeWatchdogRunnable);
@@ -1140,6 +1143,7 @@ public class BleManager {
         handler.postDelayed(this::probeAppStore, 1100);
         handler.postDelayed(this::probeCards, 1300);
         handler.postDelayed(this::probeMenu, 1500);
+        handler.postDelayed(this::probeDials, 1700);
         // Push time + settings shortly after the session is up.
         handler.postDelayed(this::syncTimeAndSettings, 800);
         // Then push weather (network fetch, off the main thread) once things settle.
@@ -1540,8 +1544,10 @@ public class BleManager {
             return;
         }
 
-        // Card list (07F5 op 0x10, mod cards). Stock firmware answers an unknown key with no data.
-        if (cmd == WatchCustomCaps.CMD_IO && isReply && (key == WatchCards.KEY || key == WatchMenu.KEY)) {
+        // Card list (07F5 op 0x10, mod cards), menu (07F6), the watch's dials (07F7, mod dial-slots:
+        // during an upload its 07F7 replies are block acks). Stock firmware answers with no data.
+        if (cmd == WatchCustomCaps.CMD_IO && isReply && (key == WatchCards.KEY || key == WatchMenu.KEY
+                || (key == WatchDials.KEY && !(isFileTransferActive && transferKey == WatchDials.KEY)))) {
             onAppsReply(key, (data.length > 9) ? Arrays.copyOfRange(data, 9, data.length) : new byte[0]);
             return;
         }
@@ -3079,6 +3085,41 @@ public class BleManager {
     /** The watch's card list, or {@code null} if this watch cannot change it. */
     public WatchCards.State getWatchCards() {
         return watchCards;
+    }
+
+    public WatchDials.Info getWatchDials() {
+        return watchDials;
+    }
+
+    /** Asks the dial store once connected: the answer tells whether the watch has the mod. */
+    public void probeDials() {
+        queryDials(WatchDials.info(), p -> {
+            WatchDials.Info i = WatchDials.parseInfo(p);
+            boolean changed = (i == null) != (watchDials == null);
+            watchDials = i;
+            if (i != null || changed) {
+                log(i != null ? "Dials (07F7): store " + (i.on() ? "on, " + i.count + " dials" : "off") : "Dials (07F7): none");
+            }
+            if (changed) notifyConnectionState(isConnected, isSessionReady());
+        });
+    }
+
+    /** A 07F7 query or command ({@link WatchDials}); {@code cb} runs on the main thread, null without answer. */
+    public void queryDials(byte[] query, AppsReply cb) {
+        handler.post(() -> {
+            if (!isSessionReady() || isFileTransferActive) {
+                cb.onReply(null);
+                return;
+            }
+            appsQueries.add(new Object[] {WatchDials.KEY, query, (AppsReply) payload -> {
+                if (query.length > 0 && query[0] == WatchDials.CMD_INFO) {
+                    WatchDials.Info i = WatchDials.parseInfo(payload);
+                    if (i != null) watchDials = i;
+                }
+                cb.onReply(payload);
+            }});
+            if (appsPending == null) sendNextAppsQuery();
+        });
     }
 
     /** Reads the card list once connected: the answer tells whether the watch has the mod. */

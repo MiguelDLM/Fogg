@@ -106,6 +106,9 @@
         <activity
             android:name=".WatchMenuActivity"
             android:exported="false"/>
+        <activity
+            android:name=".WatchDialsActivity"
+            android:exported="false"/>
 
         <activity
             android:name=".WatchBackupActivity"

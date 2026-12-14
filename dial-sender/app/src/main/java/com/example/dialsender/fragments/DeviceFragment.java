@@ -79,6 +79,8 @@ public class DeviceFragment extends Fragment implements BleManager.BleStateListe
     private View rowAppStore;
     private View rowCards, dividerCards;
     private TextView txtCardsSub;
+    private View rowWatchDials, dividerWatchDials;
+    private TextView txtWatchDialsSub;
     private View rowMenu, dividerMenu;
     private TextView txtMenuSub;
     private TextView txtFoggFirmwareSub;
@@ -126,6 +128,9 @@ public class DeviceFragment extends Fragment implements BleManager.BleStateListe
         rowCards = view.findViewById(R.id.rowCards);
         dividerCards = view.findViewById(R.id.dividerCards);
         txtCardsSub = view.findViewById(R.id.txtCardsSub);
+        rowWatchDials = view.findViewById(R.id.rowWatchDials);
+        dividerWatchDials = view.findViewById(R.id.dividerWatchDials);
+        txtWatchDialsSub = view.findViewById(R.id.txtWatchDialsSub);
         rowMenu = view.findViewById(R.id.rowMenu);
         dividerMenu = view.findViewById(R.id.dividerMenu);
         txtMenuSub = view.findViewById(R.id.txtMenuSub);
@@ -179,6 +184,10 @@ public class DeviceFragment extends Fragment implements BleManager.BleStateListe
         if (rowMenu != null) {
             rowMenu.setOnClickListener(v ->
                     startActivity(new Intent(requireContext(), com.example.dialsender.WatchMenuActivity.class)));
+        }
+        if (rowWatchDials != null) {
+            rowWatchDials.setOnClickListener(v ->
+                    startActivity(new Intent(requireContext(), com.example.dialsender.WatchDialsActivity.class)));
         }
         if (rowCards != null) {
             rowCards.setOnClickListener(v ->
@@ -478,6 +487,15 @@ public class DeviceFragment extends Fragment implements BleManager.BleStateListe
         if (dividerAppStore != null) dividerAppStore.setVisibility(appsVis);
         if (apps != null && txtAppStoreSub != null) {
             txtAppStoreSub.setText(getString(R.string.apps_row_sub, (int) apps.apps, (int) (apps.free() / 1024)));
+        }
+
+        // The watch's own dials (mod dial-slots): shown when the watch answers 07F7.
+        com.example.dialsender.ble.WatchDials.Info wd = sessionReady ? bleManager.getWatchDials() : null;
+        int wdVis = wd != null ? View.VISIBLE : View.GONE;
+        if (rowWatchDials != null) rowWatchDials.setVisibility(wdVis);
+        if (dividerWatchDials != null) dividerWatchDials.setVisibility(wdVis);
+        if (wd != null && txtWatchDialsSub != null) {
+            txtWatchDialsSub.setText(wd.on() ? getString(R.string.dials_row_on, wd.count) : getString(R.string.dials_row_off));
         }
 
         // Cards beside the watch face (mod cards): shown when the watch answers 07F5.
