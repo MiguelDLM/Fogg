@@ -11,8 +11,8 @@
       "oem_size": 2003744,
       "variant": "es-en",
       "variant_code": 2,
-      "fogg_version": "1.2.0",
-      "notes": "- Esferas con segunda zona horaria: los diales de la tienda preparados para ello muestran la hora de la primera ciudad del Reloj mundial (la que se a\u00f1ade desde la app, en Reloj mundial), con su nombre, AM/PM y si all\u00ed ya es el d\u00eda siguiente o a\u00fan el anterior.",
+      "fogg_version": "1.3.0",
+      "notes": "- Esferas con doble hora en manecillas: en los diales preparados para ello (Time Lord Dual), la hora digital es la tuya y las manecillas marcan la de la primera ciudad del Reloj mundial.\n- Esferas: las manecillas ya pasan por encima de los n\u00fameros inclinados (bater\u00eda, pasos\u2026), como en el dise\u00f1o; antes los n\u00fameros quedaban encima de ellas.",
       "languages": [
         "EN",
         "ES"
@@ -26,9 +26,9 @@
         "dial-ext"
       ],
       "file": "thunder_v006/es-en.fpatch",
-      "size": 124584,
-      "sha256": "5c940e807ae58dc2e8c920a105c10be307c0d11c13578cc0d3122e06f5ba577e",
-      "result_sha256": "d2c6ceb211de72ac6cf27052adbb9a4dba179418f295bd751e850fe3c36a0128"
+      "size": 124714,
+      "sha256": "409e4b32164cba921c794ddf3942971f50248fb20e8a609df38897fba07284c4",
+      "result_sha256": "0a4bb1a06a39b8a4d0a92c55b2fbc9996bce9620197f3cb0c205fdae31c42366"
     },
     {
       "id": "thunder_v006/intl",
@@ -40,8 +40,8 @@
       "oem_size": 2003744,
       "variant": "intl",
       "variant_code": 1,
-      "fogg_version": "1.2.0",
-      "notes": "- Esferas con segunda zona horaria: los diales de la tienda preparados para ello muestran la hora de la primera ciudad del Reloj mundial (la que se a\u00f1ade desde la app, en Reloj mundial), con su nombre, AM/PM y si all\u00ed ya es el d\u00eda siguiente o a\u00fan el anterior.",
+      "fogg_version": "1.3.0",
+      "notes": "- Esferas con doble hora en manecillas: en los diales preparados para ello (Time Lord Dual), la hora digital es la tuya y las manecillas marcan la de la primera ciudad del Reloj mundial.\n- Esferas: las manecillas ya pasan por encima de los n\u00fameros inclinados (bater\u00eda, pasos\u2026), como en el dise\u00f1o; antes los n\u00fameros quedaban encima de ellas.",
       "languages": [
         "EN",
         "ES",
@@ -67,10 +67,10 @@
         "dial-ext"
       ],
       "file": "thunder_v006/intl.fpatch",
-      "size": 60285,
-      "sha256": "05ad2304af5117e5baf7d4aeafa77212dc44369c0c70f26f467bfcdacc989da5",
-      "result_sha256": "7c042e4fb21983abbaed1776446c664fac7cd147f866659444a10fbdc8db54f8"
+      "size": 60424,
+      "sha256": "0344fa9bbbcb1d65ab5d302fbba7e0b7955a421a79180f0810c6875efe9a39ea",
+      "result_sha256": "6820d2b3c30becddbca3b3ab55933cba49c77c284167253fd0f2496086d9c862"
     }
   ],
-  "fogg_version": "1.2.0"
+  "fogg_version": "1.3.0"
 }

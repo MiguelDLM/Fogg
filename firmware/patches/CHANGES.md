@@ -3,6 +3,10 @@
 `release.sh` takes the notes of each version from here: the text under its `## MAJOR.MINOR.PATCH` heading
 is shown in the phone app when it offers the update. Newest first.
 
+## 1.3.0
+- Esferas con doble hora en manecillas: en los diales preparados para ello (Time Lord Dual), la hora digital es la tuya y las manecillas marcan la de la primera ciudad del Reloj mundial.
+- Esferas: las manecillas ya pasan por encima de los números inclinados (batería, pasos…), como en el diseño; antes los números quedaban encima de ellas.
+
 ## 1.2.0
 - Esferas con segunda zona horaria: los diales de la tienda preparados para ello muestran la hora de la primera ciudad del Reloj mundial (la que se añade desde la app, en Reloj mundial), con su nombre, AM/PM y si allí ya es el día siguiente o aún el anterior.
 
