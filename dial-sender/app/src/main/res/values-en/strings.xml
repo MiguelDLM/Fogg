@@ -1657,4 +1657,6 @@ The dial is saved either way. To bring it down, shrink the animation\'s area or 
     <string name="dials_cjk_use">Use the room</string>
     <string name="dials_cjk_on">Room added</string>
     <string name="dials_cjk_done">The room of the Chinese and Japanese characters is now used for dials.</string>
+    <string name="dials_cjk_restart_again">It was sent already. If you restarted the watch and the room still does not show, you can send it again.</string>
+    <string name="dials_cjk_send_again">Send again</string>
 </resources>

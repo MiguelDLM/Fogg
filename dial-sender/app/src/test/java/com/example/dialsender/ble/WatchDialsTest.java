@@ -22,7 +22,7 @@ public class WatchDialsTest {
         assertArrayEquals(new byte[] {6, 3, 1, 2, 0}, WatchDials.order(new int[] {1, 2, 0}));
         assertArrayEquals(new byte[] {7, 4}, WatchDials.select(4));
         assertArrayEquals(new byte[] {8, 1, (byte) 0xA5}, WatchDials.enable(WatchDials.R1));
-        assertArrayEquals(new byte[] {9, (byte) 0xA5}, WatchDials.dropCjk());
+        assertArrayEquals(new byte[] {9, (byte) 0xA5}, WatchDials.font());
         byte[] c = WatchDials.commit(0x9F5000L, 591164, "Time Lord");
         assertEquals(9 + 9, c.length);
         assertArrayEquals(new byte[] {4, 0, (byte) 0x9F, 0x50, 0, 0, 0x09, 0x05, 0x3C}, java.util.Arrays.copyOf(c, 9));
@@ -44,33 +44,21 @@ public class WatchDialsTest {
 
     @Test
     public void info_and_list_answers_are_read() {
-        java.nio.ByteBuffer bb = java.nio.ByteBuffer.allocate(24); // big-endian, as fw_resp_u32
-        bb.put(new byte[] {0, 1, 3, 2, 1, 16, 3, 7}).putInt(0x120000).putInt(0x2B7000).putInt(591164).putInt(0x12345678);
-        byte[] info = bb.array();
-        WatchDials.Info i = WatchDials.parseInfo(info);
+        WatchDials.Info i = WatchDials.parseInfo(new byte[] {0, 1, 3, 2, 1, 16, 1, 7});
         assertTrue(i.on());
         assertEquals(2, i.count);
         assertEquals(1, i.active);
-        assertTrue(i.cjkGone());
-        assertEquals(0x120000L, i.freeR1);
-        assertEquals(0x2B7000L, i.freeR2);
-        assertEquals(0x2B7000L, i.free());
-        assertEquals(591164L, i.slotSize);
-        assertEquals(0x12345678L, i.slotFingerprint);
+        assertEquals(16, i.max);
+        assertTrue(i.cjkGone);
+        assertEquals(7, i.curDial);
         assertNull("no answer: no mod", WatchDials.parseInfo(new byte[0]));
-        assertFalse(WatchDials.parseInfo(new byte[] {0, 1, 0, 0, 0, 16, 0, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}).on());
+        assertFalse(WatchDials.parseInfo(new byte[] {0, 1, 0, 0, 0, 16, 0, 7}).on());
 
+        // per entry: index, then the table entry as stored: addr, size, fingerprint little-endian, name
         byte[] list = new byte[3 + 33];
         list[1] = 1;
-        list[3] = 0;
-        list[4] = 0;
-        list[5] = (byte) 0x9F;
-        list[6] = 0x50;
-        // entry: index (3), addr (4..7), size (8..11), fingerprint (12..15), name (16..35)
-        list[9] = 9;
-        list[10] = 5;
-        list[11] = 0x3C;
-        list[15] = 0x2A;
+        java.nio.ByteBuffer.wrap(list, 4, 12).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+                .putInt(0x9F5000).putInt(591164).putInt(0x2A);
         byte[] n = "Beta".getBytes(StandardCharsets.UTF_8);
         System.arraycopy(n, 0, list, 3 + 13, n.length);
         WatchDials.Page p = WatchDials.parseList(list);
@@ -80,6 +68,54 @@ public class WatchDialsTest {
         assertEquals(591164L, p.entries.get(0).size);
         assertEquals(0x2AL, p.entries.get(0).fingerprint);
         assertEquals("Beta", p.entries.get(0).name);
+    }
+
+    private static WatchDials.Entry entry(long addr, long size) throws Exception {
+        byte[] list = new byte[3 + 33];
+        list[1] = 1;
+        java.nio.ByteBuffer.wrap(list, 4, 8).order(java.nio.ByteOrder.LITTLE_ENDIAN).putInt((int) addr).putInt((int) size);
+        return WatchDials.parseList(list).entries.get(0);
+    }
+
+    @Test
+    public void the_free_room_is_the_largest_gap_of_the_regions_in_use() throws Exception {
+        long r1 = WatchDials.R1_END - WatchDials.R1_START, r2 = WatchDials.R2_END - WatchDials.R2_START;
+        java.util.List<WatchDials.Entry> none = new java.util.ArrayList<>();
+        assertEquals(r1, WatchDials.largestFree(none, WatchDials.R1, false));
+        // R2 counts only once the CJK glyphs are gone
+        assertEquals(r1, WatchDials.largestFree(none, WatchDials.R1 | WatchDials.R2, false));
+        assertEquals(r2 > r1 ? r2 : r1, WatchDials.largestFree(none, WatchDials.R1 | WatchDials.R2, true));
+        // a dial in the middle of R1: the larger side, its end rounded to a sector
+        long mid = WatchDials.R1_START + 0x100000;
+        java.util.List<WatchDials.Entry> one = java.util.Collections.singletonList(entry(mid, 591164));
+        long end = mid + ((591164 + 4095) / 4096) * 4096;
+        assertEquals(Math.max(mid - WatchDials.R1_START, WatchDials.R1_END - end), WatchDials.largestFree(one, WatchDials.R1, false));
+    }
+
+    @Test
+    public void the_font_header_loses_only_its_cjk_section() {
+        byte[] font = new byte[8192];
+        font[0] = 'U';
+        font[1] = 'F';
+        font[2] = 'L';
+        font[13] = 3;
+        int[][] sec = {{0x20, 0x27FF, 0x1000}, {0x3000, 0x9FA2, 0x8000}, {0xA900, 0xFFE5, 0x300000}};
+        java.nio.ByteBuffer bb = java.nio.ByteBuffer.wrap(font).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        for (int i = 0; i < 3; i++) {
+            bb.putShort(40 + i * 8, (short) sec[i][0]).putShort(42 + i * 8, (short) sec[i][1]).putInt(44 + i * 8, sec[i][2]);
+        }
+        font[100] = 0x5A;   // something after the table that must stay
+        byte[] h = WatchDials.fontWithoutCjk(font);
+        assertEquals(4096, h.length);
+        assertEquals(2, h[13]);
+        java.nio.ByteBuffer hb = java.nio.ByteBuffer.wrap(h).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        assertEquals(0x20, hb.getShort(40));
+        assertEquals((short) 0xA900, hb.getShort(48));
+        assertEquals(0x300000, hb.getInt(52));
+        for (int k = 56; k < 64; k++) assertEquals((byte) 0xFF, h[k]);
+        assertEquals(0x5A, h[100]);
+        assertNull("already without CJK", WatchDials.fontWithoutCjk(h));
+        assertNull("not a font", WatchDials.fontWithoutCjk(new byte[4096]));
     }
 
     @Test

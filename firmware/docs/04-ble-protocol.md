@@ -143,11 +143,11 @@ Uses standard `07xx` 1018-byte block transfer to write an `IMG1` container to ex
 
 ### `07F7` — The watch's own dials (`dial-slots` mod) `[E/T]`
 Several `.bin` dials stored in place of the factory ones (doc 03 §5). Queries and commands are reads (`op 10`, data = command); answers start with a status (0 OK, 1 bad, 2 no space, 3 not found, 4 full, 5 not ready, 6 flash).
-- `01` INFO → version, flags (1 = factory dials' region, 2 = CJK region), count, active, max (16), CJK (bit 0 gone from the font's flash header, bit 1 from its RAM copy, i.e. after a restart), `CFG+1336`, largest free stretch of each region (u32 BE), the slot's dial size and fingerprint.
-- `02 start` LIST → count, active, then up to 8 entries: index, address, size, fingerprint (CRC-32 of the first 4 KB XOR the size), name (20 B UTF-8).
+- `01` INFO → version, flags (1 = factory dials' region, 2 = CJK region), count, active, max (16), 1 if no font the firmware loaded has CJK glyphs (its RAM copy, so after a restart), `CFG+1336`. The phone works out the free room from LIST and the regions (`0x9F5000..0xCBB000`, `0x1AD000..0x464000`).
+- `02 start` LIST → count, active, then up to 8 entries: index, then the table entry as stored: address, size, fingerprint (CRC-32 of the first 4 KB XOR the size; little-endian), name (20 B UTF-8).
 - `03 size` ALLOC → address; the dial then goes as a `07F7` file (blocks only erase and write, AGENTS.md) into that place; `04 addr size name` COMMIT checks it and lists it (the same dial twice: the first entry).
 - `05 index A5` REMOVE (not the last one; the active one is replaced at the next draw); `06 n order…` ORDER (a permutation); `07 index` SELECT (shown at the next draw: the copy into `0x4A4000` runs in the UI task).
-- `08 flags A5` ENABLE (sets `CFG+1336` to 7 first; region 2 only once the CJK section is gone from flash and RAM); `09 A5` DROP_CJK rewrites the font's header sector without its CJK section, through a scratch copy at `0xFE8000` (sending it again repairs a header lost to a power cut). The firmware reads the section table at boot only: a restart is needed before region 2 can be used.
+- `08 flags A5` ENABLE (sets `CFG+1336` to 7 first; region 2 only once no loaded font has CJK glyphs); `09 A5` FONT: the next `07F7` file is the font's header sector (`0x12D000`, 4 KB, must start `UFL`), which the phone makes from its backup's font without the CJK section (and can always send again). The firmware reads the section table at boot only: a restart is needed before region 2 can be used.
 - `tests/dial_slots.rs` `the_phone_manages_the_store`. Not tried on the watch yet.
 
 ### `07F6` — Main menu list (`menu` mod) `[E/T/H]`

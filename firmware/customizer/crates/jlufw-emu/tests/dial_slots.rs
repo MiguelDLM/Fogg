@@ -498,8 +498,7 @@ fn the_phone_manages_the_store() {
 
     // Off: INFO says so, and the other commands refuse.
     let i = query(&mut w, &[1]);
-    assert_eq!((i[0], i[1], i[2], i[3]), (0, 1, 0, 0), "INFO before: {i:x?}");
-    assert_eq!(be32(&i[16..]), x.len() as u32, "the slot's dial size");
+    assert_eq!(&i[..8], &[0, 1, 0, 0, 0, 16, 0, 7], "INFO before: {i:x?}");
     assert_eq!(query(&mut w, &[2, 0])[0], 5, "LIST refused while off");
 
     // On (R1): the firmware's index goes to the custom dial.
@@ -515,8 +514,9 @@ fn the_phone_manages_the_store() {
     assert_eq!(upload(&mut w, &a, "Alpha again"), (0, 0), "the same dial twice: the first entry");
     let l = query(&mut w, &[2, 0]);
     assert_eq!((l[0], l[1]), (0, 2));
+    // per entry: index, then the table entry as stored (addr, size, fp little-endian, name)
     let e1 = &l[3 + 33..3 + 66];
-    assert_eq!((e1[0], be32(&e1[5..]) as usize), (1, b.len()));
+    assert_eq!((e1[0], u32::from_le_bytes(e1[5..9].try_into().unwrap()) as usize), (1, b.len()));
     assert_eq!(&e1[13..17], b"Beta");
     let s = read_table(&w);
     assert_eq!(&w.cpu.host.ext[s.entries[0].0..s.entries[0].0 + a.len()], &a[..]);
@@ -548,24 +548,37 @@ fn the_phone_manages_the_store() {
     w.cpu.call(f, &[]).unwrap();
     assert_eq!(read_table(&w).count, 2, "B not stored again");
 
-    // DROP_CJK: the font's header loses its CJK section, the rest of the sector is kept. R2 stays
-    // off until the watch restarts (the firmware's RAM copy of the section table still has it).
-    let before = w.cpu.host.ext[FONT..FONT + 4096].to_vec();
-    assert_eq!(query(&mut w, &[9, CONFIRM])[..2], [0, 1]);
-    let h = &w.cpu.host.ext[FONT..FONT + 4096];
-    assert_eq!(h[13], 2);
-    assert_eq!(u16::from_le_bytes([h[48], h[49]]), 0xA900, "the full-width section moved up");
-    assert_eq!(&h[56..64], &[0xFF; 8], "its old place is cleared");
-    assert_eq!(&h[64..], &before[64..], "the rest of the sector is untouched");
+    // The font's header without its CJK section: the phone sends the sector (from its backup) after
+    // CMD_FONT. Something that is not a font header is refused. R2 stays off until the watch restarts
+    // (the firmware's RAM copy of the section table still has the CJK section).
+    let original = w.cpu.host.ext[FONT..FONT + 4096].to_vec();
+    let mut patched = original.clone();
+    patched[13] = 2;
+    patched.copy_within(56..64, 48); // the full-width section (3rd) takes the CJK one's place (2nd)
+    patched[56..64].fill(0xFF);
+    assert_eq!(query(&mut w, &[9, CONFIRM])[0], 0);
+    assert_eq!(send(&mut w, &vec![0u8; 4096])[0], 0x12, "not a font header: refused");
+    assert_eq!(&w.cpu.host.ext[FONT..FONT + 4096], &original[..], "font untouched");
+    assert_eq!(query(&mut w, &[9, CONFIRM])[0], 0);
+    assert!(send(&mut w, &patched).iter().all(|&k| k == 0));
+    assert_eq!(&w.cpu.host.ext[FONT..FONT + 4096], &patched[..], "header written");
+    assert_eq!(query(&mut w, &[1])[6], 0, "RAM still has CJK");
     assert_eq!(query(&mut w, &[8, 2, CONFIRM])[0], 5, "R2 waits for a restart");
-    assert_eq!(query(&mut w, &[9, CONFIRM])[0], 0, "dropping again is harmless");
+    // A dial may not be sent into the font: the reservation is one sector.
+    assert_eq!(query(&mut w, &[9, CONFIRM])[0], 0);
+    assert_ne!(send(&mut w, &a)[0], 0, "a dial does not fit the font's sector");
 
     // After a restart: R2 can be turned on, and has room.
     let ext = w.cpu.host.ext.clone();
     let Some(mut w) = watch(|e| *e = ext) else { return };
     hooks(&mut w);
+    assert_eq!(query(&mut w, &[1])[6], 1, "no CJK in the fonts loaded");
     assert_eq!(query(&mut w, &[8, 2, CONFIRM])[..2], [0, 3]);
-    let i = query(&mut w, &[1]);
-    assert_eq!(i[6], 3, "CJK gone from flash and RAM");
-    assert_eq!(be32(&i[12..]), 0x46_4000 - 0x1A_D000, "all of R2 free");
+    // A full-size dial still finds a place, inside one of the regions.
+    let mut q = vec![3];
+    q.extend_from_slice(&(0xF0000u32).to_be_bytes());
+    let r = query(&mut w, &q);
+    assert_eq!(r[0], 0);
+    let at = be32(&r[1..]);
+    assert!((0x9F_5000..0xCB_B000).contains(&at) || (0x1A_D000..0x46_4000).contains(&at), "{at:#x}");
 }

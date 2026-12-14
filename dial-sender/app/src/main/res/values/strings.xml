@@ -1657,4 +1657,6 @@ El dial queda guardado. Para bajarlo, reduce el área o los fotogramas de la ani
     <string name="dials_cjk_use">Usar el espacio</string>
     <string name="dials_cjk_on">Espacio añadido</string>
     <string name="dials_cjk_done">El espacio de los caracteres chinos y japoneses ya se usa para esferas.</string>
+    <string name="dials_cjk_restart_again">Ya se envió. Si reiniciaste el reloj y aún no aparece el espacio, puedes enviarlo de nuevo.</string>
+    <string name="dials_cjk_send_again">Enviar de nuevo</string>
 </resources>

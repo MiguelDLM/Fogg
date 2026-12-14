@@ -49,6 +49,10 @@ public class WatchDialsActivity extends AppCompatActivity implements BleManager.
     /** The upload in progress: its place, the file. */
     private long upAddr = -1;
     private File upFile;
+    /** The font's header sector is on its way (FONT, then the file). */
+    private boolean fontSending;
+    private static final String PREFS = "watch_dials";
+    private static final String FONT_SENT = "font_sent";
 
     private LinearLayout boxOff, boxOn, listDials;
     private TextView txtStatus, txtOffHelp, txtFree, txtCjk;
@@ -215,23 +219,63 @@ public class WatchDialsActivity extends AppCompatActivity implements BleManager.
                 .show();
     }
 
-    /** First drop the CJK glyphs from the font (the watch then needs a restart), then use the space. */
+    private boolean fontSent() {
+        return getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(FONT_SENT, false);
+    }
+
+    /**
+     * More room: the font's header without its CJK section goes to the watch (made from the backup's
+     * font, so it can always be sent again); after a restart of the watch, the room is turned on.
+     */
     private void cjkStep() {
         if (info == null) return;
-        if (info.cjkGone()) {
+        if (info.cjkGone) {
             command(WatchDials.enable(WatchDials.R2), R.string.dials_cjk_on);
-            return;
-        }
-        if (info.cjkDroppedInFlash()) {
-            toast(R.string.dials_cjk_restart);
             return;
         }
         new AlertDialog.Builder(this)
                 .setTitle(R.string.dials_cjk)
-                .setMessage(R.string.dials_cjk_confirm)
-                .setPositiveButton(R.string.dials_cjk_free, (d, w) -> command(WatchDials.dropCjk(), R.string.dials_cjk_restart))
+                .setMessage(fontSent() ? R.string.dials_cjk_restart_again : R.string.dials_cjk_confirm)
+                .setPositiveButton(fontSent() ? R.string.dials_cjk_send_again : R.string.dials_cjk_free, (d, w) -> sendFont())
                 .setNegativeButton(R.string.cancel, null)
                 .show();
+    }
+
+    private void sendFont() {
+        String flag = getSharedPreferences("dial_sender_prefs", MODE_PRIVATE).getString("device_info_firmware_flag", "");
+        byte[] header = null;
+        try {
+            File f = new File(WatchBackup.dir(getFilesDir(), flag), WatchBackup.Part.FONT.file);
+            try (java.io.FileInputStream in = new java.io.FileInputStream(f)) {
+                byte[] b = new byte[WatchDials.SECTOR];
+                int n = 0;
+                while (n < b.length) {
+                    int k = in.read(b, n, b.length - n);
+                    if (k < 0) break;
+                    n += k;
+                }
+                if (n == b.length) header = WatchDials.fontWithoutCjk(b);
+            }
+        } catch (Exception ignored) {
+        }
+        if (header == null) {
+            toast(R.string.dials_need_backup);
+            return;
+        }
+        byte[] data = header;
+        busy = true;
+        render();
+        bleManager.queryDials(WatchDials.font(), p -> {
+            if (isFinishing()) return;
+            if (p == null || p.length == 0 || (p[0] & 0xFF) != WatchDials.OK) {
+                busy = false;
+                toast(p == null ? R.string.dials_no_answer : R.string.dials_st_refused);
+                render();
+                return;
+            }
+            fontSending = true;
+            bleManager.startFileTransfer(data, WatchDials.KEY);
+        });
     }
 
     // ------------------------------------------------------------------ adding a dial
@@ -291,6 +335,13 @@ public class WatchDialsActivity extends AppCompatActivity implements BleManager.
     @Override
     public void onTransferComplete() {
         runOnUiThread(() -> {
+            if (fontSending) {
+                fontSending = false;
+                getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(FONT_SENT, true).apply();
+                toast(R.string.dials_cjk_restart);
+                refresh();
+                return;
+            }
             if (upAddr < 0 || upFile == null) return;
             long addr = upAddr, size = upFile.length();
             String name = upFile.getName().replaceAll("\\.bin$", "");
@@ -303,6 +354,13 @@ public class WatchDialsActivity extends AppCompatActivity implements BleManager.
     @Override
     public void onTransferFailed(String reason) {
         runOnUiThread(() -> {
+            if (fontSending) {
+                fontSending = false;
+                busy = false;
+                toast(R.string.dials_send_failed);
+                refresh();
+                return;
+            }
             if (upAddr < 0) return;
             upAddr = -1;
             upFile = null;
@@ -330,12 +388,13 @@ public class WatchDialsActivity extends AppCompatActivity implements BleManager.
         txtStatus.setVisibility(txtStatus.getText().length() > 0 ? View.VISIBLE : View.GONE);
         txtOffHelp.setText(backedUp() ? R.string.dials_off_help : R.string.dials_off_help_backup);
         if (on) {
-            txtFree.setText(getString(R.string.dials_free, entries.size(), info.free() / 1024));
+            long free = WatchDials.largestFree(entries, info.flags, info.cjkGone);
+            txtFree.setText(getString(R.string.dials_free, entries.size(), free / 1024));
             boolean r2 = (info.flags & WatchDials.R2) != 0;
-            txtCjk.setText(r2 ? R.string.dials_cjk_done : info.cjkGone() ? R.string.dials_cjk_ready
-                    : info.cjkDroppedInFlash() ? R.string.dials_cjk_restart : R.string.dials_cjk_help);
+            txtCjk.setText(r2 ? R.string.dials_cjk_done : info.cjkGone ? R.string.dials_cjk_ready
+                    : fontSent() ? R.string.dials_cjk_restart : R.string.dials_cjk_help);
             btnCjk.setVisibility(r2 ? View.GONE : View.VISIBLE);
-            btnCjk.setText(info.cjkGone() ? R.string.dials_cjk_use : R.string.dials_cjk_free);
+            btnCjk.setText(info.cjkGone ? R.string.dials_cjk_use : fontSent() ? R.string.dials_cjk_send_again : R.string.dials_cjk_free);
         }
         listDials.removeAllViews();
         for (int i = 0; i < entries.size(); i++) listDials.addView(row(entries.get(i), i));

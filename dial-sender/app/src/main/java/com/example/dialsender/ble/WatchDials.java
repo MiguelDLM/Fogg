@@ -15,12 +15,13 @@ import java.util.List;
  *
  * <p>The store starts off: the phone turns it on (ENABLE) only once the watch's UI pack and font are
  * backed up, because the factory dials' images are overwritten. The CJK glyphs of the font give a
- * second region once DROP_CJK took them out of the font and the watch restarted.
+ * second region once the phone sent the font's header sector without its CJK section (FONT, then the
+ * sector as a 07F7 file, made from the backup's font) and the watch restarted.
  */
 public final class WatchDials {
     public static final byte KEY = (byte) 0xF7;
     public static final int CMD_INFO = 1, CMD_LIST = 2, CMD_ALLOC = 3, CMD_COMMIT = 4, CMD_REMOVE = 5,
-            CMD_ORDER = 6, CMD_SELECT = 7, CMD_ENABLE = 8, CMD_DROP_CJK = 9;
+            CMD_ORDER = 6, CMD_SELECT = 7, CMD_ENABLE = 8, CMD_FONT = 9;
     public static final int OK = 0, BAD = 1, NO_SPACE = 2, NOT_FOUND = 3, FULL = 4, NOT_READY = 5, FLASH = 6;
     public static final int R1 = 1, R2 = 2;
     public static final int CONFIRM = 0xA5;
@@ -29,46 +30,30 @@ public final class WatchDials {
     public static final int MAX_SIZE = 0xF0000;
     /** One LIST answer holds this many entries. */
     public static final int LIST_PAGE = 8;
+    /** The regions (firmware/mods/dial-slots/main.c): the factory dials' images, the font's CJK glyphs. */
+    public static final long R1_START = 0x9F5000L, R1_END = 0xCBB000L, R2_START = 0x1AD000L, R2_END = 0x464000L;
+    public static final int SECTOR = 4096;
 
     private WatchDials() {}
 
     /** What INFO says. */
     public static final class Info {
         public final int version, flags, count, active, max, curDial;
-        /** Bit 0: no CJK section in the font's flash header; bit 1: none in the firmware's RAM copy. */
-        public final int cjk;
-        public final long freeR1, freeR2, slotSize, slotFingerprint;
+        /** No font the watch has loaded has CJK glyphs: the font's header was sent and the watch restarted. */
+        public final boolean cjkGone;
 
-        Info(int version, int flags, int count, int active, int max, int cjk, int curDial, long freeR1, long freeR2,
-             long slotSize, long slotFingerprint) {
+        Info(int version, int flags, int count, int active, int max, boolean cjkGone, int curDial) {
             this.version = version;
             this.flags = flags;
             this.count = count;
             this.active = active;
             this.max = max;
-            this.cjk = cjk;
+            this.cjkGone = cjkGone;
             this.curDial = curDial;
-            this.freeR1 = freeR1;
-            this.freeR2 = freeR2;
-            this.slotSize = slotSize;
-            this.slotFingerprint = slotFingerprint;
         }
 
         public boolean on() {
             return flags != 0;
-        }
-
-        public boolean cjkDroppedInFlash() {
-            return (cjk & 1) != 0;
-        }
-
-        /** The font's CJK section is gone and the watch restarted since: R2 can be turned on. */
-        public boolean cjkGone() {
-            return (cjk & 3) == 3;
-        }
-
-        public long free() {
-            return Math.max(freeR1, freeR2);
         }
     }
 
@@ -151,25 +136,26 @@ public final class WatchDials {
         return new byte[] {CMD_ENABLE, (byte) flags, (byte) CONFIRM};
     }
 
-    public static byte[] dropCjk() {
-        return new byte[] {CMD_DROP_CJK, (byte) CONFIRM};
+    /** The next 07F7 file is the font's header sector ({@link #fontWithoutCjk}). */
+    public static byte[] font() {
+        return new byte[] {CMD_FONT, (byte) CONFIRM};
     }
 
     // ------------------------------------------------------------------ answers
 
     /** INFO's answer, or {@code null} (no answer: a firmware without the mod). */
     public static Info parseInfo(byte[] p) {
-        if (p == null || p.length < 24 || (p[0] & 0xFF) != OK) return null;
-        return new Info(u8(p, 1), u8(p, 2), u8(p, 3), u8(p, 4), u8(p, 5), u8(p, 6), u8(p, 7), be32(p, 8),
-                be32(p, 12), be32(p, 16), be32(p, 20));
+        if (p == null || p.length < 8 || (p[0] & 0xFF) != OK) return null;
+        return new Info(u8(p, 1), u8(p, 2), u8(p, 3), u8(p, 4), u8(p, 5), u8(p, 6) != 0, u8(p, 7));
     }
 
     /** LIST's answer, or {@code null}. */
     public static Page parseList(byte[] p) {
         if (p == null || p.length < 3 || (p[0] & 0xFF) != OK) return null;
         List<Entry> out = new ArrayList<>();
+        // index, then the table entry as the watch keeps it: addr, size, fingerprint (little-endian), name
         for (int o = 3; o + 13 + NAME_BYTES <= p.length; o += 13 + NAME_BYTES) {
-            out.add(new Entry(u8(p, o), be32(p, o + 1), be32(p, o + 5), be32(p, o + 9), name(p, o + 13)));
+            out.add(new Entry(u8(p, o), le32(p, o + 1), le32(p, o + 5), le32(p, o + 9), name(p, o + 13)));
         }
         return new Page(u8(p, 1), u8(p, 2), out);
     }
@@ -178,6 +164,54 @@ public final class WatchDials {
     public static long parseAlloc(byte[] p) {
         if (p == null || p.length < 5) return -BAD;
         return (p[0] & 0xFF) == OK ? be32(p, 1) : -(p[0] & 0xFF);
+    }
+
+    /**
+     * The largest free stretch, in bytes, of the regions the store may use (flags; R2 only once the CJK
+     * glyphs are gone), between the stored dials: what one more dial may take at most.
+     */
+    public static long largestFree(List<Entry> entries, int flags, boolean cjkGone) {
+        long best = 0;
+        long[][] regions = {{R1_START, R1_END, flags & R1}, {R2_START, R2_END, cjkGone ? flags & R2 : 0}};
+        for (long[] r : regions) {
+            if (r[2] == 0) continue;
+            List<long[]> used = new ArrayList<>();
+            for (Entry e : entries) {
+                long a = e.addr, b = (e.addr + e.size + SECTOR - 1) / SECTOR * SECTOR;
+                if (b > r[0] && a < r[1]) used.add(new long[] {Math.max(a, r[0]), Math.min(b, r[1])});
+            }
+            used.sort((x, y) -> Long.compare(x[0], y[0]));
+            long at = r[0];
+            for (long[] u : used) {
+                best = Math.max(best, u[0] - at);
+                at = Math.max(at, u[1]);
+            }
+            best = Math.max(best, r[1] - at);
+        }
+        return best;
+    }
+
+    /**
+     * The font's header sector (its first 4 KB, as in the watch backup's font) without its CJK sections
+     * (code points U+3000..U+9FA2; docs/01: count at +13, 8-byte entries from +40, first code point
+     * first); {@code null} if it is not a font header or has no CJK section.
+     */
+    public static byte[] fontWithoutCjk(byte[] font) {
+        if (font == null || font.length < SECTOR || font[0] != 'U' || font[1] != 'F' || font[2] != 'L') return null;
+        byte[] h = java.util.Arrays.copyOf(font, SECTOR);
+        int n = h[13] & 0xFF;
+        if (n == 0 || n > 8) return null;
+        int k = 0;
+        for (int i = 0; i < n; i++) {
+            int first = (h[40 + i * 8] & 0xFF) | (h[41 + i * 8] & 0xFF) << 8;
+            if (first >= 0x3000 && first <= 0x9FA2) continue;
+            System.arraycopy(h, 40 + i * 8, h, 40 + k * 8, 8);
+            k++;
+        }
+        if (k == n) return null;
+        java.util.Arrays.fill(h, 40 + k * 8, 40 + n * 8, (byte) 0xFF);
+        h[13] = (byte) k;
+        return h;
     }
 
     // ------------------------------------------------------------------ dials
@@ -218,6 +252,10 @@ public final class WatchDials {
 
     private static int u8(byte[] p, int o) {
         return p[o] & 0xFF;
+    }
+
+    private static long le32(byte[] p, int o) {
+        return (p[o] & 0xFFL) | ((p[o + 1] & 0xFFL) << 8) | ((p[o + 2] & 0xFFL) << 16) | ((p[o + 3] & 0xFFL) << 24);
     }
 
     private static long be32(byte[] p, int o) {

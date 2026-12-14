@@ -134,24 +134,6 @@ static int cjk_unused(void)
     return 1;
 }
 
-// The font in flash has no section of CJK ideographs (docs/01: section table at +40, 8 B each).
-static int cjk_dropped(void)
-{
-    u8 h[40 + 8 * 8];
-    fw_ext_flash_read(h, FONT, sizeof(h));
-    u32 n = h[13];
-    if (n > 8) {
-        return 0;
-    }
-    for (u32 i = 0; i < n; i++) {
-        u32 first = h[40 + i * 8] | (u32)h[41 + i * 8] << 8;
-        if (first >= 0x3000 && first <= 0x9FA2) {
-            return 0;
-        }
-    }
-    return 1;
-}
-
 // --- dials in flash -------------------------------------------------------------------------------
 
 // The size of the .bin dial at `base` (header, elements, size table, images), or 0 if it is none:
@@ -239,7 +221,7 @@ static int region_ok(const table_t *t, u32 a, u32 size)
     if ((t->flags & F_R1) && a >= R1_START && e <= R1_END) {
         return 1;
     }
-    return (t->flags & F_R2) && a >= R2_START && e <= R2_END && cjk_dropped() && cjk_unused();
+    return (t->flags & F_R2) && a >= R2_START && e <= R2_END && cjk_unused();
 }
 
 // First place where `size` bytes fit: a region's start or just after a stored dial, 4 KB aligned.
@@ -457,7 +439,7 @@ u32 on_home_event(u32 ev, u32 arg)
 // --- BLE (key DIALS_KEY) ----------------------------------------------------------------------------
 
 enum { CMD_INFO = 1, CMD_LIST = 2, CMD_ALLOC = 3, CMD_COMMIT = 4, CMD_REMOVE = 5, CMD_ORDER = 6,
-       CMD_SELECT = 7, CMD_ENABLE = 8, CMD_DROP_CJK = 9 };
+       CMD_SELECT = 7, CMD_ENABLE = 8, CMD_FONT = 9 };
 enum { ST_OK = 0, ST_BAD = 1, ST_NO_SPACE = 2, ST_NOT_FOUND = 3, ST_FULL = 4, ST_NOT_READY = 5,
        ST_FLASH = 6 };
 enum { ACK_OK = 0, ACK_TOO_BIG = 0x12, ACK_ORDER = 0x13, ACK_FLASH = 0x15 };
@@ -465,7 +447,6 @@ enum { ACK_OK = 0, ACK_TOO_BIG = 0x12, ACK_ORDER = 0x13, ACK_FLASH = 0x15 };
 #define VERSION 1u
 #define LIST_PAGE 8u
 #define RESV_TAG 0xD5000000u   // fw_bp_ram[2]: tag | sectors << 16 | first sector (addr >> 12)
-#define SCRATCH (TABLE + SECTOR)
 
 static u32 be32(const u8 *p) { return (u32)p[0] << 24 | (u32)p[1] << 16 | (u32)p[2] << 8 | p[3]; }
 static u32 le32(const u8 *p) { return (u32)p[0] | (u32)p[1] << 8 | (u32)p[2] << 16 | (u32)p[3] << 24; }
@@ -474,99 +455,15 @@ static u32 resv_addr(void) { return (fw_bp_ram[2] & 0xFFFFu) << 12; }
 static u32 resv_sectors(void) { return (fw_bp_ram[2] >> 16) & 0xFFu; }
 static int resv_on(void) { return (fw_bp_ram[2] & 0xFF000000u) == RESV_TAG; }
 
-// The largest free stretch of a region (for the phone to say how much still fits).
-static u32 largest_free(const table_t *t, u32 start, u32 end)
-{
-    u32 best = 0;
-    for (u32 c = 0; c < t->count + 1u; c++) {
-        u32 a = c == 0 ? start : (t->e[c - 1].addr + t->e[c - 1].size + SECTOR - 1) & ~(SECTOR - 1);
-        if (a < start || a >= end) {
-            continue;
-        }
-        u32 stop = end;
-        for (u32 i = 0; i < t->count; i++) {
-            if (t->e[i].addr >= a && t->e[i].addr < stop) {
-                stop = t->e[i].addr;
-            }
-            if (t->e[i].addr < a && t->e[i].addr + t->e[i].size > a) {
-                stop = a;   // a is inside a dial
-            }
-        }
-        if (stop - a > best) {
-            best = stop - a;
-        }
-    }
-    return best;
-}
-
-// Rewrite the font's header sector without its CJK section(s): through a scratch copy, so a header
-// lost to a power cut can be put back by sending the command again.
-static u32 drop_cjk(void)
-{
-    u8 b[256];
-    u8 h[4];
-    fw_ext_flash_read(h, FONT, 4);
-    int font_ok = h[0] == 'U' && h[1] == 'F' && h[2] == 'L';
-    if (font_ok && cjk_dropped()) {
-        return ST_OK;
-    }
-    if (font_ok) {
-        fw_ext_flash_open();
-        fw_ext_flash_erase(0, SCRATCH);
-        fw_ext_flash_close();
-        for (u32 o = 0; o < SECTOR; o += sizeof(b)) {
-            fw_ext_flash_read(b, FONT + o, sizeof(b));
-            fw_ext_flash_open();
-            fw_ext_flash_write(b, SCRATCH + o, sizeof(b));
-            fw_ext_flash_close();
-        }
-    }
-    fw_ext_flash_read(h, SCRATCH, 4);
-    if (!(h[0] == 'U' && h[1] == 'F' && h[2] == 'L')) {
-        return ST_NOT_FOUND;   // neither the font nor a scratch copy of its header
-    }
-    fw_ext_flash_open();
-    fw_ext_flash_erase(0, FONT);
-    fw_ext_flash_close();
-    for (u32 o = 0; o < SECTOR; o += sizeof(b)) {
-        fw_ext_flash_read(b, SCRATCH + o, sizeof(b));
-        if (o == 0) {
-            u32 n = b[13], k = 0;
-            for (u32 i = 0; i < n && 40 + i * 8 + 8 <= sizeof(b); i++) {
-                u32 first = b[40 + i * 8] | (u32)b[41 + i * 8] << 8;
-                if (first >= 0x3000 && first <= 0x9FA2) {
-                    continue;
-                }
-                for (u32 j = 0; j < 8; j++) {
-                    b[40 + k * 8 + j] = b[40 + i * 8 + j];
-                }
-                k++;
-            }
-            for (u32 i = k; i < n; i++) {
-                for (u32 j = 0; j < 8; j++) {
-                    b[40 + i * 8 + j] = 0xFF;
-                }
-            }
-            b[13] = (u8)k;
-        }
-        fw_ext_flash_open();
-        fw_ext_flash_write(b, FONT + o, sizeof(b));
-        fw_ext_flash_close();
-    }
-    return cjk_dropped() ? ST_OK : ST_FLASH;
-}
-
 static void list(fw_resp_t *r, const table_t *t, u32 start)
 {
     fw_resp_u8(r, ST_OK);
     fw_resp_u8(r, t->count);
     fw_resp_u8(r, t->active);
+    // per entry: its index, then the table's entry as stored (addr, size, fp little-endian; name)
     for (u32 i = start; i < t->count && i < start + LIST_PAGE; i++) {
         fw_resp_u8(r, i);
-        fw_resp_u32(r, t->e[i].addr);
-        fw_resp_u32(r, t->e[i].size);
-        fw_resp_u32(r, t->e[i].fp);
-        fw_resp_bytes(r, t->e[i].name, sizeof(t->e[i].name));
+        fw_resp_bytes(r, &t->e[i], sizeof(entry_t));
     }
 }
 
@@ -589,13 +486,8 @@ void on_io_read(u32 key, u32 op, fw_resp_t *r)
         fw_resp_u8(r, on ? t.count : 0);
         fw_resp_u8(r, on ? t.active : 0);
         fw_resp_u8(r, MAX);
-        fw_resp_u8(r, (u8)(cjk_dropped() | cjk_unused() << 1));
+        fw_resp_u8(r, (u8)cjk_unused());   // 1: no CJK in the fonts loaded (font sent, then a restart)
         fw_resp_u8(r, (u8)RW(CUR_DIAL));
-        fw_resp_u32(r, on && (t.flags & F_R1) ? largest_free(&t, R1_START, R1_END) : 0);
-        fw_resp_u32(r, on && (t.flags & F_R2) && cjk_unused() ? largest_free(&t, R2_START, R2_END) : 0);
-        u32 size = dial_size(SLOT);
-        fw_resp_u32(r, size);
-        fw_resp_u32(r, size ? fingerprint(SLOT, size) : 0);
         return;
     }
     if (cmd == CMD_ENABLE && len >= 3) {
@@ -603,7 +495,7 @@ void on_io_read(u32 key, u32 op, fw_resp_t *r)
         // first; R2 needs the CJK section gone from the font and from the RAM copy (a restart).
         u32 flags = d[1] & (F_R1 | F_R2);
         u32 st = d[2] != CONFIRM || flags == 0 ? ST_BAD
-               : (flags & F_R2) && !(cjk_dropped() && cjk_unused()) ? ST_NOT_READY : ST_OK;
+               : (flags & F_R2) && !cjk_unused() ? ST_NOT_READY : ST_OK;
         if (st == ST_OK) {
             keep_custom();
             if (!on) {
@@ -619,9 +511,14 @@ void on_io_read(u32 key, u32 op, fw_resp_t *r)
         fw_resp_u8(r, st == ST_OK ? t.flags : 0);
         return;
     }
-    if (cmd == CMD_DROP_CJK && len >= 2) {
-        fw_resp_u8(r, d[1] != CONFIRM ? ST_BAD : drop_cjk());
-        fw_resp_u8(r, (u8)(cjk_dropped() | cjk_unused() << 1));
+    if (cmd == CMD_FONT && len >= 2) {
+        // The next 07F7 file is the font's header sector, without its CJK section: the phone reads
+        // the sector (mem-read), takes the section out, keeps the original to put back, sends it.
+        u32 st = d[1] != CONFIRM ? ST_BAD : ST_OK;
+        if (st == ST_OK) {
+            fw_bp_ram[2] = RESV_TAG | 1u << 16 | FONT >> 12;
+        }
+        fw_resp_u8(r, st);
         return;
     }
     if (!on) {
@@ -747,7 +644,9 @@ void on_io_write(u32 key, const u8 *req, u8 *ack)
         return;
     }
     int in_r1 = base >= R1_START && base + total <= R1_END, in_r2 = base >= R2_START && base + total <= R2_END;
-    if (!in_r1 && !in_r2) {
+    // the font's header (CMD_FONT): one sector that must still be a font header
+    int font = base == FONT && total == SECTOR && (offset != 0 || (len >= 3 && data[0] == 'U' && data[1] == 'F' && data[2] == 'L'));
+    if (!in_r1 && !in_r2 && !font) {
         fw_bp_ram[2] = 0;
         *ack = ACK_TOO_BIG;
         return;
