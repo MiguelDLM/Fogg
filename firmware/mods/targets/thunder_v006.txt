@@ -6,6 +6,7 @@ app_crc 0x7182
 # --- API del firmware (firmas en fogg.h) ---
 sym fw_draw_image     0x0600b28e
 sym fw_draw_image_at  0x0600b150
+sym fw_draw_hand      0x0600b63c
 sym fw_draw_number    0x0600b42c
 sym fw_draw_time      0x06063f70
 sym fw_draw_text      0x0600d77a

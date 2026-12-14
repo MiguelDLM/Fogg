@@ -22,7 +22,13 @@ index.json:
     preview_anim / preview_anim_sha256 are present only for animated dials.
     "fogg" is the first Fogg firmware that draws everything in the dial (dial-ext mod): "1.1.0" for
     inclined numbers (ctx / cty on a number element; older firmware shows them in one row), "1.2.0" for
-    the second time zone (BLK_ZONE*; older firmware leaves it out). The app says so before sending.
+    the second time zone (BLK_ZONE*; older firmware leaves it out), "1.3.0" for the second zone's hands
+    (BLK_ZONEARMH / ARMM) or hands over an inclined number. The app lists a dial only for a watch whose
+    Fogg firmware is at least that version (none: every watch).
+    "family", "variant", "variant_es" (optional, from dial.txt) group variants of one design: the app
+    shows them as one tile with a selector of the variant labels ("1 zone" / "2 zones").
+    "features" (optional) lists what the dial does beyond the time, read from its elements, for a badge
+    in the app: "dual" = a second time zone.
 
 Each dial directory holds dial.txt (id, name, version, author, screen, about, about_es), build.py
 (writes build/dial.bin) and preview.png. The build stops on: a dial.txt key missing, an id that is
@@ -54,6 +60,11 @@ FORMAT = 1
 SLANT_FOGG = "1.1.0"      # first Fogg firmware that draws inclined numbers (dial-ext mod)
 ZONE_FOGG = "1.2.0"       # first Fogg firmware that draws the second time zone (dial-ext mod)
 ZONE_TYPES = {"BLK_ZONEH", "BLK_ZONEM", "BLK_ZONEAP", "BLK_ZONED", "BLK_ZONEN"}
+# first Fogg firmware with the second zone's hands, and that keeps an inclined number under the
+# elements listed after it (hands); 1.1.0 / 1.2.0 drew inclined numbers over everything
+NEXT_FOGG = "1.3.0"
+ZONE_HAND_TYPES = {"BLK_ZONEARMH", "BLK_ZONEARMM"}
+HAND_TYPES = {"BLK_ARMH", "BLK_ARMM", "BLK_ARMS", "BLK_BIGYO"}
 SLANT_TYPES = {"BLK_STEPS", "BLK_PULS", "BLK_CALOR", "BLK_BATTP"}
 SLOT = 0xF0000
 KEYS = ("id", "name", "version", "author", "screen", "about", "about_es")
@@ -189,10 +200,20 @@ def main():
         e["preview"] = f"{m['id']}-{m['version']}.png"
         e["preview_sha256"] = hashlib.sha256(p).hexdigest()
         desc = json.loads((d / "build" / "dial_desc.json").read_text())["blocks"]
-        if any(b["type"] in ZONE_TYPES for b in desc):
+        slant = [i for i, b in enumerate(desc) if b["type"] in SLANT_TYPES and (b["ctx"] or b["cty"])]
+        if any(b["type"] in ZONE_HAND_TYPES for b in desc) or (
+                slant and any(b["type"] in HAND_TYPES for b in desc[min(slant):])):
+            e["fogg"] = NEXT_FOGG
+        elif any(b["type"] in ZONE_TYPES for b in desc):
             e["fogg"] = ZONE_FOGG
         elif any(b["type"] in SLANT_TYPES and (b["ctx"] or b["cty"]) for b in desc):
             e["fogg"] = SLANT_FOGG
+        # what the dial does beyond showing the time, for a badge in the app: "dual" = two time zones
+        feats = []
+        if any(b["type"] in ZONE_TYPES | ZONE_HAND_TYPES for b in desc):
+            feats.append("dual")
+        if feats:
+            e["features"] = feats
         a = anim_preview(d / "build" / "dial.bin", p)
         if a:
             e["preview_anim"] = f"{m['id']}-{m['version']}.webp"
@@ -205,6 +226,25 @@ def main():
             if e[k] in seen:
                 fail(f"{seen[e[k]]} and {e['file']} have the same {k} {e[k]!r}")
             seen[e[k]] = e["file"]
+
+    # Variants of one dial (same design, e.g. one and two time zones) share a "family"; the app shows
+    # them as one tile with a selector of their "variant" / "variant_es" labels.
+    families = {}
+    for e, _ in dials:
+        keys = [k for k in ("family", "variant", "variant_es") if e.get(k)]
+        if not keys:
+            continue
+        if len(keys) != 3:
+            fail(f"{e['id']}: family, variant and variant_es go together")
+        if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", e["family"]):
+            fail(f"{e['id']}: bad family {e['family']!r}")
+        families.setdefault(e["family"], []).append(e)
+    for fam, members in families.items():
+        if len(members) < 2:
+            fail(f"family {fam!r} has only {members[0]['id']}")
+        for k in ("variant", "variant_es"):
+            if len({e[k] for e in members}) != len(members):
+                fail(f"family {fam!r}: two variants named alike ({k})")
 
     serial = 1
     if prev:

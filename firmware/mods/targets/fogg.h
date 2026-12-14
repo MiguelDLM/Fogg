@@ -34,6 +34,9 @@ enum { FW_TEXT_LEFT = 1, FW_TEXT_CENTER = 3, FW_TEXT_RIGHT = 5 };
 
 extern void fw_draw_image(int x, int y, const fw_image_t *img, u32 base);
 extern void fw_draw_image_at(int x, int y, int anchor, const fw_image_t *img, u32 base);
+// Una manecilla girada (dial_bin_draw, casos 1-3): imagen con su punto de giro en (px, py), dibujada
+// con ese punto en (x, y) y girada angle_bits grados (bits de un float), en sentido horario [L].
+extern void fw_draw_hand(int x, int y, const fw_image_t *img, u32 base, u32 angle_bits, u32 px, u32 py);
 // value es de 64 bits partido en (lo, hi); para un entero pequeño, hi = 0.
 extern void fw_draw_number(int x, int y, int anchor, int lo, int hi, int digits,
                            const fw_image_t *digit0, u32 base);

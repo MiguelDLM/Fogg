@@ -61,6 +61,7 @@ FRAMES = {
     "BLK_ZONEAP": (2,),           # 0 = AM, 1 = PM; not drawn in 24 h mode
     "BLK_ZONED": (3,),            # the city's day: 0 = the day before yours, 1 = same day, 2 = day after
     "BLK_ZONEN": (1,),            # the city's name, system font, in the frame's box (Dial.zone_name)
+    "BLK_ZONEARMH": (1,), "BLK_ZONEARMM": (1,),   # hands with the zone's time (Fogg 1.3.0), as BLK_ARMH / M
 }
 
 
@@ -136,7 +137,9 @@ class Dial:
         for b in blocks:
             if b["frms"] > MAX_FRAMES:
                 raise SystemExit(f"{b['fname']}: {b['frms']} frames, at most {MAX_FRAMES}")
-            if b["type"] != "BLK_PREV" and (b["posx"] < 0 or b["posy"] < 0 or b["posy"] + b["height"] > S):
+            # a hand's position is its pivot, not its top-left corner
+            if b["type"] not in ("BLK_PREV", "BLK_ARMH", "BLK_ARMM", "BLK_ARMS", "BLK_ZONEARMH", "BLK_ZONEARMM") and (
+                    b["posx"] < 0 or b["posy"] < 0 or b["posy"] + b["height"] > S):
                 raise SystemExit(f"{b['fname']}: outside the {S}x{S} screen")
         with open(os.path.join(self.out, "dial_desc.json"), "w") as f:
             json.dump(dict(blocks=blocks), f, indent=1)
@@ -464,7 +467,7 @@ class Slot:
 # calories, battery %. Give them ctx / cty = the step from one digit to the next (signed px).
 SLANT_TYPES = ("BLK_STEPS", "BLK_PULS", "BLK_CALOR", "BLK_BATTP")
 ZONE_LINE, ZONE_CAP_TOP = 51, 12   # the system font: line height, capitals' top below the box's top [E]
-ZONE_TYPES = ("BLK_ZONEH", "BLK_ZONEM", "BLK_ZONEAP", "BLK_ZONED", "BLK_ZONEN")
+ZONE_TYPES = ("BLK_ZONEH", "BLK_ZONEM", "BLK_ZONEAP", "BLK_ZONED", "BLK_ZONEN", "BLK_ZONEARMH", "BLK_ZONEARMM")
 ALN_CENTRE = 2 | 16       # anchor = centre of the middle glyph (FW_HCENTER | FW_VCENTER)
 
 

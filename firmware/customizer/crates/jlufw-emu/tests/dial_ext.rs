@@ -210,6 +210,42 @@ fn numbers_follow_the_step_with_the_mod() {
     assert_eq!(plain, stock, "unmarked number");
 }
 
+/// The battery number with step (10, 6), and a black 10 x 20 image over its first glyph, drawn
+/// before (`cover_first`) or after it in dial order.
+fn covered(cover_first: bool) -> Option<Vec<(i32, i32)>> {
+    let num = El {
+        kind: 0x26,
+        frames: (0..11).map(|_| block(FW_, G, G, G)).collect(),
+        w: FW_,
+        h: G,
+        x: X,
+        y: Y,
+        aln: 1 | 16,
+        cx: 10,
+        cy: 6,
+    };
+    let cover = El { kind: COVER, frames: vec![block(10, 20, 0, 0)], w: 10, h: 20, x: X - 2, y: Y - 10, aln: 9, cx: 0, cy: 0 };
+    let els = if cover_first { [cover, num] } else { [num, cover] };
+    let f = draw(&["dial-ext"], &build(&els), QUIET + 1000, |w| {
+        w.cpu.store(GUI + 4, 1, 88).unwrap();
+    })?;
+    Some(squares(&f))
+}
+
+/// The centre cap (BLK_BIGYO): one image at its position, drawn by the firmware.
+const COVER: u8 = 0x16;
+
+#[test]
+fn inclined_numbers_keep_their_place_in_dial_order() {
+    let y0 = (Y - G / 2) as i32;
+    // An element after the number (a hand, the centre cap) is drawn over it...
+    let Some(after) = covered(false) else { return };
+    assert_eq!(after, vec![(110, y0 + 6), (120, y0 + 12)], "element after the number");
+    // ...and one before it, under it.
+    let before = covered(true).unwrap();
+    assert_eq!(before, vec![(100, y0), (110, y0 + 6), (120, y0 + 12)], "element before the number");
+}
+
 #[test]
 fn quiet_after_boot() {
     // In the first 90 s after boot the mod only hands over to the firmware: the stock layout.
@@ -405,4 +441,53 @@ fn second_zone_needs_a_city_and_the_mod() {
     assert_eq!(zone(&["dial-ext"], 1, 20, 38, 4, &[]).unwrap(), blank, "empty list");
     // A stock firmware skips the ZONE_* types: the dial loads and draws, without the second time.
     assert_eq!(zone(&[], 1, 20, 38, 4, &[HERE, (1, 36, "Tokyo")]).unwrap(), blank, "stock firmware");
+}
+
+// --- second time zone: hands ------------------------------------------------------------------------
+
+/// One hand of type `kind` (6 x 60, bright, pivot 10 px above its bottom) at the screen centre.
+fn hand_dial(kind: u8) -> Vec<u8> {
+    build(&[El { kind, frames: vec![block(6, 60, 6, 60)], w: 6, h: 60, x: 233, y: 233, aln: 0, cx: 10, cy: 3 }])
+}
+
+/// `dial` drawn at local time hh:mm:20 (UTC+1) with these world-clock cities.
+fn draw_at(dial: &[u8], hh: u8, mm: u8, cities: &[(u8, i8, &str)]) -> Option<Vec<u8>> {
+    draw(&["dial-ext"], dial, QUIET + 1000, |w| {
+        set_world_clock(w, 4, cities);
+        let k = Clock { year: 2026, month: 12, day: 13, hour: hh, min: mm, sec: 20 };
+        w.cpu.host.clock = k;
+        let mut tm = k.year.to_le_bytes().to_vec();
+        tm.extend([k.month, k.day, k.hour, k.min, k.sec, 0]);
+        w.cpu.write(0x15_7E48, &tm).unwrap();
+    })
+}
+
+fn lit(f: &[u8]) -> usize {
+    f.chunks(4).filter(|p| p[0] > 200 && p[1] > 200).count()
+}
+
+#[test]
+fn second_zone_hands_turn_like_the_firmware_hands() {
+    const ARMH: u8 = 0x03;
+    const ARMM: u8 = 0x04;
+    const ZONE_ARMH: u8 = 0x35;
+    const ZONE_ARMM: u8 = 0x36;
+    // A city in the watch's own zone: the zone's hands are the firmware's hands, pixel for pixel.
+    let same = [HERE, (1, 4, "Paris")];
+    let Some(h) = draw_at(&hand_dial(ARMH), 20, 38, &same) else { return };
+    assert!(lit(&h) > 200, "the firmware's hour hand is drawn");
+    assert_eq!(draw_at(&hand_dial(ZONE_ARMH), 20, 38, &same).unwrap(), h, "zone hour hand, same zone");
+    let m = draw_at(&hand_dial(ARMM), 20, 38, &same).unwrap();
+    assert_eq!(draw_at(&hand_dial(ZONE_ARMM), 20, 38, &same).unwrap(), m, "zone minute hand, same zone");
+    // Tokyo (+9) at 20:38 UTC+1 is 04:38: the zone's hour hand is the firmware's at 04:38.
+    let tokyo = [HERE, (1, 36, "Tokyo")];
+    let at_tokyo = draw_at(&hand_dial(ARMH), 4, 38, &same).unwrap();
+    assert_ne!(at_tokyo, h);
+    assert_eq!(draw_at(&hand_dial(ZONE_ARMH), 20, 38, &tokyo).unwrap(), at_tokyo, "zone hour hand, Tokyo");
+    // Kathmandu (+5:45, 23 quarter-hours): the minutes differ too (20:38 UTC+1 is 01:23 there).
+    let ktm = [HERE, (1, 23, "Kathmandu")];
+    assert_eq!(draw_at(&hand_dial(ZONE_ARMM), 20, 38, &ktm).unwrap(), draw_at(&hand_dial(ARMM), 1, 23, &same).unwrap(),
+               "zone minute hand, Kathmandu");
+    // No city: the watch's own time, so a dial whose only hands are these still shows the time.
+    assert_eq!(draw_at(&hand_dial(ZONE_ARMH), 20, 38, &[HERE]).unwrap(), h, "no city: local time");
 }

@@ -6,7 +6,7 @@
 //    in its descriptor bytes +18 (ctx) and +19 (cty), as signed pixels: those bytes mean nothing to
 //    number elements (only animations and hands read them) [L]. The mod hides each marked element
 //    from the firmware's pass (type byte set to one the switch in dial_bin_draw skips, then restored)
-//    and draws it itself with the firmware's own glyph draw (fw_draw_image = sub_600b27a, as
+//    and draws it itself, in its place in the dial's order (see on_dial_draw), with the firmware's own glyph draw (fw_draw_image = sub_600b27a, as
 //    dial_bin_draw does) at
 //        top-left of glyph i = anchor - (fx, fy) + (i - k) * (ctx, cty)
 //    where k is the glyph the anchor belongs to (first / middle / last for left / centre / right, the
@@ -14,7 +14,7 @@
 //    dial's frames. Values come from where dial_bin_draw reads them (fw_decomp: fw_6060000.c,
 //    dial_bin_draw cases 12, 13, 14, 36).
 //
-// 2. Second time zone. Element types ZONE_* (0x30..0x34) are past dial_bin_draw's switch (type - 2 >
+// 2. Second time zone. Element types ZONE_* (0x30..0x36; 0x35 / 0x36 are an hour / minute hand) are past dial_bin_draw's switch (type - 2 >
 //    40), so the stock firmware draws nothing for them [L]. The mod draws them after the firmware,
 //    with the time of the first city of the watch's world clock (0407 list at CFG+4338, 68 B each,
 //    count at CFG+4882; the entry with bit 7 of byte 0 is the watch's own clock and is skipped). The
@@ -41,7 +41,8 @@
 #define QUIET_MS 90000u
 
 enum { T_STEPS = 0x0E, T_PULSE = 0x0F, T_CALOR = 0x10, T_BATTP = 0x26 };
-enum { ZONE_HOUR = 0x30, ZONE_MIN = 0x31, ZONE_AMPM = 0x32, ZONE_DAY = 0x33, ZONE_NAME = 0x34 };
+enum { ZONE_HOUR = 0x30, ZONE_MIN = 0x31, ZONE_AMPM = 0x32, ZONE_DAY = 0x33, ZONE_NAME = 0x34,
+       ZONE_ARMH = 0x35, ZONE_ARMM = 0x36 };
 
 extern void orig_on_dial_draw(fw_widget_t *w);
 
@@ -58,7 +59,7 @@ static int marked(u32 e)
 
 static int zone_type(u32 t)
 {
-    return t >= ZONE_HOUR && t <= ZONE_NAME;
+    return t >= ZONE_HOUR && t <= ZONE_ARMM;
 }
 
 // The custom dial is the current one and factory_dial_draw will draw it (its case 6) [L].
@@ -171,6 +172,36 @@ static u32 first_city(void)
     return 0;
 }
 
+// The bits of the float num / den (num < 2^20, den <= 16), without floating point: the hands' angle
+// in degrees as sub_600b484 returns it.
+static u32 fbits(u32 num, u32 den)
+{
+    if (num == 0) {
+        return 0;
+    }
+    int k = 0;
+    while ((num << k) / den < (1u << 23)) {
+        k++;
+    }
+    u32 q = (num << k) / den;   // 2^23 <= q < 2^24
+    return (u32)(127 + 23 - k) << 23 | (q & 0x7FFFFFu);
+}
+
+// A hand of the second zone (ZONE_ARMH / ZONE_ARMM), drawn as dial_bin_draw draws BLK_ARMH / ARMM
+// (its cases 1 and 2): fw_draw_hand at the element's position, angle in degrees, pivot x = cty and
+// pivot y = height - 1 - ctx in the image [L]. m = the zone's minutes of the day.
+static void draw_zone_hand(u32 d, u32 t, int m)
+{
+    u32 frames = load_glyphs(d);
+    if (frames == 0) {
+        return;
+    }
+    u32 angle = t == ZONE_ARMH ? fbits((u32)((m / 60 % 12) * 60 + m % 60), 2)     // 0.5 deg a minute
+                               : fbits((u32)((m % 60) * 60 + fw_now.sec), 10);     // 0.1 deg a second
+    fw_draw_hand(RH(d + 10), RH(d + 12), (const fw_image_t *)GLYPHS, SLOT_BASE, angle, RB(d + 19),
+                 (u32)(RH(d + 8) - 1 - RB(d + 18)));
+}
+
 static void draw_zone(u32 e, u32 city)
 {
     u32 d = DESC + e * 20;
@@ -196,7 +227,10 @@ static void draw_zone(u32 e, u32 city)
         fw_draw_text(x0, y0, x0 + w - 1, y0 + h - 1, ta, 0, name, rgb, 0);
         return;
     }
-    int m = fw_now.hour * 60 + fw_now.min - (int)RW(GUI + 684) / 60000 + (signed char)RB(city + 1) * 15;
+    int m = fw_now.hour * 60 + fw_now.min;
+    if (city) {
+        m += -(int)RW(GUI + 684) / 60000 + (signed char)RB(city + 1) * 15;
+    }
     int day = 0;
     while (m < 0) {
         m += 24 * 60;
@@ -205,6 +239,10 @@ static void draw_zone(u32 e, u32 city)
     while (m >= 24 * 60) {
         m -= 24 * 60;
         day++;
+    }
+    if (t == ZONE_ARMH || t == ZONE_ARMM) {
+        draw_zone_hand(d, t, m);
+        return;
     }
     int h24 = m / 60, h = h24;
     if (RB(CFG + 1062) != 0) {   // 12 h, as dial_bin_draw's hour: 0 -> 12
@@ -249,31 +287,58 @@ void on_dial_draw(fw_widget_t *w)
         count = 24;
     }
     u8 saved[24];
-    u32 hidden = 0;   // bit per element hidden from the firmware's pass
-    u32 zones = 0;    // bit per second-time-zone element
+    u32 ours = 0;     // bit per element this mod draws (inclined number or second time zone)
     for (u32 e = 0; e < count; e++) {
-        if (marked(e)) {
-            u32 d = DESC + e * 20 + 15;
-            saved[e] = RB(d);
-            RB(d) = (u8)((saved[e] & 0x80) | HIDDEN);
-            hidden |= 1u << e;
-        } else if (zone_type(RB(DESC + e * 20 + 15) & 0x7F)) {
-            zones |= 1u << e;
+        u32 t = RB(DESC + e * 20 + 15);
+        saved[e] = (u8)t;
+        if (marked(e) || zone_type(t & 0x7F)) {
+            ours |= 1u << e;
         }
     }
-    orig_on_dial_draw(w);
-    // Types back first, so nothing else ever sees the placeholder; then ours, on top, in dial order.
-    for (u32 e = 0; e < count; e++) {
-        if (hidden & (1u << e)) {
-            RB(DESC + e * 20 + 15) = saved[e];
-        }
+    if (ours == 0) {
+        orig_on_dial_draw(w);
+        return;
     }
-    u32 city = zones ? first_city() : 0;
-    for (u32 e = 0; e < count; e++) {
-        if (hidden & (1u << e)) {
-            draw_marked(e);
-        } else if ((zones & (1u << e)) && city) {
-            draw_zone(e, city);
+    // Dial order is drawing order: the firmware's elements are drawn in runs between ours, each run
+    // by one firmware pass with every other element hidden, and ours in their place between the runs
+    // (so hands after an inclined number stay on top of it). dial_bin_draw keeps no state between
+    // passes but GUI+1524, which it recomputes from the visible elements [L].
+    u32 city = 0, city_read = 0;
+    u32 e = 0;
+    while (e < count) {
+        u32 a = e;
+        while (e < count && !(ours & (1u << e))) {
+            e++;
+        }
+        if (e > a) {
+            for (u32 i = 0; i < count; i++) {
+                if (i < a || i >= e) {
+                    RB(DESC + i * 20 + 15) = (u8)((saved[i] & 0x80) | HIDDEN);
+                }
+            }
+            orig_on_dial_draw(w);
+            // Types back first, so nothing else ever sees the placeholder.
+            for (u32 i = 0; i < count; i++) {
+                RB(DESC + i * 20 + 15) = saved[i];
+            }
+        }
+        if (e < count) {
+            if (marked(e)) {
+                draw_marked(e);
+            } else {
+                if (!city_read) {
+                    city = first_city();
+                    city_read = 1;
+                }
+                u32 t = RB(DESC + e * 20 + 15) & 0x7F;
+                // Without a city the zone's hands show the watch's own time (a dial whose only hands
+                // are these still tells the time); the digits and the name are not drawn.
+                if (city || t == ZONE_ARMH || t == ZONE_ARMM) {
+                    draw_zone(e, city);
+                }
+            }
+            e++;
         }
     }
 }
+

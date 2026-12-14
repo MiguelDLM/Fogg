@@ -40,7 +40,7 @@ A dial directory holds:
 
 | File | Committed | What |
 |---|---|---|
-| `dial.txt` | yes | `id` (`[a-z0-9-]`, never changes), `name`, `version`, `author`, `screen`, `about`, `about_es` |
+| `dial.txt` | yes | `id` (`[a-z0-9-]`, never changes), `name`, `version`, `author`, `screen`, `about`, `about_es`; optionally `family`, `variant`, `variant_es` for variants of one design (all three; at least two dials per family): the app shows them as one tile with a selector of the variant labels (`time-lord` / `time-lord-dual`: "1 zone" / "2 zones"). |
 | `build.py` | yes | Makes the layers with `dialkit` and calls `Dial.finish()`. It must be deterministic: no clock, no unseeded randomness. |
 | `src/` | yes | Design and other sources. Only what you have the right to publish (§10). |
 | `preview.png` | yes | 280 × 280, made by `render.py --preview`. CI cannot run the emulator, so it is committed. |
@@ -69,7 +69,9 @@ preview first. Use this order: background → animations → gauges → numbers 
 | `BLK_PROG2` | 11 | [E] Steps against the daily goal: frame = 10 % steps, capped at 10. `BLK_PROG3` is distance, `BLK_PROG1` calories. |
 | `BLK_CONN` | 2 | 0 = disconnected, 1 = connected (format guide). jlufw-emu did not change frame when connected: check on the watch. |
 | `BLK_ANIM` | 2–24 | Loops continuously. `ctx` = frame time in **20 ms** units; **0 draws nothing** (doc 05). |
-| `BLK_WEAT`, `BLK_TEMP`, `BLK_CALOR`, `BLK_DIST`, hands… | see `DIAL_FORMAT_GUIDE.md` | Not used by a store dial yet: check them in the emulator before relying on them. |
+| `BLK_ARMH` / `BLK_ARMM` / `BLK_ARMS` | 1 | [E] A hand pointing up (RGBA, `comp=0`), rotated by the firmware about (`posx`, `posy`) = (233, 233). The pivot inside the image is **`cty` = its x from the left edge, `ctx` = rows from it to the last row, `h − 1 − y`** (not x / y from the top-left; `h − y` puts the hand 1.3 px off). The rotation is not antialiased. jlufw-emu showed the second hand at a fixed angle. Example: `dials/time-lord/build.py` `add_hand`. |
+| `BLK_BIGYO` | 1 | The centre cap, drawn above the hands when it comes after them. |
+| `BLK_WEAT`, `BLK_TEMP`, `BLK_CALOR`, `BLK_DIST`, … | see `DIAL_FORMAT_GUIDE.md` | Not used by a store dial yet: check them in the emulator before relying on them. |
 
 **Numbers** are drawn as one frame per character, side by side, with **no spacing**: the pitch is
 the frame width. `alnx` anchors the group:
@@ -104,6 +106,8 @@ dial.add("BLK_BATTP", frames, ax, ay, "batt_pct", alnx=1 | 16, ctx=dx, cty=dy)
   firmware draws glyph `i` at `anchor + (i − k) × (ctx, cty)`.
 - `alnx` picks `k`: first glyph (1, left), middle (2) or last (4); add 16 to anchor at mid-height.
   Anchor the first glyph next to a label so longer values grow away from it (Tour Vehicle).
+- They keep their place in the dial's order: elements listed after them (hands, centre cap) are drawn
+  over them. (Fogg firmware up to 1.2.0 drew them after the whole dial, over the hands.)
 - A stock firmware shows the same turned glyphs side by side, one frame width apart. The dial still
   works, but it looks best on Fogg firmware.
 - `render.py` adds `mods=dial-ext` by itself for such a dial, and the emulator then runs 92 s
@@ -121,6 +125,7 @@ job).
 | `BLK_ZONEM` | 10 | [E/T] The city's minutes. |
 | `BLK_ZONEAP` | 2 | [E/T] 0 = AM, 1 = PM; not drawn in 24 h mode, like `BLK_AMPM`. |
 | `BLK_ZONED` | 3 | [E/T] The city's day against yours: 0 = the day before, 1 = the same day, 2 = the day after ("-1", "", "+1"). |
+| `BLK_ZONEARMH` / `BLK_ZONEARMM` | 1 | [E/T] Hour / minute hand with the city's time, as `BLK_ARMH` / `BLK_ARMM` (same image rules and pivot). Without a city they show the watch's own time. **Fogg 1.3.0.** Keep `BLK_ARMS` for the seconds (the same in every zone). Example: `dials/time-lord-dual`. |
 | `BLK_ZONEN` | 1 | [E/T] The city's name, in the watch's **system font** (one size: capitals 26 px, line 51 px; no colour but one, no styling). Add it with `dial.zone_name(x, cap_y, w, color, alnx=10)`. |
 
 ```python
