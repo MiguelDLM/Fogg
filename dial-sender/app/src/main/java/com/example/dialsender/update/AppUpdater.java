@@ -243,30 +243,38 @@ public final class AppUpdater {
         return i;
     }
 
-    /** Whether the downloaded APK is signed with the installed app's certificate(s). */
+    /**
+     * Whether the downloaded APK is signed with the installed app's certificate(s). False only when both signers are known and differ. Some Android versions give no certificates
+     * for a downloaded archive (signingInfo and signatures null): that used to read as "another
+     * signer" and blocked the update of a correctly signed APK. Unknown is left to Android's
+     * installer, which refuses a different signer anyway.
+     */
     @SuppressWarnings("deprecation")
     static boolean sameSigner(Context c, File apk) {
         PackageManager pm = c.getPackageManager();
-        int flags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P ? PackageManager.GET_SIGNING_CERTIFICATES
-                : PackageManager.GET_SIGNATURES;
+        int flags = PackageManager.GET_SIGNATURES
+                | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P ? PackageManager.GET_SIGNING_CERTIFICATES : 0);
         PackageInfo theirs = pm.getPackageArchiveInfo(apk.getPath(), flags);
         PackageInfo ours;
         try {
             ours = pm.getPackageInfo(c.getPackageName(), flags);
         } catch (PackageManager.NameNotFoundException e) {
-            return false;
+            return true;
         }
-        if (theirs == null)
-            return false;
-        Signature[] a = signatures(ours), b = signatures(theirs);
-        return a != null && b != null && a.length > 0 && Arrays.equals(sorted(a), sorted(b));
+        Signature[] a = ours == null ? null : signatures(ours), b = theirs == null ? null : signatures(theirs);
+        if (a == null || b == null || a.length == 0 || b.length == 0)
+            return true;
+        return Arrays.equals(sorted(a), sorted(b));
     }
 
     @SuppressWarnings("deprecation")
     private static Signature[] signatures(PackageInfo p) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && p.signingInfo != null)
-            return p.signingInfo.hasMultipleSigners() ? p.signingInfo.getApkContentsSigners()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && p.signingInfo != null) {
+            Signature[] s = p.signingInfo.hasMultipleSigners() ? p.signingInfo.getApkContentsSigners()
                     : p.signingInfo.getSigningCertificateHistory();
+            if (s != null && s.length > 0)
+                return s;
+        }
         return p.signatures;
     }
 
