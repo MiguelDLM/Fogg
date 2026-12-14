@@ -1,7 +1,7 @@
 {
  "format": 1,
  "kind": "dials",
- "serial": 7,
+ "serial": 8,
  "dials": [
   {
    "id": "destination-time",
@@ -17,6 +17,9 @@
    "preview": "destination-time-1.png",
    "preview_sha256": "a9f19920a149bcdc519d5d7bc944dd495b42c94931e5e54cd095a581dc794c98",
    "fogg": "1.2.0",
+   "features": [
+    "dual"
+   ],
    "preview_anim": "destination-time-1.webp",
    "preview_anim_sha256": "8e76afbee036b56520ee32d087dfc9235208da442302dc00cacd7a5f453906d8"
   },
@@ -118,6 +121,49 @@
    "preview_sha256": "0a117cd887df832ddc2266b14312a0b0e2f93a20ff6b4ca4a6c4252c3af4efeb",
    "preview_anim": "time-circuits-1.webp",
    "preview_anim_sha256": "6cf07a38aeb3393d105e5d9cf4637a6143d19914733782d8ce56ef05f1c5c459"
+  },
+  {
+   "id": "time-lord",
+   "name": "Time Lord",
+   "version": 1,
+   "author": "Fogg",
+   "screen": 466,
+   "about": "Gallifreyan circles over a time vortex: gold hands, digital time and date, energy and steps gauges, pulse, and a flashing lamp on the TARDIS.",
+   "about_es": "Círculos gallifreyanos sobre un vórtice temporal: manecillas doradas, hora y fecha digitales, medidores de energía y pasos, pulso y la lámpara de la TARDIS que destella.",
+   "family": "time-lord",
+   "variant": "1 zone",
+   "variant_es": "1 zona",
+   "file": "time-lord-1.bin",
+   "size": 609652,
+   "sha256": "fe234a263591e608e7c41d668eb8edae59a59d2c0997619ad0e8db435a0a07c9",
+   "preview": "time-lord-1.png",
+   "preview_sha256": "9f3491f4d60e607c57a9dd59fb12757d7b95bd7047395af3634ae5f66721d5ee",
+   "fogg": "1.3.0",
+   "preview_anim": "time-lord-1.webp",
+   "preview_anim_sha256": "e92c3873b5c953e60d52f41e4e19e82f71df4d756a0a32143c995773f5629d91"
+  },
+  {
+   "id": "time-lord-dual",
+   "name": "Time Lord Dual",
+   "version": 1,
+   "author": "Fogg",
+   "screen": 466,
+   "about": "Time Lord with two zones: the digital time is yours, the hands show the first city of your world clock.",
+   "about_es": "Time Lord con dos zonas: la hora digital es la tuya y las manecillas marcan la primera ciudad de tu Reloj mundial.",
+   "family": "time-lord",
+   "variant": "2 zones",
+   "variant_es": "2 zonas",
+   "file": "time-lord-dual-1.bin",
+   "size": 609584,
+   "sha256": "40e3d9e4606d9ed69b53216008b3879b2c31b1a766ebe06d6f985be4dfaaf743",
+   "preview": "time-lord-dual-1.png",
+   "preview_sha256": "61c43d68e403426e7a7b837330cb126e7be3e71012d6ddd11165655ef97021b2",
+   "fogg": "1.3.0",
+   "features": [
+    "dual"
+   ],
+   "preview_anim": "time-lord-dual-1.webp",
+   "preview_anim_sha256": "c4918afdcc3833024221664baf19d0df5fdcff5dac7bad7920e87b87edf16e7f"
   },
   {
    "id": "tour-vehicle",
