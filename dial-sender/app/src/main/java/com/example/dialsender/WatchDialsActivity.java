@@ -196,10 +196,15 @@ public class WatchDialsActivity extends AppCompatActivity implements BleManager.
     // ------------------------------------------------------------------ turning it on
 
     private boolean backedUp() {
-        String flag = getSharedPreferences("dial_sender_prefs", MODE_PRIVATE).getString("device_info_firmware_flag", "");
+        String flag = flag();
         return !flag.isEmpty() && WatchBackup.status(WatchBackup.dir(getFilesDir(), flag)) != null;
     }
 
+    private String flag() {
+        return getSharedPreferences("dial_sender_prefs", MODE_PRIVATE).getString("device_info_firmware_flag", "");
+    }
+
+    /** Without a backup on the phone: a reminder, and the user decides (their own copy is their call). */
     private void confirmEnable() {
         if (!backedUp()) {
             new AlertDialog.Builder(this)
@@ -207,10 +212,15 @@ public class WatchDialsActivity extends AppCompatActivity implements BleManager.
                     .setMessage(R.string.dials_need_backup)
                     .setPositiveButton(R.string.backup_title, (d, w) ->
                             startActivity(new android.content.Intent(this, WatchBackupActivity.class)))
+                    .setNeutralButton(R.string.dials_skip_backup, (d, w) -> askEnable())
                     .setNegativeButton(R.string.cancel, null)
                     .show();
             return;
         }
+        askEnable();
+    }
+
+    private void askEnable() {
         new AlertDialog.Builder(this)
                 .setTitle(R.string.dials_enable)
                 .setMessage(R.string.dials_enable_confirm)
@@ -241,28 +251,84 @@ public class WatchDialsActivity extends AppCompatActivity implements BleManager.
                 .show();
     }
 
+    private static final String FONT_ORIGINAL = "font_header_original.bin";
+
+    /**
+     * The font's header sector without its CJK section, to the watch. The original comes from the
+     * phone's watch backup if there is one, else from the watch itself (mem-read); what is read from
+     * the watch is kept on the phone, so the header can be sent again even if the watch's was lost.
+     */
     private void sendFont() {
-        String flag = getSharedPreferences("dial_sender_prefs", MODE_PRIVATE).getString("device_info_firmware_flag", "");
-        byte[] header = null;
-        try {
-            File f = new File(WatchBackup.dir(getFilesDir(), flag), WatchBackup.Part.FONT.file);
-            try (java.io.FileInputStream in = new java.io.FileInputStream(f)) {
-                byte[] b = new byte[WatchDials.SECTOR];
-                int n = 0;
-                while (n < b.length) {
-                    int k = in.read(b, n, b.length - n);
-                    if (k < 0) break;
-                    n += k;
-                }
-                if (n == b.length) header = WatchDials.fontWithoutCjk(b);
-            }
-        } catch (Exception ignored) {
-        }
-        if (header == null) {
-            toast(R.string.dials_need_backup);
+        byte[] fromBackup = WatchDials.fontWithoutCjk(readHead(new File(WatchBackup.dir(getFilesDir(), flag()), WatchBackup.Part.FONT.file)));
+        if (fromBackup != null) {
+            sendFontHeader(fromBackup);
             return;
         }
-        byte[] data = header;
+        busy = true;
+        render();
+        readWatchSector(WatchBackup.Part.FONT.addr, new byte[WatchDials.SECTOR], 0, sector -> {
+            File kept = new File(getFilesDir(), FONT_ORIGINAL);
+            byte[] patched = WatchDials.fontWithoutCjk(sector);
+            if (patched != null) {
+                try (java.io.FileOutputStream out = new java.io.FileOutputStream(kept)) {
+                    out.write(sector);
+                } catch (Exception ignored) {
+                }
+            } else {
+                // already without CJK, or lost: the original kept from before
+                patched = WatchDials.fontWithoutCjk(readHead(kept));
+            }
+            if (patched == null) {
+                busy = false;
+                toast(R.string.dials_font_unreadable);
+                render();
+                return;
+            }
+            sendFontHeader(patched);
+        });
+    }
+
+    private static byte[] readHead(File f) {
+        try (java.io.FileInputStream in = new java.io.FileInputStream(f)) {
+            byte[] b = new byte[WatchDials.SECTOR];
+            int n = 0;
+            while (n < b.length) {
+                int k = in.read(b, n, b.length - n);
+                if (k < 0) break;
+                n += k;
+            }
+            return n == b.length ? b : null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private interface SectorRead {
+        void done(byte[] sector);
+    }
+
+    /** {@code into.length} bytes of the watch's external flash from {@code addr}, in mem-read chunks. */
+    private void readWatchSector(int addr, byte[] into, int at, SectorRead cb) {
+        if (at >= into.length) {
+            cb.done(into);
+            return;
+        }
+        int len = Math.min(WatchBackup.CHUNK, into.length - at);
+        bleManager.memRead(WatchBackup.query(WatchBackup.REGION_EXT, addr + at, len), p -> {
+            if (isFinishing()) return;
+            byte[] d;
+            try {
+                d = WatchBackup.parseReply(p, WatchBackup.REGION_EXT, addr + at, len);
+            } catch (Exception e) {
+                cb.done(null);
+                return;
+            }
+            System.arraycopy(d, 0, into, at, len);
+            readWatchSector(addr, into, at + len, cb);
+        });
+    }
+
+    private void sendFontHeader(byte[] data) {
         busy = true;
         render();
         bleManager.queryDials(WatchDials.font(), p -> {

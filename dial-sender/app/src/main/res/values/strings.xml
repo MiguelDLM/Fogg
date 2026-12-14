@@ -1623,8 +1623,8 @@ El dial queda guardado. Para bajarlo, reduce el área o los fotogramas de la ani
     <string name="dials_checking">Consultando el reloj…</string>
     <string name="dials_off_title">Tus esferas en lugar de las de fábrica</string>
     <string name="dials_off_help">El reloj guardará varias esferas tuyas y las mostrará en su selector (y al deslizar en la esfera) en lugar de las 7 de fábrica, que se borran para dejar sitio. La esfera que tiene ahora pasa a ser una más. Puedes añadir, ordenar y quitar esferas desde aquí.</string>
-    <string name="dials_off_help_backup">El reloj guardará varias esferas tuyas en lugar de las 7 de fábrica, que se borran para dejar sitio. Antes hace falta una copia del reloj (Dispositivo → Copia del reloj): el fabricante no publica esas imágenes y la copia sería la única que quedaría.</string>
-    <string name="dials_need_backup">Primero haz una copia del reloj: guarda en el teléfono las imágenes y la fuente que se van a reutilizar. Sin ella no se pueden recuperar.</string>
+    <string name="dials_off_help_backup">El reloj guardará varias esferas tuyas en lugar de las 7 de fábrica, que se borran para dejar sitio. Conviene tener antes una copia del reloj (Dispositivo → Copia del reloj, o la tuya propia): el fabricante no publica esas imágenes.</string>
+    <string name="dials_need_backup">Conviene tener una copia del reloj antes de activar esto: el fabricante no publica las imágenes de las esferas de fábrica ni la fuente. Puedes hacerla aquí (Copia del reloj) u omitir este paso si ya tienes la tuya.</string>
     <string name="dials_enable">Activar</string>
     <string name="dials_enable_confirm">Las esferas de fábrica se borrarán para dejar sitio a las tuyas. Tu copia del reloj permite recuperarlas. ¿Activar?</string>
     <string name="dials_enabled">Listo: las esferas de fábrica ya no se usan</string>
@@ -1659,4 +1659,6 @@ El dial queda guardado. Para bajarlo, reduce el área o los fotogramas de la ani
     <string name="dials_cjk_done">El espacio de los caracteres chinos y japoneses ya se usa para esferas.</string>
     <string name="dials_cjk_restart_again">Ya se envió. Si reiniciaste el reloj y aún no aparece el espacio, puedes enviarlo de nuevo.</string>
     <string name="dials_cjk_send_again">Enviar de nuevo</string>
+    <string name="dials_skip_backup">Omitir</string>
+    <string name="dials_font_unreadable">No se pudo leer la fuente del reloj</string>
 </resources>

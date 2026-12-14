@@ -1623,8 +1623,8 @@ The dial is saved either way. To bring it down, shrink the animation\'s area or 
     <string name="dials_checking">Asking the watch…</string>
     <string name="dials_off_title">Your dials instead of the factory ones</string>
     <string name="dials_off_help">The watch will keep several of your dials and show them in its picker (and when you swipe on the face) instead of the 7 factory ones, which are erased to make room. The dial it has now becomes one more. You can add, order and remove dials here.</string>
-    <string name="dials_off_help_backup">The watch will keep several of your dials instead of the 7 factory ones, which are erased to make room. First it needs a watch backup (Device → Watch backup): the manufacturer does not publish those images, so the backup would be the only copy.</string>
-    <string name="dials_need_backup">Make a watch backup first: it keeps the images and font that will be reused on the phone. Without it they cannot be recovered.</string>
+    <string name="dials_off_help_backup">The watch will keep several of your dials instead of the 7 factory ones, which are erased to make room. It is wise to have a watch backup first (Device → Watch backup, or your own): the manufacturer does not publish those images.</string>
+    <string name="dials_need_backup">It is wise to have a watch backup before turning this on: the manufacturer does not publish the factory dials\' images or the font. You can make one here (Watch backup) or skip this if you already have your own.</string>
     <string name="dials_enable">Turn on</string>
     <string name="dials_enable_confirm">The factory dials will be erased to make room for yours. Your watch backup can bring them back. Turn on?</string>
     <string name="dials_enabled">Done: the factory dials are no longer used</string>
@@ -1659,4 +1659,6 @@ The dial is saved either way. To bring it down, shrink the animation\'s area or 
     <string name="dials_cjk_done">The room of the Chinese and Japanese characters is now used for dials.</string>
     <string name="dials_cjk_restart_again">It was sent already. If you restarted the watch and the room still does not show, you can send it again.</string>
     <string name="dials_cjk_send_again">Send again</string>
+    <string name="dials_skip_backup">Skip</string>
+    <string name="dials_font_unreadable">The watch\'s font could not be read</string>
 </resources>
