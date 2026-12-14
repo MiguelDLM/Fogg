@@ -156,12 +156,11 @@ fn published_patches_rebuild_boot_and_answer() {
             .filter_map(|l| l.strip_prefix("MOD").and_then(|h| u32::from_str_radix(h, 16).ok())).collect();
         eprintln!("{}: {watched} patch addresses watched, {ran} executed ({} distinct) during boot + 60 s",
                   p.name, pcs.len());
-        // The face is drawn at boot, and dial-ext hooks its drawing: in its first 90 s it only checks the
-        // uptime and hands over (12 instructions, tests/dial_ext.rs). Nothing else may run: at most that
-        // one short stretch of code.
-        if let (Some(lo), Some(hi)) = (pcs.first(), pcs.last()) {
-            assert!(pcs.len() <= 16 && hi - lo < 96, "patch code ran at boot: {:x?}", pcs);
-        }
+        // The face is drawn at boot, and two mods hook its drawing: dial-ext only checks the uptime and
+        // hands over (12 instructions, tests/dial_ext.rs); dial-slots checks the dial index and, as it is
+        // not the custom dial's on a fresh watch, reads its table's header and hands over (no store:
+        // nothing else; tests/dial_slots.rs at_boot_nothing_is_copied). Nothing else may run.
+        assert!(pcs.len() <= 48, "patch code ran at boot: {} instructions {:x?}", pcs.len(), pcs);
 
         w.cpu.hooks.insert(0x0600_1044, capture_tx);
         w.cpu.observers.insert(0x0600_45D8, read_while_open);
