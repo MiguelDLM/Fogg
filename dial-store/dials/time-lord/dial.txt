@@ -1,0 +1,11 @@
+# Store entry (dial-store/tools/store.py). Bump `version` for any change to the dial or its preview.
+id time-lord
+name Time Lord
+version 1
+author Fogg
+screen 466
+about Gallifreyan circles over a time vortex: gold hands, digital time and date, energy and steps gauges, pulse, and a flashing lamp on the TARDIS.
+about_es Círculos gallifreyanos sobre un vórtice temporal: manecillas doradas, hora y fecha digitales, medidores de energía y pasos, pulso y la lámpara de la TARDIS que destella.
+family time-lord
+variant 1 zone
+variant_es 1 zona

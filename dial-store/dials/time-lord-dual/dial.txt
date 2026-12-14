@@ -1,0 +1,11 @@
+# Store entry (dial-store/tools/store.py). Bump `version` for any change to the dial or its preview.
+id time-lord-dual
+name Time Lord Dual
+version 1
+author Fogg
+screen 466
+about Time Lord with two zones: the digital time is yours, the hands show the first city of your world clock.
+about_es Time Lord con dos zonas: la hora digital es la tuya y las manecillas marcan la primera ciudad de tu Reloj mundial.
+family time-lord
+variant 2 zones
+variant_es 2 zonas
