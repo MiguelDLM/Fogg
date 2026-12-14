@@ -76,3 +76,6 @@ dial-sender/keystore.properties
 # Dial store: build output of each dial (sources, preview.png and fonts are committed)
 dial-store/dials/*/build/
 !dial-sender/app/src/test/resources/dialstore/*.bin
+
+# Dials kept local, not published to the store
+dial-store/dials/stone-calendar/

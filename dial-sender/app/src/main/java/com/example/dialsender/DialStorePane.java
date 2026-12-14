@@ -44,6 +44,11 @@ public class DialStorePane {
     public static final String USER_DIALS = "user_dials";
     /** Per dial id: the version and the file name downloaded. */
     private static final String PREFS = "dial_store";
+    /** The last seen watch's Fogg version (see rememberWatch). */
+    private static final String WATCH_FOGG = "watch.fogg";
+    /** Family -> the id of the variant last picked in its tile (this screen only). */
+    private final java.util.Map<String, String> variantPick = new java.util.HashMap<>();
+    private static final String DEV = "dev";
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Fragment owner;
@@ -69,6 +74,7 @@ public class DialStorePane {
     /** Loads once; {@link #load()} again refreshes. */
     public void loadOnce() {
         if (!loaded) load();
+        else render();   // the watch (and so the dials it can show) may have changed meanwhile
     }
 
     private boolean gone() {
@@ -187,14 +193,22 @@ public class DialStorePane {
         get.setEnabled(!busy && have < d.version);
     }
 
-    /** Two dials per row: the preview and two buttons; tapping the preview opens it large. */
+    /**
+     * Two dials per row: the preview and two buttons; tapping the preview opens it large. Only the dials
+     * the watch's firmware draws as designed are listed (a dial for Fogg 1.3.0 is not shown to a stock
+     * watch or one on 1.2.0).
+     */
     private void render() {
         listDials.removeAllViews();
         if (index == null) return;
         LayoutInflater inf = LayoutInflater.from(act());
         LinearLayout row = null;
-        for (int i = 0; i < index.dials.size(); i++) {
-            DialStore.Dial d = index.dials.get(i);
+        java.util.List<DialStore.Dial> shown = new java.util.ArrayList<>();
+        for (DialStore.Dial d : index.dials) if (watchDraws(d)) shown.add(d);
+        java.util.List<java.util.List<DialStore.Dial>> tiles = DialStore.tiles(shown);
+        for (int i = 0; i < tiles.size(); i++) {
+            java.util.List<DialStore.Dial> group = tiles.get(i);
+            DialStore.Dial d = selected(group);
             if (i % 2 == 0) {
                 row = new LinearLayout(act());
                 row.setOrientation(LinearLayout.HORIZONTAL);
@@ -205,18 +219,54 @@ public class DialStorePane {
             showPreview(img, d);
             img.setContentDescription(d.name);
             img.setOnClickListener(v -> showLarge(d));
+            tile.findViewById(R.id.badgeDual).setVisibility(d.has("dual") ? View.VISIBLE : View.GONE);
             MaterialButton get = tile.findViewById(R.id.btnDialGet);
             setGet(get, d, false);
             get.setOnClickListener(v -> download(d, false));
             MaterialButton send = tile.findViewById(R.id.btnDialSend);
             send.setEnabled(!busy);
             send.setOnClickListener(v -> download(d, true));
+            bindVariants(tile, group, d);
             row.addView(tile);
         }
         if (row != null && row.getChildCount() == 1) {
             // An odd last dial keeps half the width, like the others.
             View spacer = new View(act());
             row.addView(spacer, new LinearLayout.LayoutParams(0, 1, 1f));
+        }
+    }
+
+    /** The variant shown in a tile: the one picked last in its family, else the first. */
+    private DialStore.Dial selected(java.util.List<DialStore.Dial> group) {
+        if (group.size() > 1) {
+            String id = variantPick.get(group.get(0).family);
+            for (DialStore.Dial d : group) if (d.id.equals(id)) return d;
+        }
+        return group.get(0);
+    }
+
+    /** One button per variant under the preview ("1 zone | 2 zones"); picking one shows that dial. */
+    private void bindVariants(View tile, java.util.List<DialStore.Dial> group, DialStore.Dial current) {
+        com.google.android.material.button.MaterialButtonToggleGroup g = tile.findViewById(R.id.variantGroup);
+        if (group.size() < 2) {
+            g.setVisibility(View.GONE);
+            return;
+        }
+        g.setVisibility(View.VISIBLE);
+        g.removeAllViews();
+        boolean es = act().getResources().getConfiguration().locale.getLanguage().equals("es");
+        LayoutInflater inf = LayoutInflater.from(act());
+        for (DialStore.Dial d : group) {
+            MaterialButton b = (MaterialButton) inf.inflate(R.layout.item_store_variant, g, false);
+            b.setId(View.generateViewId());
+            b.setText(d.variant(es));
+            g.addView(b);
+            if (d == current) g.check(b.getId());
+            b.setOnClickListener(v -> {
+                if (d == current) return;
+                variantPick.put(d.family, d.id);
+                render();
+            });
         }
     }
 
@@ -228,6 +278,7 @@ public class DialStorePane {
         String info = getString(R.string.dial_store_info, d.author, d.version, (d.size + 1023) / 1024, d.screen);
         int have = prefs().getInt(d.id + ".version", 0);
         if (have > 0 && have < d.version) info += "\n" + getString(R.string.dial_store_update_from, have);
+        if (d.has("dual")) info += "\n\n" + getString(R.string.dial_feature_dual_about);
         ((TextView) v.findViewById(R.id.txtDialInfo)).setText(info);
         AlertDialog dialog = new AlertDialog.Builder(act()).setView(v).create();
         MaterialButton get = v.findViewById(R.id.btnDialGet);
@@ -253,12 +304,25 @@ public class DialStorePane {
      * firmware does not say which mods it has: given the benefit of the doubt.
      */
     private boolean watchDraws(DialStore.Dial d) {
-        if (d.foggMin == null) return true;
+        rememberWatch();
+        String have = prefs().getString(WATCH_FOGG, null);
+        return DialStore.draws(d, DEV.equals(have) ? null : have, DEV.equals(have));
+    }
+
+    /**
+     * The connected watch's firmware, kept for when it is not connected: its Fogg version, DEV for a
+     * hand-built Fogg firmware, or nothing for stock firmware. A watch never seen counts as stock.
+     */
+    private void rememberWatch() {
         com.example.dialsender.ble.WatchCustomCaps.Caps caps = bleManager.getCustomCaps();
-        if (caps == null) return false;
-        if (caps.isDevBuild()) return true;
-        String have = caps.foggVersion();
-        return have != null && com.example.dialsender.ble.FoggPatches.compareVersions(have, d.foggMin) >= 0;
+        if (caps == null) {
+            // Not connected or not answered yet: keep what was seen last. Answered empty: stock.
+            if (bleManager.isCustomCapsKnown()) prefs().edit().remove(WATCH_FOGG).apply();
+            return;
+        }
+        String v = caps.isDevBuild() ? DEV : caps.foggVersion();
+        if (v == null) prefs().edit().remove(WATCH_FOGG).apply();
+        else prefs().edit().putString(WATCH_FOGG, v).apply();
     }
 
     /** Fetch and check the dial, keep it in the phone's dial list, then send it if asked. */

@@ -1609,6 +1609,8 @@ El dial queda guardado. Para bajarlo, reduce el área o los fotogramas de la ani
     <string name="dials_library_empty">La biblioteca está vacía: descarga una carátula de la tienda o elige un archivo.</string>
     <string name="dials_file_not_dial">%1$s no es una carátula del reloj</string>
     <string name="fogg_fw_check_failed">No se pudo comprobar si hay versiones nuevas: %1$s</string>
+    <string name="dial_feature_dual">Dual</string>
+    <string name="dial_feature_dual_about">Dos zonas horarias: además de tu hora, muestra la de la primera ciudad del Reloj mundial de tu reloj.</string>
     <string name="dial_store_needs_fogg">Parte de esta carátula (números inclinados, segunda zona horaria) necesita el firmware Fogg %1$s o posterior. En tu reloj saldrá sin ella. ¿Enviarla igual?</string>
     <string name="dial_store_send_anyway">Enviar igual</string>
 </resources>

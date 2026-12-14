@@ -150,14 +150,15 @@ public final class FoggStore {
             cached = verify(readFile(j), readFile(s), PUBLIC_KEY, 0);
         } catch (IOException ignored) {
         }
+        int minSerial = cached == null ? 0 : cached.serial;
         try {
-            byte[] json = get(BASE_URL + "index.json", MAX_INDEX);
-            byte[] sig = get(BASE_URL + "index.json.sig", 1024);
-            Index fresh = verify(json, sig, PUBLIC_KEY, cached == null ? 0 : cached.serial);
-            cacheDir.mkdirs();
-            writeFile(j, json);
-            writeFile(s, sig);
-            return fresh;
+            return getSigned("store/index.json", MAX_INDEX, (json, sig) -> {
+                Index fresh = verify(json, sig, PUBLIC_KEY, minSerial);
+                cacheDir.mkdirs();
+                writeFile(j, json);
+                writeFile(s, sig);
+                return fresh;
+            });
         } catch (IOException e) {
             if (why != null) why.append(e.getMessage());
             return cached;
@@ -175,16 +176,82 @@ public final class FoggStore {
                 f.delete();
             }
         }
-        d = get(BASE_URL + a.file, MAX_APP);
+        d = getChecked("store/" + a.file, MAX_APP, x -> {
+            checkPackage(a, x);
+            return x;
+        });
         FoggApps.Package p = checkPackage(a, d);
         cacheDir.mkdirs();
         writeFile(f, d);
         return p;
     }
 
+    /**
+     * Where the published files (gh-pages) can be read: GitHub Pages, the same branch raw, and jsDelivr
+     * (another CDN, another network). Some mobile networks cannot reach GitHub's addresses at all; every
+     * index is signed and every file checked by its hash, so any copy is as good as the first.
+     */
+    public static final String[] MIRRORS = {
+            "https://migueldlm.github.io/Fogg/",
+            "https://raw.githubusercontent.com/MiguelDLM/Fogg/gh-pages/",
+            "https://cdn.jsdelivr.net/gh/MiguelDLM/Fogg@gh-pages/",
+    };
+    /** The mirror that answered last: tried first next time. */
+    private static volatile int preferred = 0;
+
+    public interface SignedCheck<T> {
+        T apply(byte[] json, byte[] sig) throws IOException;
+    }
+
+    public interface FileCheck<T> {
+        T apply(byte[] d) throws IOException;
+    }
+
+    /**
+     * A signed index ({@code path} and {@code path + ".sig"}, both from the same mirror) that passes
+     * {@code check}: from the first mirror where it does. A mirror that fails or serves a copy that does
+     * not check (older, or caught mid-update) is skipped.
+     */
+    public static <T> T getSigned(String path, int max, SignedCheck<T> check) throws IOException {
+        StringBuilder why = new StringBuilder();
+        int start = preferred;
+        for (int k = 0; k < MIRRORS.length; k++) {
+            int i = (start + k) % MIRRORS.length;
+            try {
+                byte[] json = get(MIRRORS[i] + path, max);
+                byte[] sig = get(MIRRORS[i] + path + ".sig", 1024);
+                T t = check.apply(json, sig);
+                preferred = i;
+                return t;
+            } catch (IOException e) {
+                if (why.length() > 0) why.append("; ");
+                why.append(e.getMessage());
+            }
+        }
+        throw new IOException(why.toString());
+    }
+
+    /** A published file that passes {@code check}, from the first mirror where it does. */
+    public static <T> T getChecked(String path, int max, FileCheck<T> check) throws IOException {
+        StringBuilder why = new StringBuilder();
+        int start = preferred;
+        for (int k = 0; k < MIRRORS.length; k++) {
+            int i = (start + k) % MIRRORS.length;
+            try {
+                T t = check.apply(get(MIRRORS[i] + path, max));
+                preferred = i;
+                return t;
+            } catch (IOException e) {
+                if (why.length() > 0) why.append("; ");
+                why.append(e.getMessage());
+            }
+        }
+        throw new IOException(why.toString());
+    }
+
     static byte[] get(String url, int max) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
-        c.setConnectTimeout(10000);
+        c.setConnectTimeout(6000);   // a mirror that cannot be reached gives way to the next one soon
         c.setReadTimeout(20000);
         c.setInstanceFollowRedirects(true);
         try {

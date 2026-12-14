@@ -181,30 +181,12 @@ public final class FoggPatches {
     public static boolean refresh(Context c, StringBuilder why) {
         Index old = cached(c);
         try {
-            byte[] json = null, sig = null;
-            IOException last = null;
-            // The index and its signature are two files on a CDN: right after a release one can be
-            // served new and the other old for a moment. One more try before giving up.
-            for (int attempt = 0; attempt < 2; attempt++) {
-                try {
-                    json = FoggStore.get(BASE_URL + "index.json", MAX_INDEX);
-                    sig = FoggStore.get(BASE_URL + "index.json.sig", 1024);
-                    verify(json, sig, FoggStore.PUBLIC_KEY, old == null ? 0 : old.serial);
-                    last = null;
-                    break;
-                } catch (IOException e) {
-                    last = e;
-                    if (attempt == 0) {
-                        try {
-                            Thread.sleep(1500);
-                        } catch (InterruptedException ie) {
-                            Thread.currentThread().interrupt();
-                            break;
-                        }
-                    }
-                }
-            }
-            if (last != null) throw last;
+            int minSerial = old == null ? 0 : old.serial;
+            byte[][] got = FoggStore.getSigned("firmware/index.json", MAX_INDEX, (j, g) -> {
+                verify(j, g, FoggStore.PUBLIC_KEY, minSerial);
+                return new byte[][] {j, g};
+            });
+            byte[] json = got[0], sig = got[1];
             File d = cacheDir(c);
             d.mkdirs();
             FoggStore.writeFile(new File(d, "index.json"), json);
@@ -227,8 +209,12 @@ public final class FoggPatches {
             File f = new File(cacheDir(c), e.sha256 + ".fpatch");
             d = FoggStore.readFile(f);
             if (d == null || !FoggPatch.hex(FoggPatch.sha256(d)).equals(e.sha256)) {
-                d = FoggStore.get(BASE_URL + e.file, MAX_PATCH);
-                if (FoggPatch.hex(FoggPatch.sha256(d)).equals(e.sha256)) FoggStore.writeFile(f, d);
+                d = FoggStore.getChecked("firmware/" + e.file, MAX_PATCH, x -> {
+                    if (!FoggPatch.hex(FoggPatch.sha256(x)).equals(e.sha256))
+                        throw new IOException(e.file + ": SHA-256 differs from the index");
+                    return x;
+                });
+                FoggStore.writeFile(f, d);
             }
         }
         if (!e.sha256.isEmpty() && !FoggPatch.hex(FoggPatch.sha256(d)).equals(e.sha256)) {

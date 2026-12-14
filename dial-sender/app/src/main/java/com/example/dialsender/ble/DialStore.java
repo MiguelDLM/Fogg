@@ -42,6 +42,12 @@ public final class DialStore {
         public final String previewAnim, previewAnimSha256;
         /** The Fogg firmware that draws this dial as designed ("1.1.0": inclined numbers), else null. */
         public final String foggMin;
+        /** What the dial does beyond the time ("dual": two time zones), for a badge. Unknown names are
+         *  kept (a newer index), the app shows only those it knows. */
+        public final List<String> features;
+        /** Variants of one design share a family (null: none); the store shows them as one tile with a
+         *  selector of their labels. */
+        public final String family, variant, variantEs;
         public final int version, screen, size;
 
         Dial(JSONObject o) throws Exception {
@@ -61,6 +67,16 @@ public final class DialStore {
             previewAnimSha256 = previewAnim == null ? null
                     : o.getString("preview_anim_sha256").toLowerCase(Locale.ROOT);
             foggMin = o.has("fogg") ? o.getString("fogg") : null;
+            List<String> fs = new ArrayList<>();
+            JSONArray fa = o.optJSONArray("features");
+            if (fa != null) for (int i = 0; i < fa.length(); i++) fs.add(fa.getString(i));
+            features = Collections.unmodifiableList(fs);
+            String fam = o.optString("family", ""), var = o.optString("variant", "");
+            // A family without its label is no family (the dial is still listed on its own).
+            boolean grouped = fam.matches("[a-z0-9]+(-[a-z0-9]+)*") && !var.isEmpty();
+            family = grouped ? fam : null;
+            variant = grouped ? var : null;
+            variantEs = grouped ? o.optString("variant_es", var) : null;
             if (foggMin != null && !foggMin.matches("\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}"))
                 throw new IOException("bad fogg version " + foggMin);
             if (previewAnim != null && (!previewAnim.equals(id + "-" + version + ".webp")
@@ -72,6 +88,15 @@ public final class DialStore {
             if (!sha256.matches("[0-9a-f]{64}") || !previewSha256.matches("[0-9a-f]{64}"))
                 throw new IOException("bad sha256 for " + file);
             if (size <= 0 || size > SLOT) throw new IOException(file + ": size " + size);
+        }
+
+        /** The variant's label in the phone's language ("2 zones" / "2 zonas"), or null. */
+        public String variant(boolean spanish) {
+            return spanish && variantEs != null && !variantEs.isEmpty() ? variantEs : variant;
+        }
+
+        public boolean has(String feature) {
+            return features.contains(feature);
         }
 
         /** The description in the phone's language. */
@@ -106,6 +131,41 @@ public final class DialStore {
     }
 
     // ------------------------------------------------------------------ verification (pure, tested)
+
+    /**
+     * Whether a watch draws the dial as designed, so the store lists it: a dial without foggMin on every
+     * watch; one with foggMin only on a Fogg firmware at least that version. {@code watchFogg} is the
+     * watch's Fogg version, null for stock firmware (or a watch never seen); {@code devBuild} = a
+     * hand-built Fogg firmware, which does not say which mods it has (given the benefit of the doubt).
+     */
+    /**
+     * The tiles of the store: each dial on its own, except variants of one family, which share a tile
+     * placed where the first of them is. Order is kept.
+     */
+    public static List<List<Dial>> tiles(List<Dial> dials) {
+        List<List<Dial>> out = new ArrayList<>();
+        java.util.Map<String, List<Dial>> byFamily = new java.util.HashMap<>();
+        for (Dial d : dials) {
+            if (d.family == null) {
+                out.add(Collections.singletonList(d));
+                continue;
+            }
+            List<Dial> g = byFamily.get(d.family);
+            if (g == null) {
+                g = new ArrayList<>();
+                byFamily.put(d.family, g);
+                out.add(g);
+            }
+            g.add(d);
+        }
+        return out;
+    }
+
+    public static boolean draws(Dial d, String watchFogg, boolean devBuild) {
+        if (d.foggMin == null) return true;
+        if (devBuild) return true;
+        return watchFogg != null && FoggPatches.compareVersions(watchFogg, d.foggMin) >= 0;
+    }
 
     /**
      * The index, if it is a dial index signed by {@code publicKeyB64} and not older than {@code minSerial};
@@ -156,9 +216,9 @@ public final class DialStore {
             if (off < 4L + elements * 20L + pl * 4L || off >= d.length) return "element " + i + ": offset";
             if (w == 0 || h == 0 || w > 466 || h > 466) return "element " + i + ": size";
             if (frames == 0 || frames > 24) return "element " + i + ": frames";
-            // 0x01..0x2A: the firmware's own types; 0x30..0x34: the second time zone of the Fogg
-            // firmware's dial-ext mod (BLK_ZONE*, stock firmware skips them).
-            if (type == 0 || (type > 0x2A && (type < 0x30 || type > 0x34))) return "element " + i + ": type";
+            // 0x01..0x2A: the firmware's own types; 0x30..0x36: the second time zone of the Fogg
+            // firmware's dial-ext mod (BLK_ZONE*, 0x35 / 0x36 its hands; stock firmware skips them).
+            if (type == 0 || (type > 0x2A && (type < 0x30 || type > 0x36))) return "element " + i + ": type";
         }
         return null;
     }
@@ -191,32 +251,21 @@ public final class DialStore {
     public static Index load(File cacheDir, StringBuilder why) {
         Index cached = cached(cacheDir);
         File j = new File(cacheDir, "index.json"), s = new File(cacheDir, "index.json.sig");
-        IOException last = null;
-        // The index and its signature are two files on a CDN: right after a release one can be served
-        // new and the other old for a moment, and a mobile link can drop one request. One more try.
-        for (int attempt = 0; attempt < 2; attempt++) {
-            try {
-                byte[] json = FoggStore.get(BASE_URL + "index.json", MAX_INDEX);
-                byte[] sig = FoggStore.get(BASE_URL + "index.json.sig", 1024);
-                Index fresh = verify(json, sig, FoggStore.PUBLIC_KEY, cached == null ? 0 : cached.serial);
+        int minSerial = cached == null ? 0 : cached.serial;
+        try {
+            // Mirrors in turn (FoggStore.MIRRORS): a network that cannot reach GitHub Pages still gets
+            // the signed index from another copy.
+            return FoggStore.getSigned("dials/index.json", MAX_INDEX, (json, sig) -> {
+                Index fresh = verify(json, sig, FoggStore.PUBLIC_KEY, minSerial);
                 cacheDir.mkdirs();
                 FoggStore.writeFile(j, json);
                 FoggStore.writeFile(s, sig);
                 return fresh;
-            } catch (IOException e) {
-                last = e;
-                if (attempt == 0) {
-                    try {
-                        Thread.sleep(1500);
-                    } catch (InterruptedException ie) {
-                        Thread.currentThread().interrupt();
-                        break;
-                    }
-                }
-            }
+            });
+        } catch (IOException e) {
+            if (why != null) why.append(e.getMessage());
+            return cached;
         }
-        if (why != null && last != null) why.append(last.getMessage());
-        return cached;
     }
 
     /** The last index accepted (no network), or {@code null}. */
@@ -263,7 +312,7 @@ public final class DialStore {
                 f.delete();
             }
         }
-        d = check.apply(FoggStore.get(BASE_URL + remote, max));
+        d = FoggStore.getChecked("dials/" + remote, max, check::apply);
         cacheDir.mkdirs();
         FoggStore.writeFile(f, d);
         return d;

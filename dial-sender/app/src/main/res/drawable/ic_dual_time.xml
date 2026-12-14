@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Two clock faces, one behind the other: a dial with a second time zone (store badge). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M15,2A7,7 0,1 1,15 16A7,7 0,0 1,9.6 13.4A7.6,7.6 0,0 0,10.4 11.4A5,5 0,1 0,10 5.9A7.6,7.6 0,0 0,8.1 5.6A7,7 0,0 1,15 2ZM14.2,5.5h1.6v3.7l2.4,1.4 -0.8,1.4 -3.2,-1.9z"/>
+    <path
+        android:fillColor="@android:color/white"
+        android:pathData="M8,8A6,6 0,1 1,8 20A6,6 0,0 1,8 8ZM8,9.8A4.2,4.2 0,1 0,8 18.2A4.2,4.2 0,0 0,8 9.8ZM7.3,11h1.4v2.8l1.9,1.1 -0.7,1.2 -2.6,-1.5z"/>
+</vector>

@@ -54,3 +54,12 @@ jobs:
           target-folder: firmware
           # Keep every published patch: a phone on an older index can still download its file.
           clean: false
+
+      # The app also reads gh-pages through jsDelivr (FoggStore.MIRRORS), which keeps a branch's files
+      # for up to 12 h: ask it to drop the index now. The rest of the files have new names per version.
+      - name: Refresh the jsDelivr copy of the index
+        run: |
+          for p in firmware/index.json firmware/index.json.sig; do
+            curl -fsS --retry 3 "https://purge.jsdelivr.net/gh/MiguelDLM/Fogg@gh-pages/$p" >/dev/null \
+              || echo "::warning::jsDelivr purge failed for $p (it refreshes by itself within 12 h)"
+          done

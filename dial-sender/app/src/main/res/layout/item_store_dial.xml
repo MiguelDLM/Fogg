@@ -27,7 +27,38 @@
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintTop_toTopOf="parent"
             android:contentDescription="@string/dial_store_preview"/>
+        <!-- "Dual": the dial shows a second time zone (index "features"). Bottom right, where the
+             round preview leaves the square's corner empty. -->
+        <TextView
+            android:id="@+id/badgeDual"
+            android:layout_width="wrap_content"
+            android:layout_height="24dp"
+            android:background="@drawable/bg_store_badge"
+            android:drawableStart="@drawable/ic_dual_time"
+            android:drawablePadding="3dp"
+            android:drawableTint="?attr/foggOnAccent"
+            android:gravity="center_vertical"
+            android:paddingStart="6dp"
+            android:paddingEnd="8dp"
+            android:text="@string/dial_feature_dual"
+            android:textColor="?attr/foggOnAccent"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            android:visibility="gone"
+            android:contentDescription="@string/dial_feature_dual_about"
+            app:layout_constraintEnd_toEndOf="@id/imgDialPreview"
+            app:layout_constraintBottom_toBottomOf="@id/imgDialPreview"/>
     </androidx.constraintlayout.widget.ConstraintLayout>
+
+    <!-- Variants of one design (index "family"): one button each, the selected one is shown above. -->
+    <com.google.android.material.button.MaterialButtonToggleGroup
+        android:id="@+id/variantGroup"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:visibility="gone"
+        app:singleSelection="true"
+        app:selectionRequired="true"/>
 
     <LinearLayout
         android:layout_width="match_parent"

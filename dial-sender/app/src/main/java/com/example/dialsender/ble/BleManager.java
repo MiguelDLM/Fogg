@@ -96,6 +96,8 @@ public class BleManager {
     private int ioBufferSize = 480;
     private volatile BleDeviceInfo deviceInfo = null;
     private volatile WatchCustomCaps.Caps customCaps = null;
+    /** The connected watch answered the 07FE query (customCaps null then = stock firmware). */
+    private volatile boolean customCapsKnown = false;
     /** The app store (mod app-host, 07F4) as last reported; null on firmware without it. */
     private volatile FoggApps.Memory appStoreMemory = null;
     /** The card list as the {@code cards} mod last reported it (07F5), {@code null} without the mod. */
@@ -540,6 +542,7 @@ public class BleManager {
         isSending = false;
         isFileTransferActive = false;
         customCaps = null;
+        customCapsKnown = false;
         appStoreMemory = null;
         watchCards = null;
         watchMenu = null;
@@ -1515,6 +1518,7 @@ public class BleManager {
             byte[] payload = (data.length > 9) ? Arrays.copyOfRange(data, 9, data.length) : new byte[0];
             WatchCustomCaps.Caps parsed = WatchCustomCaps.parse(payload);
             customCaps = parsed;
+            customCapsKnown = true;
             if (parsed != null) {
                 log("Custom firmware caps (07FE): " + parsed.describe()
                         + " (" + parsed.maxW + "x" + parsed.maxH + ", max " + parsed.maxBytes + "B)"
@@ -3033,6 +3037,11 @@ public class BleManager {
     }
 
     /** Capabilities announced by the currently connected watch, or {@code null} on stock firmware. */
+    /** Whether the connected watch has answered the capabilities query (07FE) in this connection. */
+    public boolean isCustomCapsKnown() {
+        return customCapsKnown;
+    }
+
     public WatchCustomCaps.Caps getCustomCaps() {
         return customCaps;
     }

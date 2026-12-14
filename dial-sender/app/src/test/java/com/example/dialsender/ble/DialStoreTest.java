@@ -1,6 +1,7 @@
 package com.example.dialsender.ble;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -129,16 +130,17 @@ public class DialStoreTest {
 
     @Test
     public void second_zone_types_are_dial_types() throws Exception {
-        // The last element's type byte (low 7 bits): the Fogg second-time-zone types 0x30..0x34 pass
-        // (Destination Time was refused with "element 7: type"); the gap 0x2B..0x2F and 0x35 do not.
+        // The last element's type byte (low 7 bits): the Fogg second-time-zone types 0x30..0x36 pass
+        // (Destination Time was refused with "element 7: type"; 0x35 / 0x36 are the zone's hands); the
+        // gap 0x2B..0x2F and 0x37 do not.
         byte[] b = res("test-dial-3.bin");
         int t = 4 + ((b[2] & 0xFF) - 1) * 20 + 15;
         int alpha = b[t] & 0x80;
-        for (int type : new int[] {0x30, 0x31, 0x32, 0x33, 0x34}) {
+        for (int type : new int[] {0x30, 0x31, 0x32, 0x33, 0x34, 0x35, 0x36}) {
             b[t] = (byte) (alpha | type);
             assertNull(Integer.toHexString(type), DialStore.headerProblem(b));
         }
-        for (int type : new int[] {0x2B, 0x2F, 0x35, 0x7F}) {
+        for (int type : new int[] {0x2B, 0x2F, 0x37, 0x7F}) {
             b[t] = (byte) (alpha | type);
             assertNotNull(Integer.toHexString(type), DialStore.headerProblem(b));
         }
@@ -166,5 +168,66 @@ public class DialStoreTest {
             fail("a preview outside the dial's own name was accepted");
         } catch (IOException expected) {
         }
+    }
+
+    private static DialStore.Dial dial(String extra) throws Exception {
+        String h = "0".repeat(64);
+        return new DialStore.Dial(new org.json.JSONObject("{\"id\":\"a-b\",\"name\":\"A\",\"version\":1,"
+                + "\"screen\":466,\"file\":\"a-b-1.bin\",\"size\":100,\"sha256\":\"" + h + "\","
+                + "\"preview\":\"a-b-1.png\",\"preview_sha256\":\"" + h + "\"" + extra + "}"));
+    }
+
+    @Test
+    public void the_store_lists_a_dial_only_for_a_firmware_that_draws_it() throws Exception {
+        DialStore.Dial plain = dial(""), next = dial(",\"fogg\":\"1.3.0\"");
+        // Without foggMin: every watch, stock included.
+        assertTrue(DialStore.draws(plain, null, false));
+        // With foggMin: not on stock firmware (or a watch never seen), not on an older Fogg ...
+        assertFalse(DialStore.draws(next, null, false));
+        assertFalse(DialStore.draws(next, "1.2.0", false));
+        // ... but on that version and later ones (compared as numbers, not text).
+        assertTrue(DialStore.draws(next, "1.3.0", false));
+        assertTrue(DialStore.draws(next, "1.10.0", false));
+        // A hand-built Fogg firmware does not say which mods it has.
+        assertTrue(DialStore.draws(next, null, true));
+    }
+
+    @Test
+    public void features_are_optional_and_unknown_ones_are_kept() throws Exception {
+        assertTrue(dial("").features.isEmpty());
+        DialStore.Dial d = dial(",\"features\":[\"dual\",\"later\"]");
+        assertTrue(d.has("dual"));
+        assertFalse(dial("").has("dual"));
+        assertEquals(2, d.features.size());
+    }
+
+    @Test
+    public void variants_of_a_family_share_one_tile_in_order() throws Exception {
+        String h = "0".repeat(64);
+        java.util.function.BiFunction<String, String, DialStore.Dial> mk = (id, extra) -> {
+            try {
+                return new DialStore.Dial(new org.json.JSONObject("{\"id\":\"" + id + "\",\"name\":\"" + id
+                        + "\",\"version\":1,\"screen\":466,\"file\":\"" + id + "-1.bin\",\"size\":100,"
+                        + "\"sha256\":\"" + h + "\",\"preview\":\"" + id + "-1.png\",\"preview_sha256\":\""
+                        + h + "\"" + extra + "}"));
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
+        };
+        DialStore.Dial a = mk.apply("a", ""),
+                one = mk.apply("t", ",\"family\":\"t\",\"variant\":\"1 zone\",\"variant_es\":\"1 zona\""),
+                b = mk.apply("b", ""),
+                two = mk.apply("t-dual", ",\"family\":\"t\",\"variant\":\"2 zones\",\"variant_es\":\"2 zonas\""),
+                noLabel = mk.apply("c", ",\"family\":\"t\"");
+        java.util.List<java.util.List<DialStore.Dial>> t =
+                DialStore.tiles(java.util.Arrays.asList(a, one, b, two, noLabel));
+        assertEquals(4, t.size());
+        assertEquals(java.util.Arrays.asList(one, two), t.get(1));   // where the first variant is
+        assertEquals(java.util.Collections.singletonList(noLabel), t.get(3));   // no label: on its own
+        assertEquals("2 zonas", two.variant(true));
+        assertEquals("2 zones", two.variant(false));
+        assertNull(a.variant(true));
+        // A family whose other variant the watch cannot draw leaves a tile of one.
+        assertEquals(1, DialStore.tiles(java.util.Collections.singletonList(two)).get(0).size());
     }
 }
