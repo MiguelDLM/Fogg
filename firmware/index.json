@@ -1,7 +1,7 @@
 {
  "format": 1,
- "serial": 5,
- "fogg_version": "1.4.0",
+ "serial": 6,
+ "fogg_version": "1.4.1",
  "patches": [
   {
    "id": "thunder_v006/es-en",
@@ -13,8 +13,8 @@
    "oem_size": 2003744,
    "variant": "es-en",
    "variant_code": 2,
-   "fogg_version": "1.4.0",
-   "notes": "- Tus esferas en lugar de las de fábrica: el reloj puede guardar varias esferas tuyas y mostrarlas en su selector y al deslizar en la esfera. Se activa y se gestiona desde la app (Dispositivo → Esferas del reloj, app 0.11.0 o posterior), después de hacer la copia del reloj. Mientras no lo actives, el reloj funciona igual que antes.\n- Más espacio para esferas si quitas los caracteres chinos y japoneses de la fuente del reloj (desde la misma sección de la app).",
+   "fogg_version": "1.4.1",
+   "notes": "- Cambiar de esfera es casi instantáneo: el reloj ya no copia la esfera entera cada vez, solo su cabecera (menos de 3 KB), y lee las imágenes donde está guardada.",
    "languages": [
     "EN",
     "ES"
@@ -28,10 +28,10 @@
     "dial-ext",
     "dial-slots"
    ],
-   "file": "thunder_v006/es-en-1.4.0.fpatch",
-   "size": 126404,
-   "sha256": "c8c9de4a88d62e9a2e76c950d761869729d18e652bcb23ae3c06f8863c38a056",
-   "result_sha256": "dc8c1b39309beaa0bda19cf9227055d1beb1653eeb50008a5e119fb8bdd25419"
+   "file": "thunder_v006/es-en-1.4.1.fpatch",
+   "size": 126431,
+   "sha256": "cb04caf6e5916bb739eb546bcba9361d9048b5c4f03dc02462f977f65af391fd",
+   "result_sha256": "82e19238b85aa2925c5ecaf926d83db83ef5c2f4fd42cf1637b39102712c524b"
   },
   {
    "id": "thunder_v006/intl",
@@ -43,8 +43,8 @@
    "oem_size": 2003744,
    "variant": "intl",
    "variant_code": 1,
-   "fogg_version": "1.4.0",
-   "notes": "- Tus esferas en lugar de las de fábrica: el reloj puede guardar varias esferas tuyas y mostrarlas en su selector y al deslizar en la esfera. Se activa y se gestiona desde la app (Dispositivo → Esferas del reloj, app 0.11.0 o posterior), después de hacer la copia del reloj. Mientras no lo actives, el reloj funciona igual que antes.\n- Más espacio para esferas si quitas los caracteres chinos y japoneses de la fuente del reloj (desde la misma sección de la app).",
+   "fogg_version": "1.4.1",
+   "notes": "- Cambiar de esfera es casi instantáneo: el reloj ya no copia la esfera entera cada vez, solo su cabecera (menos de 3 KB), y lee las imágenes donde está guardada.",
    "languages": [
     "EN",
     "ES",
@@ -70,10 +70,10 @@
     "dial-ext",
     "dial-slots"
    ],
-   "file": "thunder_v006/intl-1.4.0.fpatch",
-   "size": 62092,
-   "sha256": "513d7cfeaaa8b4b270ffb02855fb245e1f317ef4bb08e4170c03f5008fd5dee4",
-   "result_sha256": "6bb4e0d7e85e165af8326f74ba11e7c0f6575de9fa4663efdf99df2caf873dff"
+   "file": "thunder_v006/intl-1.4.1.fpatch",
+   "size": 62195,
+   "sha256": "d57b73134e4cf7f4b33a9eaeb2b26ab40416e4dfcb46a83cbb9df3a13757b1d0",
+   "result_sha256": "e97917a44c8f3aba39bdfdd0e5e4019be89c23db0da17a8d4bc7226e1ec4f0fa"
   }
  ]
 }
