@@ -44,7 +44,7 @@ def chaquopyBuildPython = {
 // The release version is the tag (vX.Y.Z), passed as -PappVersion=X.Y.Z by android-release.yml; local
 // builds keep the default. versionCode = major*10000 + minor*100 + patch (each part capped at 99), as
 // AppRelease.versionCode computes it, so every release installs over the previous one.
-def appVersion = (project.findProperty("appVersion") ?: "0.11.0").toString()
+def appVersion = (project.findProperty("appVersion") ?: "0.11.1").toString()
 def appVersionCode = { String v ->
     def p = v.split("[-+]")[0].tokenize('.').collect { it.isInteger() ? Math.min(99, it.toInteger()) : 0 }
     while (p.size() < 3) p << 0
