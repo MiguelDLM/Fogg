@@ -2,7 +2,10 @@
 //
 // The firmware has one custom dial slot (0x4A4000, docs/03 §5); its drawing code has that address
 // as an immediate ~50 times, so it cannot move. This mod keeps a store of .bin dials elsewhere in the
-// external flash and copies the chosen one into the slot. The firmware's current-dial index
+// external flash and shows the chosen one by writing only its header (element table and frame sizes,
+// under 3 KB) into the slot, each element's offset moved by (stored address - slot) modulo 2^32: the
+// firmware adds the offset to the slot's address with no bound, so the images are read where the
+// dial is stored (docs/03 §5, examples/dial_relocate.rs). One sector instead of the whole dial. The firmware's current-dial index
 // (CFG+1336) is kept at 7, the custom dial, so the firmware itself never draws a factory dial again,
 // not even at boot before any mod runs: their images can be reused for the store.
 //
@@ -137,13 +140,15 @@ static int cjk_unused(void)
 // --- dials in flash -------------------------------------------------------------------------------
 
 // The size of the .bin dial at `base` (header, elements, size table, images), or 0 if it is none:
-// the same check as dial_bin_load_header (byte 3 <= 2, 1..24 elements) [L].
+// the same check as dial_bin_load_header (byte 3 <= 2, 1..24 elements) [L]. A first element past the
+// slot's size is a header this mod wrote (show()), not a dial.
 static u32 dial_size(u32 base)
 {
-    u8 h[4];
-    fw_ext_flash_read(h, base, 4);
+    u8 h[8];
+    fw_ext_flash_read(h, base, 8);
     u32 frames = h[0] | (u32)h[1] << 8, n = h[2];
-    if (h[3] > 2 || n == 0 || n > 24 || frames == 0 || frames > 24 * 24) {
+    u32 first = h[4] | (u32)h[5] << 8 | (u32)h[6] << 16 | (u32)h[7] << 24;
+    if (h[3] > 2 || n == 0 || n > 24 || frames == 0 || frames > 24 * 24 || first >= SLOT_SIZE) {
         return 0;
     }
     u32 size = 4 + n * 20 + frames * 4;
@@ -183,10 +188,12 @@ static u32 fingerprint(u32 base, u32 size)
     return c ^ size;
 }
 
-// Copy `size` bytes of flash from src to dst (whole sectors erased). The destination's first sector
-// is written last: a dial in the slot is then never live half-written (its header reads 0xFF until
-// the end, so the firmware loads no element, docs/03 §3).
-static void copy(u32 src, u32 dst, u32 size)
+// Copy `size` bytes of flash from src to dst (whole sectors erased), adding `delta` to each element's
+// offset. The destination's first sector is written last: a dial in the slot is then never live
+// half-written (its header reads 0xFF until the end, so the firmware loads no element, docs/03 §3).
+// The element table (4 + 20 * n bytes, at most 484) is in the first sector's chunks, written first in
+// their pass, and no offset field crosses a 256-byte chunk (fields start at 4 + 20 m).
+static void copy(u32 src, u32 dst, u32 size, u32 delta)
 {
     u32 end = dst + ((size + SECTOR - 1) & ~(SECTOR - 1));
     fw_ext_flash_open();
@@ -200,12 +207,21 @@ static void copy(u32 src, u32 dst, u32 size)
         }
     }
     fw_ext_flash_close();
-    u8 b[256];
+    u32 b[64];   // words: the offset fields are 4-aligned in a chunk (o and 4 + 20 m are)
+    u32 n = 0;
     for (u32 pass = 0; pass < 2; pass++) {
         u32 o = pass == 0 ? SECTOR : 0, stop = pass == 0 ? size : (size < SECTOR ? size : SECTOR);
         for (; o < stop; o += sizeof(b)) {
             u32 k = stop - o < sizeof(b) ? stop - o : sizeof(b);
             fw_ext_flash_read(b, src + o, k);
+            if (pass == 1 && o == 0) {
+                n = ((u8 *)b)[2];
+            }
+            for (u32 p = 4; p < 4 + 20 * n; p += 20) {
+                if (p >= o && p + 4 <= o + k) {
+                    b[(p - o) / 4] += delta;
+                }
+            }
             fw_ext_flash_open();
             fw_ext_flash_write(b, dst + o, k);
             fw_ext_flash_close();
@@ -275,7 +291,7 @@ static int import_slot(table_t *t)
     if (a == 0) {
         return 0;   // no room: the dial stays in the slot only, as on a stock watch
     }
-    copy(SLOT, a, size);
+    copy(SLOT, a, size, 0);
     entry_t *e = &t->e[t->count];
     e->addr = a;
     e->size = size;
@@ -287,16 +303,17 @@ static int import_slot(table_t *t)
     return 1;
 }
 
-// Shows stored dial i: into the slot (unless it is there already), then the firmware reloads it.
+// Shows stored dial i: its header into the slot, pointing at its images where it is stored, then the
+// firmware reloads it. The rest of the slot is left as it was: nothing points there any more.
 static void show(table_t *t, u32 i)
 {
     if (i >= t->count) {
         return;
     }
     entry_t *e = &t->e[i];
-    if (dial_size(SLOT) != e->size || fingerprint(SLOT, e->size) != e->fp) {
-        copy(e->addr, SLOT, e->size);
-    }
+    u8 h[4];
+    fw_ext_flash_read(h, e->addr, 4);
+    copy(e->addr, SLOT, 4 + h[2] * 20u + (h[0] | (u32)h[1] << 8) * 4u, e->addr - SLOT);
     t->ignore_fp = 0;
     t->active = (u8)i;
     save(t);

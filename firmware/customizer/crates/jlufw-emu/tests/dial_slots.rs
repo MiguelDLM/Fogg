@@ -141,8 +141,29 @@ fn watch(setup: impl FnOnce(&mut Vec<u8>)) -> Option<Watch> {
     Some(w)
 }
 
+/// The slot shows `d`: `d` itself (sent the stock way), or the header of the stored copy of `d`, each
+/// element's offset moved by (stored address - slot) so the firmware reads the images where `d` is
+/// stored (what dial-slots writes when it switches).
 fn slot_holds(w: &Watch, d: &[u8]) -> bool {
-    &w.cpu.host.ext[EXT_DIAL..EXT_DIAL + d.len()] == d
+    let ext = &w.cpu.host.ext;
+    if &ext[EXT_DIAL..EXT_DIAL + d.len()] == d {
+        return true;
+    }
+    let n = d[2] as usize;
+    let head = 4 + n * 20 + u16::from_le_bytes([d[0], d[1]]) as usize * 4;
+    read_table(w).entries.iter().any(|&(at, size)| {
+        if size != d.len() || &ext[at..at + size] != d {
+            return false;
+        }
+        let mut h = d[..head].to_vec();
+        let delta = (at as u32).wrapping_sub(EXT_DIAL as u32);
+        for i in 0..n {
+            let o = 4 + 20 * i;
+            let off = u32::from_le_bytes(h[o..o + 4].try_into().unwrap());
+            h[o..o + 4].copy_from_slice(&off.wrapping_add(delta).to_le_bytes());
+        }
+        ext[EXT_DIAL..EXT_DIAL + head] == h[..]
+    })
 }
 
 fn call_slot(w: &mut Watch, slot: u32, args: &[u32]) -> u32 {
@@ -188,9 +209,18 @@ fn stored_dials_are_listed_picked_and_cycled() {
     let f = w.take_frames().pop().expect("picker drawn");
     assert!(count(&f, RED) > 20_000, "dial A's preview in the picker ({} px)", count(&f, RED));
 
-    // Picking item 1 puts dial B in the slot; the firmware's index stays at the custom dial.
+    // Picking item 1 shows dial B: only its header goes into the slot (one sector written, the rest
+    // of the slot untouched), pointing at B's images where B is stored. The firmware's index stays at
+    // the custom dial.
+    let before = w.cpu.host.ext[EXT_DIAL..EXT_DIAL + 0xF_0000].to_vec();
     call_slot(&mut w, PICKER_CLICK, &[SYS + 8460, 1]);
-    assert!(slot_holds(&w, &b), "dial B copied into the slot");
+    assert!(slot_holds(&w, &b), "dial B's header in the slot");
+    assert_eq!(&w.cpu.host.ext[EXT_DIAL + 0x1000..EXT_DIAL + 0xF_0000], &before[0x1000..], "only the first sector written");
+    to_home(&mut w);
+    w.take_frames();
+    w.redraw().unwrap();
+    let f = w.take_frames().pop().expect("dial drawn");
+    assert!(count(&f, 0x2000) > 100_000, "dial B's background, read where B is stored ({} px)", count(&f, 0x2000));
     assert_eq!(read_table(&w).active, 1);
     assert_eq!((w.get(CFG + 1336), w.get(CFG + 1332)), (7, 8));
 

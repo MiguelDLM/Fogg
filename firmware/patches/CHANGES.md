@@ -3,6 +3,9 @@
 `release.sh` takes the notes of each version from here: the text under its `## MAJOR.MINOR.PATCH` heading
 is shown in the phone app when it offers the update. Newest first.
 
+## 1.4.1
+- Cambiar de esfera es casi instantáneo: el reloj ya no copia la esfera entera cada vez, solo su cabecera (menos de 3 KB), y lee las imágenes donde está guardada.
+
 ## 1.4.0
 - Tus esferas en lugar de las de fábrica: el reloj puede guardar varias esferas tuyas y mostrarlas en su selector y al deslizar en la esfera. Se activa y se gestiona desde la app (Dispositivo → Esferas del reloj, app 0.11.0 o posterior), después de hacer la copia del reloj. Mientras no lo actives, el reloj funciona igual que antes.
 - Más espacio para esferas si quitas los caracteres chinos y japoneses de la fuente del reloj (desde la misma sección de la app).
