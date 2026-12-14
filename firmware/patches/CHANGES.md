@@ -3,6 +3,10 @@
 `release.sh` takes the notes of each version from here: the text under its `## MAJOR.MINOR.PATCH` heading
 is shown in the phone app when it offers the update. Newest first.
 
+## 1.4.0
+- Tus esferas en lugar de las de fábrica: el reloj puede guardar varias esferas tuyas y mostrarlas en su selector y al deslizar en la esfera. Se activa y se gestiona desde la app (Dispositivo → Esferas del reloj, app 0.11.0 o posterior), después de hacer la copia del reloj. Mientras no lo actives, el reloj funciona igual que antes.
+- Más espacio para esferas si quitas los caracteres chinos y japoneses de la fuente del reloj (desde la misma sección de la app).
+
 ## 1.3.0
 - Esferas con doble hora en manecillas: en los diales preparados para ello (Time Lord Dual), la hora digital es la tuya y las manecillas marcan la de la primera ciudad del Reloj mundial.
 - Esferas: las manecillas ya pasan por encima de los números inclinados (batería, pasos…), como en el diseño; antes los números quedaban encima de ellas.

@@ -11,8 +11,8 @@
       "oem_size": 2003744,
       "variant": "es-en",
       "variant_code": 2,
-      "fogg_version": "1.3.0",
-      "notes": "- Esferas con doble hora en manecillas: en los diales preparados para ello (Time Lord Dual), la hora digital es la tuya y las manecillas marcan la de la primera ciudad del Reloj mundial.\n- Esferas: las manecillas ya pasan por encima de los n\u00fameros inclinados (bater\u00eda, pasos\u2026), como en el dise\u00f1o; antes los n\u00fameros quedaban encima de ellas.",
+      "fogg_version": "1.4.0",
+      "notes": "- Tus esferas en lugar de las de f\u00e1brica: el reloj puede guardar varias esferas tuyas y mostrarlas en su selector y al deslizar en la esfera. Se activa y se gestiona desde la app (Dispositivo \u2192 Esferas del reloj, app 0.11.0 o posterior), despu\u00e9s de hacer la copia del reloj. Mientras no lo actives, el reloj funciona igual que antes.\n- M\u00e1s espacio para esferas si quitas los caracteres chinos y japoneses de la fuente del reloj (desde la misma secci\u00f3n de la app).",
       "languages": [
         "EN",
         "ES"
@@ -23,12 +23,13 @@
         "app-host",
         "menu",
         "cards",
-        "dial-ext"
+        "dial-ext",
+        "dial-slots"
       ],
       "file": "thunder_v006/es-en.fpatch",
-      "size": 124714,
-      "sha256": "409e4b32164cba921c794ddf3942971f50248fb20e8a609df38897fba07284c4",
-      "result_sha256": "0a4bb1a06a39b8a4d0a92c55b2fbc9996bce9620197f3cb0c205fdae31c42366"
+      "size": 126404,
+      "sha256": "c8c9de4a88d62e9a2e76c950d761869729d18e652bcb23ae3c06f8863c38a056",
+      "result_sha256": "dc8c1b39309beaa0bda19cf9227055d1beb1653eeb50008a5e119fb8bdd25419"
     },
     {
       "id": "thunder_v006/intl",
@@ -40,8 +41,8 @@
       "oem_size": 2003744,
       "variant": "intl",
       "variant_code": 1,
-      "fogg_version": "1.3.0",
-      "notes": "- Esferas con doble hora en manecillas: en los diales preparados para ello (Time Lord Dual), la hora digital es la tuya y las manecillas marcan la de la primera ciudad del Reloj mundial.\n- Esferas: las manecillas ya pasan por encima de los n\u00fameros inclinados (bater\u00eda, pasos\u2026), como en el dise\u00f1o; antes los n\u00fameros quedaban encima de ellas.",
+      "fogg_version": "1.4.0",
+      "notes": "- Tus esferas en lugar de las de f\u00e1brica: el reloj puede guardar varias esferas tuyas y mostrarlas en su selector y al deslizar en la esfera. Se activa y se gestiona desde la app (Dispositivo \u2192 Esferas del reloj, app 0.11.0 o posterior), despu\u00e9s de hacer la copia del reloj. Mientras no lo actives, el reloj funciona igual que antes.\n- M\u00e1s espacio para esferas si quitas los caracteres chinos y japoneses de la fuente del reloj (desde la misma secci\u00f3n de la app).",
       "languages": [
         "EN",
         "ES",
@@ -64,13 +65,14 @@
         "app-host",
         "menu",
         "cards",
-        "dial-ext"
+        "dial-ext",
+        "dial-slots"
       ],
       "file": "thunder_v006/intl.fpatch",
-      "size": 60424,
-      "sha256": "0344fa9bbbcb1d65ab5d302fbba7e0b7955a421a79180f0810c6875efe9a39ea",
-      "result_sha256": "6820d2b3c30becddbca3b3ab55933cba49c77c284167253fd0f2496086d9c862"
+      "size": 62092,
+      "sha256": "513d7cfeaaa8b4b270ffb02855fb245e1f317ef4bb08e4170c03f5008fd5dee4",
+      "result_sha256": "6bb4e0d7e85e165af8326f74ba11e7c0f6575de9fa4663efdf99df2caf873dff"
     }
   ],
-  "fogg_version": "1.3.0"
+  "fogg_version": "1.4.0"
 }
