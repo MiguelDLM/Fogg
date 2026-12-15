@@ -1,9 +1,8 @@
 # Arte para una esfera: cómo pedirlo a un modelo de imágenes
 
 Esta guía sirve para pedir a un modelo de imágenes (IA) el arte de una esfera nueva, en una forma que
-un agente pueda convertir en esfera sin retocar ni limpiar nada. Parte de lo aprendido al hacer
-`dials/time-lord/`: un fondo limpio y una hoja de piezas separadas. Cómo se construye después la
-esfera está en [`GUIDE.md`](GUIDE.md).
+un agente pueda convertir en esfera sin retocar ni limpiar nada: un fondo limpio y una hoja de piezas
+separadas. Cómo se construye después la esfera está en [`GUIDE.md`](GUIDE.md).
 
 ## 1. La idea
 
@@ -21,20 +20,7 @@ El fondo **no** debe traer datos pintados. Borrarlos de un diseño terminado dej
 borrosas (regla de `GUIDE.md` §10: nada borroso). Si el modelo los pinta igualmente, se regenera la
 imagen en lugar de limpiarla.
 
-## 2. Lo aprendido (por qué la instrucción pide lo que pide)
-
-| Problema con Time Lord | Qué se pide |
-|---|---|
-| Limpiar un diseño terminado deja manchas | El fondo sin hora, números, manecillas ni barras rellenas |
-| Barras e iconos tapados por adornos del fondo; hora y fecha mal colocadas | Zonas lisas y oscuras, sin nada detrás, donde irán los datos |
-| Piezas recortadas sobre blanco: las doradas salen bien, las claras no | Piezas sobre un color plano que no exista en el diseño (verde `#00FF00`), en PNG, no JPG |
-| El centro de giro de las manecillas había que medirlo a ojo | Manecillas verticales, apuntando arriba, con el centro de giro marcado como un círculo |
-| El hueco interior de las manecillas ("línea transparente por dentro") | El hueco pintado con el mismo verde del fondo de la hoja |
-| El firmware gira las manecillas sin suavizado | Trazos firmes, sin filigrana fina, con contraste contra el fondo |
-| La pantalla tiene 16 bits de color (RGB565) | Evitar degradados muy suaves en zonas grandes |
-| La vista final fue la mejor guía de posiciones y colores | Pedirla también, aunque no se use como fondo |
-
-## 3. La instrucción
+## 2. La instrucción
 
 Copia el bloque y rellena solo **THEME**. Está en inglés porque los modelos de imágenes suelen
 seguirlo mejor; THEME puede ir en español. El resto fija la forma de la entrega y no se cambia.
@@ -91,9 +77,9 @@ Output PNG.
 Para una esfera solo digital, en IMAGE 3 basta con los iconos: quita la línea de las manecillas y la
 de la tapa central.
 
-## 4. La entrega
+## 3. La entrega
 
-Crea una carpeta `dials/<id>/src/` (el `<id>` en minúsculas, con guiones: `time-lord`) con:
+Crea una carpeta `dials/<id>/src/` (el `<id>` en minúsculas, con guiones) con:
 
 | Archivo | Contenido |
 |---|---|
@@ -112,9 +98,9 @@ Crea una carpeta `dials/<id>/src/` (el `<id>` en minúsculas, con guiones: `time
   - dual (la hora digital es la local y las manecillas marcan la segunda zona horaria);
 - qué datos muestra y dónde, si no se ve claro en el mockup;
 - animaciones: qué pieza y cómo (destello, latido, giro);
-- si quieres varias versiones (por ejemplo una zona y dos zonas, como `time-lord` y `time-lord-dual`).
+- si quieres varias versiones (por ejemplo, una zona y dos zonas).
 
-## 5. Comprobación antes de entregar
+## 4. Comprobación antes de entregar
 
 - [ ] `background.png` no tiene ningún número, hora, fecha, manecilla ni barra rellena.
 - [ ] Encuadre y escala de `background.png` iguales a los de `mockup.png`: el círculo toca los cuatro bordes.
@@ -125,10 +111,9 @@ Crea una carpeta `dials/<id>/src/` (el `<id>` en minúsculas, con guiones: `time
 
 Si una imagen no cumple, se regenera esa imagen; no hace falta repetir las otras.
 
-## 6. Para el agente que la procesa
+## 5. Para el agente que la procesa
 
-- El fondo se usa tal cual: se recorta al círculo (como `DISC` en `dials/time-lord/build.py`) y se
-  escala a 466 × 466. Si trae datos pintados, se pide otra imagen; no se borran (`GUIDE.md` §10).
+- El fondo se usa tal cual: se recorta al cuadrado que contiene el círculo y se escala a 466 × 466. Si trae datos pintados, se pide otra imagen; no se borran (`GUIDE.md` §10).
 - Las piezas se recortan del verde por color (alfa según la distancia al verde, y color sin la mezcla
   con el verde en los bordes). Se escalan con el factor del fondo: `466 / diámetro del círculo`.
 - El centro de giro de cada manecilla es el centro del círculo marcado. En el elemento,
