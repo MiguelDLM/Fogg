@@ -5,6 +5,7 @@ signed in CI and served from `https://migueldlm.github.io/Fogg/dials/`.
 
 | Path | What |
 |---|---|
+| [`ARTWORK.md`](ARTWORK.md) | **How to ask an image generator for a dial's artwork**: the prompt, the three images, the delivery |
 | [`GUIDE.md`](GUIDE.md) | **How to make a dial**: elements, design conversion, fonts, animations, size, checking, publishing |
 | `dials/<id>/` | One dial: `dial.txt`, `build.py`, `src/`, `preview.png` |
 | `tools/dialkit.py` | Shared drawing and packaging code the dials' `build.py` use |

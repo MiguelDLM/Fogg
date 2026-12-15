@@ -145,6 +145,10 @@ dial.zone_name(233, 322, 220, ORANGE, alnx=10)           # centred at x 233, cap
 
 ## 4. From a flat design to layers
 
+Better than converting a flat design: ask the image generator for an empty background and a sheet of
+separate parts, as [`ARTWORK.md`](ARTWORK.md) explains (the prompt, the files, how to cut them). This
+section is for when only a flat design exists.
+
 Designers (and image generators) give a flat picture with sample values printed in it. For each
 value:
 
@@ -275,6 +279,8 @@ A dial can also arrive outside the store. **Share** a `.bin` to Fogg, or **Open 
 
 ## 10. Rules
 
+- **No blurry patches:** never leave a smeared or blurred area where a value or a part was
+  removed. Recreate the area (§4, step 3) or ask for clean artwork ([`ARTWORK.md`](ARTWORK.md)).
 - **Licences:** only fonts and artwork you may publish. A design based on a film, brand or game may
   be fine for personal use but not for a public store. Ask the user before publishing it.
 - **Personal data:** none in designs (photos, names, QR codes, real MACs).
