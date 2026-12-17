@@ -1,7 +1,7 @@
 {
  "format": 1,
  "kind": "dials",
- "serial": 8,
+ "serial": 9,
  "dials": [
   {
    "id": "destination-time",
@@ -38,6 +38,22 @@
    "preview_sha256": "7c45848ad4cbbc8feae870ff880fc3a31425950d7cc1d1d296c4a860cb298a84",
    "preview_anim": "kame-moon-1.webp",
    "preview_anim_sha256": "4601efcb7557d9b5e2ff9522c8186925f4d9dafc6035636fa9e3ec41cd3c9747"
+  },
+  {
+   "id": "mirada",
+   "name": "Mirada",
+   "version": 1,
+   "author": "Fogg",
+   "screen": 466,
+   "about": "An intense anime stare whose eyes move: they glance left and right, narrow and blink. Time on the forehead; date, pulse, steps and battery below.",
+   "about_es": "Una mirada intensa de anime con ojos que se mueven: miran a los lados, se entrecierran y parpadean. Hora en la frente; fecha, pulso, pasos y batería debajo.",
+   "file": "mirada-1.bin",
+   "size": 484216,
+   "sha256": "06f7e4e5419115fbc2f11d4566fe23a6412eca22b5a3a57a5d2fe49edf6e791d",
+   "preview": "mirada-1.png",
+   "preview_sha256": "2793e5493c921477402f22746040eabd6164bbb4fca9eaa67efc8cdd67860786",
+   "preview_anim": "mirada-1.webp",
+   "preview_anim_sha256": "78047106920b77e5f33cccc2f9a3d2196b03f0e58d739b7edba01a3d63707bea"
   },
   {
    "id": "police-box",
