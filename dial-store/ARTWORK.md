@@ -121,3 +121,33 @@ Si una imagen no cumple, se regenera esa imagen; no hace falta repetir las otras
 - Posiciones, colores y tamaños de letra se miden sobre `mockup.png` (`GUIDE.md` §4, paso 5). Los
   números, la fecha, las barras y los rótulos se dibujan con `dialkit` y las fuentes de `fonts/`.
 - Si una pieza del mockup no está en `parts.png`, se pide; no se recorta del mockup.
+
+## 6. Personajes con ojos animados
+
+Si la esfera es un personaje cuyos ojos miran a los lados y parpadean, el modelo solo dibuja el
+personaje con los **ojos vacíos**. Las pupilas y el parpadeo los dibuja el código
+(`tools/eyes.py`). Añade esto a THEME:
+
+```text
+The character's eyes are drawn EMPTY: plain pure white inside, no pupils, no iris,
+no reflections, each eye closed all around by the same thick dark outline as the
+rest of the drawing. Nothing else in the picture is pure white with a dark
+outline around it.
+```
+
+En la carpeta `src/` basta con `background.png` (la imagen con los ojos vacíos, cuadrada). Para
+comprobar los ojos antes de hacer la esfera:
+
+```bash
+python3 tools/eyes.py dials/<id>/src/background.png
+```
+
+El comando escribe dos archivos junto a la imagen:
+
+- `eyes_found.png`: marca en magenta la zona animada;
+- `eyes.gif`: la animación.
+
+Si no encuentra los ojos, o encuentra de más, se le indican en `src/eyes.json` con un punto dentro de
+cada ojo: `{"eyes": [[x, y], [x, y]]}`, en píxeles de la imagen. El mismo archivo ajusta el tamaño
+de la pupila, el recorrido, el color del párpado y la secuencia de miradas (la lista está al
+principio de `tools/eyes.py`). Ejemplo completo: `dials/pipo-limon/`.
