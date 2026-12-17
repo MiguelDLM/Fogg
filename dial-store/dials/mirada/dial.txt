@@ -1,0 +1,8 @@
+# Store entry (dial-store/tools/store.py). Bump `version` for any change to the dial or its preview.
+id mirada
+name Mirada
+version 1
+author Fogg
+screen 466
+about An intense anime stare whose eyes move: they glance left and right, narrow and blink. Time on the forehead; date, pulse, steps and battery below.
+about_es Una mirada intensa de anime con ojos que se mueven: miran a los lados, se entrecierran y parpadean. Hora en la frente; fecha, pulso, pasos y batería debajo.
